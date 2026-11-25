@@ -85,18 +85,24 @@ struct BundleInstallOptions: ParsableArguments {
   }
 
   func finish(_ preview: BundleImportPreview) throws {
-    if options.json {
+    try options.finishImport(preview, bindings: bindings)
+  }
+}
+
+extension UpdateOptions {
+  func finishImport(_ preview: BundleImportPreview, bindings: BindingOptions) throws {
+    if json {
       try Terminal.json(UpdateReport(preview.report))
     } else {
-      Terminal.updateDifferences(preview.report, paths: options.location.paths)
+      Terminal.updateDifferences(preview.report, paths: location.paths)
     }
     if let conflict = preview.ownershipConflict { throw CoreError.invalidState(conflict) }
-    if options.apply {
+    if apply {
       _ = try BundleOperations.withPreparedImport(preview, bindingProvider: bindings.provider()) {
         try $0.apply()
       }
-    } else if !options.json {
-      options.previewNotice(changed: preview.report.hasChanges)
+    } else if !json {
+      previewNotice(changed: preview.report.hasChanges)
     }
   }
 }

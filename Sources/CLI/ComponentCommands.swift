@@ -15,12 +15,29 @@ struct ComponentsCommand: ParsableCommand {
 
 struct ComponentInventoryCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "inventory", abstract: "Export the locked component inventory as CycloneDX JSON.")
+    commandName: "inventory",
+    abstract: "Export the locked component inventory as CycloneDX or SPDX JSON.")
   @OptionGroup var location: ScopeOptions
+  @Option(
+    help: "Inventory format: cyclonedx or spdx.",
+    transform: { value in
+      guard let format = InventoryFormat(rawValue: value) else {
+        throw ValidationError("Use cyclonedx or spdx")
+      }
+      return format
+    }) var format: InventoryFormat = .cycloneDX
 
   func run() throws {
-    let inspection = try UpdateOperations.inspect(scope: location.scope)
-    let data = try inspection.cycloneDXInventory()
+    let environment = RuntimeEnvironment()
+    let date = try environment.environment["SOURCE_DATE_EPOCH"].map { value in
+      guard let seconds = Int64(value), (0...253_402_300_799).contains(seconds) else {
+        throw ValidationError(
+          "SOURCE_DATE_EPOCH must be a nonnegative Unix timestamp through year 9999")
+      }
+      return Date(timeIntervalSince1970: TimeInterval(seconds))
+    }
+    let inspection = try UpdateOperations.inspect(scope: location.scope, environment: environment)
+    let data = try inspection.inventory(format: format, createdAt: date)
     try FileHandle.standardOutput.write(contentsOf: data + Data("\n".utf8))
   }
 }

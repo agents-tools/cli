@@ -8,7 +8,8 @@ struct MarketplaceCommand: ParsableCommand {
     commandName: "marketplace", abstract: "Browse team packages and manage their releases.",
     subcommands: [
       SearchMarketplace.self, PublishPackage.self, InstallMarketPackage.self,
-      InstalledPackages.self, RemoveMarketPackage.self,
+      InstalledPackages.self, OutdatedPackages.self, UpgradeMarketPackage.self,
+      RemoveMarketPackage.self,
     ])
 }
 
@@ -84,6 +85,71 @@ struct InstalledPackages: ParsableCommand {
       )
     }
     if pins.isEmpty { Terminal.write("No marketplace packages installed.\n") }
+  }
+}
+
+struct OutdatedPackages: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "outdated", abstract: "Check installed packages for newer releases.")
+  @OptionGroup var location: ScopeOptions
+  @Argument(help: "Installed dependency name. Omit to check all packages.") var name: String?
+
+  func run() throws {
+    let installed = try MarketplaceOperations.installed(scope: location.scope)
+    let pins = installed.filter { name == nil || name == $0.dependency.name }
+    if let name, pins.isEmpty { throw MarketplaceError.missingPin(name) }
+    for pin in pins {
+      let newer = try MarketplaceOperations.availableUpdates(for: pin, scope: location.scope)
+      let latest = newer.first?.coordinate.version ?? "No newer release"
+      Terminal.write(
+        "\(Terminal.line(pin.dependency.name))  \(Terminal.line(pin.dependency.coordinate.version))  \(Terminal.line(latest))\n"
+      )
+    }
+    if pins.isEmpty { Terminal.write("No marketplace packages installed.\n") }
+  }
+}
+
+struct UpgradeMarketPackage: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "upgrade",
+    abstract: "Review a newer release using this project's installed selections.")
+  @Argument(help: "Installed dependency name.") var name: String
+  @Option(help: "Newer release to select. Defaults to the newest available version.")
+  var packageVersion: String?
+  @OptionGroup var options: UpdateOptions
+  @OptionGroup var bindings: BindingOptions
+
+  func run() throws {
+    let scope = options.location.scope
+    let inspection = try UpdateOperations.inspect(scope: scope)
+    try requireCommittedInspection(inspection)
+    guard let pin = inspection.marketplacePackages.first(where: { $0.dependency.name == name })
+    else {
+      throw MarketplaceError.missingPin(name)
+    }
+    let newer = try MarketplaceOperations.availableUpdates(for: pin, scope: scope)
+    guard
+      let release = newer.first(where: {
+        packageVersion == nil || $0.coordinate.version == packageVersion
+      })
+    else {
+      if let packageVersion { throw MarketplaceError.releaseNotFound(name + "@" + packageVersion) }
+      if options.json {
+        try Terminal.json(UpdateReport(scope: scope.rawValue, results: []))
+      } else {
+        Terminal.write("No newer release for \(Terminal.line(name)).\n")
+      }
+      return
+    }
+    let verified = try MarketplaceOperations.acquire(release, scope: scope)
+    let selections = try verified.inspectBundle().retainedSelections(for: pin, in: inspection)
+    guard !selections.isEmpty else {
+      throw ValidationError(
+        "No installed components match this release. Choose its components with marketplace install."
+      )
+    }
+    let preview = try verified.previewImport(as: name, selections: selections, scope: scope)
+    try options.finishImport(preview, bindings: bindings)
   }
 }
 

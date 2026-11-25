@@ -168,6 +168,8 @@ struct Doctor: ParsableCommand {
   var root: [String] = []
   @Flag(help: "Fail CI when locked skill or instruction outputs are missing or changed.") var ci =
     false
+  @Flag(help: "Require a readable organization source policy in the audit.")
+  var requireOrganizationPolicy = false
   @Flag(help: "Print the versioned JSON report.") var json = false
 
   func validate() throws {
@@ -204,7 +206,17 @@ struct Doctor: ParsableCommand {
       } else {
         do {
           let audit = try SourcePolicyOperations.audit(scope: location.scope, environment: runtime)
-          policyChecks = audit.violations.map(CheckItem.init)
+          var checks = audit.violations.map(CheckItem.init)
+          if requireOrganizationPolicy
+            && !audit.policy.effective.layers.contains(where: { $0.scope == .organization })
+          {
+            checks.append(
+              CheckItem(
+                kind: "sourcePolicy", id: "missingOrganizationPolicy", status: "error",
+                message: "Set AGENTS_ORGANIZATION_SOURCE_POLICY to the organization policy file.",
+                path: nil))
+          }
+          policyChecks = checks
         } catch {
           policyChecks = [
             CheckItem(

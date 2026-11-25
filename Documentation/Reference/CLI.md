@@ -39,6 +39,8 @@ agents marketplace publish <file> --directory <directory> [--summary <text>]
 agents marketplace search [<query>] (--directory <directory> | --git <repository> [--ref <ref>] [--subpath <path>])
 agents marketplace install <package> --directory <directory> --agent <agent>… [--package-version <version>] [--alias <name>] [--json | --apply]
 agents marketplace installed [--scope <scope>]
+agents marketplace outdated [<dependency-name>] [--scope <scope>]
+agents marketplace upgrade <dependency-name> [--package-version <version>] [--scope <scope>] [--apply] [--json]
 agents marketplace remove <dependency> [--scope <scope>] [--json | --apply]
 agents mcp search [<query>] [--registry <url>] [--limit <count>] [--cursor <cursor>] [--all-versions] [--json]
 agents mcp show <server> [--server-version <version>] [--registry <url>] [--json]
@@ -47,7 +49,7 @@ agents mcp test <name> [--kind mcpServer] [--identity <id>] [--occurrence <id>] 
 agents manifest dump --json [--scope project|user]
 agents install [--json] [--binding NAME=ENV_VAR]
 agents update [--apply | --json] [--binding NAME=ENV_VAR] [--replace] [--changing-access]
-agents doctor [--root <dir>…] [--ci] [--json]
+agents doctor [--root <dir>…] [--ci] [--require-organization-policy] [--json]
 ```
 
 `agents --help`, `agents skills --help`, `agents instructions --help`,
@@ -298,7 +300,7 @@ schema ownership.
 ## Components
 
 Use `agents components inventory > inventory.cdx.json` to export the current project's
-locked components as CycloneDX 1.6 JSON. Pass `--scope user` for user configuration.
+locked components as CycloneDX 1.6 JSON. Use `--format spdx` for SPDX 2.3. Set `SOURCE_DATE_EPOCH` to the build timestamp for reproducible output. Pass `--scope user` for user configuration.
 Each source lists its locked version or revision and the components it provides.
 Each component records its kind and target clients. The inventory reads committed
 state and reports pending recovery before emitting a document.
@@ -686,7 +688,7 @@ or drifted targets, locked targets that agents did not generate, own files
 changed since the lock, links that no longer resolve, missing locks, sections at
 both scopes, Claude forwarding (including a Claude file that hides a nested
 `AGENTS.md`) and ancestor files, Codex override files and the project size limit, source changes, and
-invalid configuration. `--root` audits every managed kind. With `--ci`, a missing or changed locked skill or instruction target also produces exit status 1. An available upstream update alone remains informational. The audit checks locked sources against each applicable source policy. A violation or an unreadable policy produces an error and exit status 1.
+invalid configuration. `--root` audits every managed kind. With `--ci`, a missing or changed locked skill or instruction target also produces exit status 1. An available upstream update alone remains informational. Use `--require-organization-policy` when CI must load the policy identified by `AGENTS_ORGANIZATION_SOURCE_POLICY`. The audit checks locked sources against each applicable source policy. A violation or an unreadable policy produces an error and exit status 1.
 `--root` accepts multiple directories, either after one option or repeated.
 Each root is an explicit project directory; `--root` cannot combine with user
 scope. A nonexistent root is an error. Without roots, project scope uses the
@@ -698,7 +700,7 @@ current directory and user scope uses HOME.
 | User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
 
 A project commits its declaration and lock; the cache stays local. `agents.yaml`
-uses the [manifest format](https://github.com/agents-tools/core/blob/b50a58927c71fb38aa5cd62a349c77278ba786e5/Documentation/Reference/Manifest.md),
+uses the [manifest format](https://github.com/agents-tools/core/blob/89d8f0a74b87a1fc846354499460fce8301ed076/Documentation/Reference/Manifest.md),
 a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle
