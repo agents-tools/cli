@@ -108,6 +108,14 @@ struct ParsingTests {
   }
 
   @Test(arguments: [
+    ["skills", "add", ".", "--agent", "antigravity"],
+    ["skills", "list", "--agent", "antigravity"], ["doctor", "--agent", "antigravity"],
+  ])
+  func antigravityRecipient(_ arguments: [String]) throws {
+    _ = try Agents.parseAsRoot(arguments)
+  }
+
+  @Test(arguments: [
     ["unknown"], ["skills", "unknown"], ["skills", "add"], ["skills", "remove"],
     ["skills", "add", ".", "name", "--all"], ["skills", "add", ".", "--mode", "unknown"],
     ["skills", "add", ".", "--branch", "main", "--revision", "123"],
@@ -116,8 +124,6 @@ struct ParsingTests {
     ["skills", "add", ".", "--from", "2.0.0", "--to", "1.0.0"],
     ["skills", "add", ".", "--mode", "edit", "--branch", "main"],
     ["skills", "list", "--scope", "global"], ["skills", "list", "--agent", "unknown"],
-    ["skills", "add", ".", "--agent", "antigravity"],
-    ["skills", "list", "--agent", "antigravity"], ["doctor", "--agent", "antigravity"],
     ["skills", "list", "--path", "skills"], ["skills", "list", "--full-depth"],
     ["install", "--agent", "codex"], ["install", "--mode", "copy"], ["install", "source"],
     ["update", "name"], ["update", "--apply", "--json"],

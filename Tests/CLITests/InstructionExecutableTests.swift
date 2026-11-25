@@ -695,7 +695,6 @@ struct InstructionExecutableTests {
         help.contains(
           "Select recipients: codex, claude-code, cursor, gemini-cli, opencode, or antigravity."
         ))
-      #expect(help.contains("Antigravity requires --scope user."))
       #expect(help.contains("Omit to use the configured default recipients."))
     }
     for command in [["add"], ["list"], ["remove"], ["update"], ["render", "chatgpt"]] {

@@ -82,8 +82,8 @@ Examples:
 | Option | Meaning | Commands |
 | --- | --- | --- |
 | `--scope project\|user` | Where state lives: project (./.agent) or user (~/.agents). Default: project. | All lifecycle and read commands except `instructions export`; `init` uses the current directory |
-| `--agent <agent>` | Agent to install for: codex, claude-code, cursor, gemini-cli or opencode. Repeat for several. Default: the agents already recorded for this skill or source, else the declaration's agents, else codex and claude-code. | `skills add` |
-| `--agent <agent>` | Limit to this agent: codex, claude-code, cursor, gemini-cli or opencode. Repeat for several. Default: all recipients. | `skills list`, `skills remove`, `doctor` |
+| `--agent <agent>` | Agent to install for: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: the agents already recorded for this skill or source, else the declaration's agents, else codex and claude-code. | `skills add` |
+| `--agent <agent>` | Limit to this agent: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: all recipients. | `skills list`, `skills remove`, `doctor` |
 | `--agent <agent>` | Select instruction recipients. `add` can select Antigravity rules for specific sections. `remove` and `update` set the scope's instruction recipient list. Repeat for several. | `instructions add`, `instructions remove`, `instructions update` |
 | `--path <subdir>` | Search this subdirectory of the source. | Both kinds' `add` and `list <source>`, `watch add` |
 | `--full-depth` | Discover recursively beyond conventional skill directories | `skills add`, `skills list <source>` |
@@ -92,8 +92,8 @@ Examples:
 | `--replace` | Take over target files that agents did not generate. | `instructions add`, `instructions update --apply` |
 | `--json` | Emit a versioned JSON report on stdout | Both kinds' `list`, `install`, `doctor`, all update previews, `instructions export`, `watch status`, `watch diff`; `manifest dump` requires it |
 
-Skill agents are `codex`, `claude-code`, `cursor`, `gemini-cli`, and `opencode`.
-Instructions also accept `antigravity` in user scope. Cursor instructions use
+Skill and instruction recipients are `codex`, `claude-code`, `cursor`,
+`gemini-cli`, `opencode`, and `antigravity`. Cursor instructions use
 project scope. ChatGPT is a named render target. Core also accepts `claude` and
 `gemini` as input aliases. Output uses canonical IDs. On skill add, omitted
 recipients use the agents already recorded for the skill or source, then
@@ -217,8 +217,8 @@ patterns share, which must exist. When a project Claude file exists, core adds
 a managed import of `AGENTS.md` where needed. A local link must resolve to a
 file in the project being written. User targets accept no local links.
 
-Antigravity is a user-scope instruction recipient. Its app and `agy` read one
-managed Markdown file per selected section under `~/.gemini/config/rules/`.
+Antigravity and `agy` read one managed Markdown file per selected section.
+Project rules live in `.agents/rules/` and user rules in `~/.gemini/config/rules/`.
 Each file has `trigger: always_on` front matter. The rendered file, including
 expanded references and front matter, can be at most 24,000 UTF-8 bytes. Core
 reports the rule and size when that limit is exceeded. The preview also shows
@@ -703,7 +703,7 @@ current directory and user scope uses HOME.
 | User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
 
 A project commits its declaration and lock; the cache stays local. `agents.yaml`
-uses the [manifest format](https://github.com/agents-tools/core/blob/dd030d9dcb12ce436ee548478c1939bde7402de8/Documentation/Reference/Manifest.md),
+uses the [manifest format](https://github.com/agents-tools/core/blob/420ad6b5a3891559a226e909a3f22c1a371b1ffc/Documentation/Reference/Manifest.md),
 a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle

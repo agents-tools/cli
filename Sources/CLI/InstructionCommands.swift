@@ -19,7 +19,7 @@ struct InstructionAgentOptions: ParsableArguments {
   @Option(
     name: .long,
     help:
-      "Select recipients: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Antigravity requires --scope user. Omit to use the configured default recipients.",
+      "Select recipients: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Omit to use the configured default recipients.",
     transform: AgentID.parse)
   var agent: [AgentID] = []
 
@@ -32,7 +32,7 @@ struct AddInstructions: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "add", abstract: "Declare and install instruction sections from a source.",
     discussion:
-      "With --agent antigravity --scope user, add the selected sections as global Antigravity rules. Other sections keep their recipients."
+      "With --agent antigravity, install the selected sections as rules in the selected scope. Other sections keep their recipients."
   )
 
   @Argument(

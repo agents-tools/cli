@@ -118,7 +118,7 @@ agents mcp test local-tools --binding token=TOOLS_TOKEN --json
 ```
 
 Declarations live in `.agent/agents.yaml` for project scope or
-`~/.agents/agents.yaml` for user scope. The [manifest format](https://github.com/agents-tools/core/blob/dd030d9dcb12ce436ee548478c1939bde7402de8/Documentation/Reference/Manifest.md)
+`~/.agents/agents.yaml` for user scope. The [manifest format](https://github.com/agents-tools/core/blob/420ad6b5a3891559a226e909a3f22c1a371b1ffc/Documentation/Reference/Manifest.md)
 uses a versioned YAML mapping. `agents manifest dump --json` prints the
 local declaration as a JSON object with source locations without resolving sources.
 
@@ -134,9 +134,8 @@ Instructions are Markdown files with front matter, discovered in a source's
 `.agent/instructions/` as source `.`. Each agent file is generated from its
 sections, a section with `paths` goes to the nested file of the directory its
 patterns share, and Claude is forwarded where needed. A file that agents did not
-generate is taken over only with `--replace`. Use `--scope user --agent antigravity`
-on `instructions add` to install the selected sections as individual Markdown
-rules in `~/.gemini/config/rules/`.
+generate is taken over only with `--replace`. Use `--agent antigravity` on `instructions add` to install one Markdown rule
+per selected section in `.agents/rules/` (project) or `~/.gemini/config/rules/` (user).
 `agents instructions init <name>` creates `.agent/instructions/<name>.md`, and
 `agents instructions export` maps locked targets to their sections.
 
