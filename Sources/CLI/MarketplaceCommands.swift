@@ -356,7 +356,7 @@ struct InstallMarketPackage: ParsableCommand {
         .install(root(selections)), bindings: bindings, replace: replace
       ) { resolution in
         guard resolution.rootMembers(named: name)?.map(\.id) == available.map(\.id) else {
-          throw ValidationError("Available package members changed; run marketplace install again")
+          throw ValidationError("Available package members changed. Run marketplace install again")
         }
       }
     }
