@@ -40,6 +40,7 @@ agents marketplace register <name> (--directory <directory> | --git <repository>
 agents marketplace list [--scope <scope>]
 agents marketplace unregister <name> [--scope <scope>]
 agents marketplace search [<query>] <catalog-options> [--scope <scope>]
+agents marketplace verify <catalog-options> [--scope <scope>]
 agents marketplace resolve [<package> <catalog-options> [<version-options>] [--alias <name>]] [--json] [--scope <scope>]
 agents marketplace install <package> <catalog-options> (--agent <agent>… [--component <entry-id>… | --member <member>…] | --metadata-only) [<version-options>] [--alias <name>] [--replace] [--binding NAME=ENV_VAR] [--json | --apply] [--scope <scope>]
 agents marketplace installed [--scope <scope>]
@@ -772,7 +773,7 @@ current directory and user scope uses HOME.
 | User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
 
 A project commits its declaration and lock; the cache stays local. `agents.yaml`
-uses the [manifest format](https://github.com/agents-tools/core/blob/81b44d7312108ad57a578e2e8fcf3c7dcf9fc899/Documentation/Reference/Manifest.md),
+uses the [manifest format](https://github.com/agents-tools/core/blob/b47aae8448118b6da37a289368231f8f825457ac/Documentation/Reference/Manifest.md),
 a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle

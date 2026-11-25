@@ -8,7 +8,8 @@ struct MarketplaceCommand: ParsableCommand {
     commandName: "marketplace", abstract: "Browse team packages and manage their releases.",
     subcommands: [
       RegisterMarketplace.self, ListMarketplaces.self, UnregisterMarketplace.self,
-      SearchMarketplace.self, PublishPackage.self, InstallMarketPackage.self,
+      SearchMarketplace.self, VerifyMarketplace.self, PublishPackage.self,
+      InstallMarketPackage.self,
       InstalledPackages.self, OutdatedPackages.self, UpgradeMarketPackage.self,
       RemoveMarketPackage.self, ResolveMarketPackages.self, MarketplaceDependencies.self,
       MarketplaceWhy.self,
@@ -112,6 +113,24 @@ struct SearchMarketplace: ParsableCommand {
       )
     }
     if releases.isEmpty { Terminal.write("No matching packages.\n") }
+  }
+}
+
+struct VerifyMarketplace: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "verify", abstract: "Verify the metadata and bundle of every marketplace release.")
+  @OptionGroup var location: ScopeOptions
+  @OptionGroup var source: CatalogOptions
+
+  func run() throws {
+    let catalog = try MarketplaceOperations.verifyCatalog(
+      source.registration(in: location.scope), scope: location.scope)
+    for release in catalog.releases {
+      Terminal.write(
+        "\(Terminal.line(release.coordinate.package + "@" + release.coordinate.version))  \(release.archiveDigest)\n"
+      )
+    }
+    Terminal.write("Verified releases: \(catalog.releases.count)\n")
   }
 }
 
