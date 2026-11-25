@@ -6,8 +6,10 @@ import Foundation
 
 struct PolicyCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "policy", abstract: "Inspect and configure allowed sources.",
-    subcommands: [ShowSourcePolicy.self, SetSourcePolicy.self])
+    commandName: "policy", abstract: "Inspect organization policy and configure allowed sources.",
+    subcommands: [
+      ShowSourcePolicy.self, SetSourcePolicy.self, OrganizationPolicyStatusCommand.self,
+    ])
 }
 
 struct ShowSourcePolicy: ParsableCommand {
@@ -52,5 +54,39 @@ struct SetSourcePolicy: ParsableCommand {
       Terminal.write(String(decoding: bytes, as: UTF8.self) + "\n")
       Terminal.write("Run again with --apply to save.\n")
     }
+  }
+}
+
+struct OrganizationPolicyStatusCommand: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "status", abstract: "Show effective organization policy and its findings.")
+  @OptionGroup var location: ScopeOptions
+  @Flag(help: "Write policy evidence and findings as JSON.") var json = false
+
+  func run() throws {
+    let audit = try OrganizationPolicyOperations.audit(scope: location.scope)
+    if json {
+      try Terminal.json(audit)
+    } else {
+      if audit.organization.policies.isEmpty {
+        Terminal.write("No organization policy selected.\n")
+      }
+      for policy in audit.organization.policies {
+        Terminal.write("\(policy.authority.rawValue)  \(policy.outcome.rawValue)\n")
+        for document in policy.documents {
+          Terminal.write("  \(Terminal.line(document.url.absoluteString))  \(document.digest)\n")
+        }
+      }
+      for finding in audit.organization.findings {
+        Terminal.write(
+          "\(finding.outcome.rawValue)  \(Terminal.line(finding.rule))  \(Terminal.line(finding.identity))  \(Terminal.line(finding.message))\n"
+        )
+      }
+      if let issue = audit.closureIssue { Terminal.write(Terminal.line(issue) + "\n") }
+      for finding in audit.sourceViolations {
+        Terminal.write(Terminal.line(CheckItem(finding).message) + "\n")
+      }
+    }
+    if audit.isBlocked { throw ExitCode.failure }
   }
 }

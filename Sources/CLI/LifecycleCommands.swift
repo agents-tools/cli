@@ -205,16 +205,39 @@ struct Doctor: ParsableCommand {
         policyChecks = []
       } else {
         do {
-          let audit = try SourcePolicyOperations.audit(scope: location.scope, environment: runtime)
-          var checks = audit.violations.map(CheckItem.init)
-          if requireOrganizationPolicy
-            && !audit.policy.effective.layers.contains(where: { $0.scope == .organization })
-          {
-            checks.append(
-              CheckItem(
-                kind: "sourcePolicy", id: "missingOrganizationPolicy", status: "error",
-                message: "Set AGENTS_ORGANIZATION_SOURCE_POLICY to the organization policy file.",
-                path: nil))
+          let hasSelection =
+            runtime.userOrganizationPolicy != nil
+            || (location.scope == .project && runtime.projectOrganizationPolicy != nil)
+          var checks: [CheckItem]
+          var loadedGovernance = false
+          if hasSelection {
+            let audit = try OrganizationPolicyOperations.audit(
+              scope: location.scope, environment: runtime)
+            loadedGovernance = audit.organization.policies.contains { $0.outcome == .loaded }
+            checks =
+              audit.sourceViolations.map(CheckItem.init)
+              + audit.organization.findings.map { finding in
+                CheckItem(
+                  kind: "organizationPolicy", id: finding.rule,
+                  status: finding.outcome == .block ? "error" : "warning",
+                  message: finding.identity + " — " + finding.message,
+                  path: finding.document.map { $0.isFileURL ? $0.path : $0.absoluteString })
+              }
+          } else {
+            let audit = try SourcePolicyOperations.audit(
+              scope: location.scope, environment: runtime)
+            checks = audit.violations.map(CheckItem.init)
+          }
+          if requireOrganizationPolicy && !loadedGovernance {
+            let layers = try SourcePolicyOperations.inspect(
+              scope: location.scope, environment: runtime
+            ).effective.layers
+            if !layers.contains(where: { $0.scope == .organization }) {
+              checks.append(
+                CheckItem(
+                  kind: "sourcePolicy", id: "missingOrganizationPolicy",
+                  status: "error", message: "Select a readable organization policy.", path: nil))
+            }
           }
           policyChecks = checks
         } catch {

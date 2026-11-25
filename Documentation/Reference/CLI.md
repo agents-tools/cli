@@ -760,7 +760,7 @@ or drifted targets, locked targets that agents did not generate, own files
 changed since the lock, links that no longer resolve, missing locks, sections at
 both scopes, Claude forwarding (including a Claude file that hides a nested
 `AGENTS.md`) and ancestor files, Codex override files and the project size limit, source changes, and
-invalid configuration. `--root` audits every managed kind. With `--ci`, a missing or changed locked skill or instruction target also produces exit status 1. An available upstream update alone remains informational. Use `--require-organization-policy` when CI must load the policy identified by `AGENTS_ORGANIZATION_SOURCE_POLICY`. The audit checks locked sources against each applicable source policy. A violation or an unreadable policy produces an error and exit status 1.
+invalid configuration. `--root` audits every managed kind. With `--ci`, a missing or changed locked skill or instruction target also produces exit status 1. An available upstream update alone remains informational. Use `--require-organization-policy` when CI must load an organization install policy or organization source allowlist. The audit checks locked sources against each applicable source policy. A violation or an unreadable policy produces an error and exit status 1.
 `--root` accepts multiple directories, either after one option or repeated.
 Each root is an explicit project directory; `--root` cannot combine with user
 scope. A nonexistent root is an error. Without roots, project scope uses the
@@ -772,7 +772,7 @@ current directory and user scope uses HOME.
 | User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
 
 A project commits its declaration and lock; the cache stays local. `agents.yaml`
-uses the [manifest format](https://github.com/agents-tools/core/blob/2956f97660315b534c4dd32dbb122d2979ceb9ec/Documentation/Reference/Manifest.md),
+uses the [manifest format](https://github.com/agents-tools/core/blob/81b44d7312108ad57a578e2e8fcf3c7dcf9fc899/Documentation/Reference/Manifest.md),
 a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle
@@ -1055,6 +1055,8 @@ Artifact digests may change with zero file differences; `fileCount` remains zero
 
 
 ## Source policies
+
+Run `agents policy status --scope project` to inspect the organization policies selected for a workspace. Select an organization install policy by setting `AGENTS_USER_ORGANIZATION_POLICY` or `AGENTS_PROJECT_ORGANIZATION_POLICY` to an absolute file path, an HTTPS policy URL, or `github:OWNER/REPO`. The report shows each governing document and its digest. Add `--json` for the full findings with subject, rule, authority and dependency path. Blocking findings cause exit status 1. Advisory findings remain visible in both this report and `agents doctor --ci`.
 
 Use `agents policy show --scope project` to see the applicable organization,
 user and project policies. Add `--json` for structured output. Preview a file

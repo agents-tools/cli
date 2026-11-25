@@ -54,6 +54,7 @@
                     "instructions",
                     "components",
                     "sourcePolicy",
+                    "organizationPolicy",
                     "marketplace"
                   ]
                 }

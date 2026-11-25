@@ -79,7 +79,10 @@ struct ComponentExecutableTests {
     let inventory = try fixture.success(["components", "inventory"])
     let packages = try #require(try inventory.json()["components"] as? [[String: Any]])
     let package = try #require(
-      packages.first { $0["name"] as? String == fixture.source.lastPathComponent })
+      packages.first { package in
+        (package["components"] as? [[String: Any]])?.contains { $0["name"] as? String == "review" }
+          == true
+      })
     let members = try #require(package["components"] as? [[String: Any]])
     let review = try #require(members.first { $0["name"] as? String == "review" })
     #expect(review["version"] as? String == "1.2.3")
