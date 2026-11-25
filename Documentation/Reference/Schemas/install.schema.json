@@ -41,6 +41,9 @@
     "instructions": {
       "$ref": "instructions.schema.json#/$defs/changes"
     },
+    "lifecycle": {
+      "$ref": "lifecycle.schema.json#/$defs/package"
+    },
     "components": {
       "type": "array",
       "items": {

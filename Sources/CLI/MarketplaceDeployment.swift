@@ -18,23 +18,32 @@ struct MarketplacePendingReport: Encodable {
   }
 }
 
-struct ResolvePendingMarketPackages: ParsableCommand {
+struct ResolvePendingMarketPackages: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "lock", abstract: "Resolve the package declaration for a later offline deployment."
   )
   @OptionGroup var hosted: HostedAccessOptions
   @OptionGroup var options: UpdateOptions
 
-  func run() throws { try options.finishPendingLock(.reconcile, hostedAccess: hosted.access()) }
+  func run() async throws {
+    try await options.finishPendingLock(.reconcile, hostedAccess: hosted.access())
+  }
 }
 
 extension UpdateOptions {
   func finishPendingLock(
     _ request: MarketplaceResolutionRequest, hostedAccess: HostedMarketplaceAccess? = nil,
     checking check: (MarketplaceResolution) throws -> Void = { _ in }
-  ) throws {
-    let preview = try MarketplaceOperations.previewLockOnly(
-      request, scope: location.scope, hostedAccess: hostedAccess)
+  ) async throws {
+    let review =
+      try apply
+      ? MarketplaceOperations.previewLockOnlyLifecycle(
+        request, intent: request.lifecycleIntent, scope: location.scope, hostedAccess: hostedAccess)
+      : nil
+    let preview =
+      try review?.report
+      ?? MarketplaceOperations.previewLockOnly(
+        request, scope: location.scope, hostedAccess: hostedAccess)
     try check(preview.resolution)
     if json {
       try Terminal.json(MarketplacePendingReport(preview))
@@ -46,34 +55,41 @@ extension UpdateOptions {
       }
       Terminal.write("Pending deployment: " + preview.report.pendingDeployment.digest + "\n")
     }
-    if apply {
-      _ = try MarketplaceOperations.writeLockOnly(preview)
+    if let review {
+      try await applyLifecycle(review, scope: location.scope)
     } else if !json {
       previewNotice(changed: preview.report.hasChanges)
     }
   }
 }
 
-struct DeployLockedMarketPackages: ParsableCommand {
+struct DeployLockedMarketPackages: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "deploy", abstract: "Deploy the selected recipients from the pending lock.")
   @OptionGroup var options: UpdateOptions
   @OptionGroup var bindings: BindingOptions
   @Flag(help: "Replace conflicting instruction content shown by the preview.") var replace = false
 
-  func run() throws {
-    let preview = try MarketplaceOperations.previewFrozenDeployment(
-      scope: options.location.scope, replace: replace)
-    if options.json {
-      try Terminal.json(UpdateReport(preview.report))
-    } else {
-      Terminal.updateDifferences(preview.report, paths: options.location.paths)
-    }
-    if let conflict = preview.ownershipConflict { throw CoreError.invalidState(conflict) }
+  func run() async throws {
+    let scope = options.location.scope
     if options.apply {
-      _ = try MarketplaceOperations.deployFrozen(preview, bindingProvider: bindings.provider())
-    } else if !options.json {
-      options.previewNotice(changed: preview.report.hasChanges)
+      let review = try MarketplaceOperations.previewFrozenLifecycle(
+        intent: .install, scope: scope, replace: replace)
+      Terminal.updateDifferences(review.report, paths: options.location.paths)
+      if let conflict = review.ownershipConflict { throw CoreError.invalidState(conflict) }
+      try await applyLifecycle(review, scope: scope, bindingProvider: bindings.provider())
+    } else {
+      let preview = try MarketplaceOperations.previewFrozenDeployment(
+        scope: scope, replace: replace)
+      if options.json {
+        try Terminal.json(UpdateReport(preview.report))
+      } else {
+        Terminal.updateDifferences(preview.report, paths: options.location.paths)
+      }
+      if let conflict = preview.ownershipConflict { throw CoreError.invalidState(conflict) }
+      if !options.json {
+        options.previewNotice(changed: preview.report.hasChanges)
+      }
     }
   }
 }

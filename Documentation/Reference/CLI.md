@@ -63,6 +63,13 @@ agents mcp show <server> [--server-version <version>] [--registry <url>] [--json
 agents mcp add <server> --name <name> --agent <client> [--choice <number>] [--server-version <version>] [--input INPUT=ENV_VAR] [--scope project|user] [--apply]
 agents mcp test <name> [--kind mcpServer] [--identity <id>] [--occurrence <id>] [--binding NAME=ENV_VAR] [--json] [--scope project|user]
 agents manifest dump --json [--scope project|user]
+agents lifecycle list [--scope project|user] [--json]
+agents lifecycle validate [--scope project|user] [--json]
+agents lifecycle init [--scope project|user] [--force] [--apply [--reviewed-digest <digest> [--reviewed-original-digest <digest>]]] [--json]
+agents lifecycle test [<event>] [--scope project|user] [--execute] [--json]
+agents lifecycle trust [--apply [--reviewed-digest <digest> --reviewed-root <id> --reviewed-revision <revision>]] [--json]
+agents lifecycle trusted [--json]
+agents lifecycle untrust [<path> | --root-id <id>] [--json]
 agents install [--json] [--binding NAME=ENV_VAR]
 agents update [--apply | --json] [--binding NAME=ENV_VAR] [--replace] [--changing-access]
 agents doctor [--root <dir>…] [--ci] [--require-organization-policy] [--json]
@@ -96,7 +103,7 @@ Examples:
 
 | Option | Meaning | Commands |
 | --- | --- | --- |
-| `--scope project\|user` | Where state lives: project (./.agent) or user (~/.agents). Default: project. | All lifecycle and read commands except `instructions export`; `init` uses the current directory |
+| `--scope project\|user` | Where state lives: project (./.agent) or user (~/.agents). Default: project. | Commands with a scope option. Lifecycle trust commands use the current project or the user trust store. |
 | `--agent <agent>` | Agent to install for: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: the agents already recorded for this skill or source, else the declaration's agents, else codex and claude-code. | `skills add` |
 | `--agent <agent>` | Limit to this agent: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: all recipients. | `skills list`, `skills remove`, `doctor` |
 | `--agent <agent>` | Select instruction recipients. `add` can select Antigravity rules for specific sections. `remove` and `update` set the scope's instruction recipient list. Repeat for several. | `instructions add`, `instructions remove`, `instructions update` |
@@ -128,6 +135,57 @@ the lock. Top-level update and install accept no recipient or mode override.
 `--path` always refers to source discovery, never a project root;
 change directory for project operations or use doctor's `--root` for auditing.
 Unsupported options are usage errors.
+
+## Package Lifecycle Actions
+
+`lifecycle list` shows action sources, events, order and eligibility.
+`lifecycle validate` reports declaration diagnostics with their source and
+field. Both are read-only. Project scope includes administrator, user and
+current project sources. User scope includes administrator and user sources.
+
+`lifecycle init` reviews starter events in an existing `agents.yaml` for the
+selected scope. Pass `--apply` to save them and `--force` to replace an existing
+lifecycle block. For a separate review, pass its document digest with
+`--reviewed-digest`. A reviewed replacement also requires the preview's
+`originalDigest` as `--reviewed-original-digest`. A scaffold save grants no trust.
+
+Project actions require trust for their exact lifecycle declaration and
+physical project root. Run `lifecycle trust` to review the authored actions,
+then `lifecycle trust --apply` to confirm at a terminal. For noninteractive
+approval, pass the review's `digest`, `rootID` and `revision` as
+`--reviewed-digest`, `--reviewed-root` and `--reviewed-revision`. Shell actions
+run with your access and can invoke mutable checkout files outside the digest.
+`lifecycle trusted` lists stored grants, including absent paths. Revoke any
+grant with `lifecycle untrust --root-id <id>`, or use its path when unique.
+
+`lifecycle test` simulates `post-install` by default. Select any event shown
+below. `--execute` runs eligible actions from that review and waits for their
+results. A failed or withheld explicit execution exits nonzero. Validation
+errors also exit nonzero. `APM_NO_SCRIPTS=1` withholds action starts.
+
+| Package operation | Events |
+| --- | --- |
+| `install`, applied bundle import and marketplace install or deploy | `pre-install`, `post-install` |
+| Applied `update`, `skills update`, `marketplace upgrade`, `marketplace lock` | `pre-update`, `post-update` |
+| `skills remove`, `instructions remove`, `components remove`, applied `marketplace remove` | `pre-uninstall`, `post-uninstall` |
+| Applied `instructions update` | `pre-compile` |
+
+A marketplace operation with `--lock-only` uses that command's own events.
+Previews, inspection and exports run no actions. A package operation
+reports action failures as advisory results and uses its package outcome for
+the exit status. A failed package apply reports which actions already started.
+Recovery before a review can retry preparation. A submitted review has one
+attempt.
+
+Lifecycle JSON reports carry `schemaVersion: 1` and a `kind` for the command.
+Action entries use zero-based indices within each source event. Execution
+results report dispatch, disposition and applicable exit, signal, HTTP or
+withholding details. Inspection and execution summaries show the shell or
+HTTPS origin, and the project trust review displays the authored declaration.
+`install --json` includes an optional `lifecycle` object with `pre`, `post`,
+`diagnostics` and the package `disposition`. The report marks interruption
+or pending recovery when applicable. Review notices go to stderr when a JSON
+command writes or executes.
 
 ## Adding and Inspecting Skills
 
@@ -1000,6 +1058,7 @@ schema version. Diagnostic IDs are core-defined strings, not a closed enum.
 | `instructions export --json` | [Instruction export](Schemas/instructions-export.schema.json) | `schemaVersion`, `scopes` |
 | `watch status --json`, `watch --json` | [Watch status](Schemas/watch-status.schema.json) | `schemaVersion`, `scope`, `sources` |
 | `watch diff --json` | [Watch diff](Schemas/watch-diff.schema.json) | `schemaVersion`, `scope`, `source` |
+| `lifecycle … --json` | [Lifecycle reports](Schemas/lifecycle.schema.json) | `schemaVersion`, `kind` and fields for each command |
 | `install --json` | [Install](Schemas/install.schema.json) | `schemaVersion`, `scope`, `skills`, `instructions`, `components` |
 | `doctor --json` | [Doctor](Schemas/doctor.schema.json) | `schemaVersion`, `ok`, `roots` |
 | `components list --json` | [Components](Schemas/components-list.schema.json) | `schemaVersion`, `kind`, `scope`, `components` |

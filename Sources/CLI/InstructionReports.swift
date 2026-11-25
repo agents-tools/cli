@@ -252,8 +252,10 @@ struct InstallReport: Encodable {
   let skills: [RestoredSkill]
   let instructions: InstructionChanges
   let components: [ComponentChangeItem]
+  let lifecycle: PackageLifecycleReport?
 
-  init(_ result: UpdateApplyResult) {
+  init(_ result: UpdateApplyResult, lifecycle: PackageLifecycleReport?) {
+    self.lifecycle = lifecycle
     scope = result.report.scope.rawValue
     skills = result.installedSkills.map(RestoredSkill.init)
     instructions = InstructionChanges(result.report.instructions)

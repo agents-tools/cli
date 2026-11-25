@@ -289,7 +289,7 @@ struct OutdatedPackages: ParsableCommand {
   }
 }
 
-struct UpgradeMarketPackage: ParsableCommand {
+struct UpgradeMarketPackage: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "upgrade",
     abstract: "Review a newer release using this project's installed selections.")
@@ -302,7 +302,7 @@ struct UpgradeMarketPackage: ParsableCommand {
   @OptionGroup var options: UpdateOptions
   @OptionGroup var bindings: BindingOptions
 
-  func run() throws {
+  func run() async throws {
     let scope = options.location.scope
     let inspection = try committedMarketplaceInspection(scope)
     let requirement = try version.requirement()
@@ -313,7 +313,7 @@ struct UpgradeMarketPackage: ParsableCommand {
       || inspection.marketplaceGraph?.roots.contains(where: { $0.intent.name == name }) == true
       || version.requirementExpression != nil || !members.member.isEmpty
     {
-      try options.finishMarketplace(
+      try await options.finishMarketplace(
         .upgrade(name, requirement: requirement, selections: try members.selections(in: scope)),
         bindings: bindings, lockOnly: lockOnly, hostedAccess: hosted.access())
       return
@@ -341,7 +341,7 @@ struct UpgradeMarketPackage: ParsableCommand {
     let verified = try MarketplaceOperations.acquire(release, scope: scope)
     let bundle = try verified.inspectBundle()
     if bundle.package.dependencies != nil {
-      try options.finishMarketplace(
+      try await options.finishMarketplace(
         .upgrade(name, requirement: .exact(release.coordinate.version)), bindings: bindings,
         hostedAccess: hosted.access())
       return
@@ -352,12 +352,17 @@ struct UpgradeMarketPackage: ParsableCommand {
         "No installed components match this release. Choose its components with marketplace install."
       )
     }
-    let preview = try verified.previewImport(as: name, selections: selections, scope: scope)
-    try options.finishImport(preview, bindings: bindings)
+    if options.apply {
+      let review = try verified.previewImportLifecycle(
+        as: name, selections: selections, intent: .update, scope: scope)
+      try await options.applyImport(review, bindings: bindings)
+    } else {
+      try options.showImport(verified.previewImport(as: name, selections: selections, scope: scope))
+    }
   }
 }
 
-struct InstallMarketPackage: ParsableCommand {
+struct InstallMarketPackage: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "install", abstract: "Preview or apply a marketplace release to this scope.")
   @Argument(help: "Package name in the marketplace.") var package: String
@@ -391,7 +396,7 @@ struct InstallMarketPackage: ParsableCommand {
     _ = try version.requirement()
   }
 
-  func run() throws {
+  func run() async throws {
     let scope = options.location.scope
     let name = alias ?? package
     let registration = try source.registration(in: scope)
@@ -422,9 +427,15 @@ struct InstallMarketPackage: ParsableCommand {
           let selections = ids.map {
             BundleImportSelection(componentID: $0, targets: members.agent)
           }
-          let preview = try verified.previewImport(
-            as: name, selections: selections, scope: scope, replace: replace)
-          try options.finishImport(preview, bindings: bindings)
+          if options.apply {
+            let review = try verified.previewImportLifecycle(
+              as: name, selections: selections, intent: .install, scope: scope, replace: replace)
+            try await options.applyImport(review, bindings: bindings)
+          } else {
+            try options.showImport(
+              verified.previewImport(
+                as: name, selections: selections, scope: scope, replace: replace))
+          }
           return
         }
       }
@@ -437,11 +448,11 @@ struct InstallMarketPackage: ParsableCommand {
         selections: selections)
     }
     if metadataOnly {
-      try options.finishMarketplace(
+      try await options.finishMarketplace(
         .install(root([])), bindings: bindings, replace: replace, lockOnly: lockOnly,
         hostedAccess: access)
     } else if let selected = try members.selections(in: scope) {
-      try options.finishMarketplace(
+      try await options.finishMarketplace(
         .install(root(selected)), bindings: bindings, replace: replace, lockOnly: lockOnly,
         hostedAccess: access)
     } else {
@@ -470,7 +481,7 @@ struct InstallMarketPackage: ParsableCommand {
         try MarketplaceMemberSelection(
           package: package, member: $0.marketplaceKey, targets: members.agent)
       }
-      try options.finishMarketplace(
+      try await options.finishMarketplace(
         .install(root(selections)), bindings: bindings, replace: replace, lockOnly: lockOnly,
         hostedAccess: access
       ) { resolution in
@@ -482,7 +493,7 @@ struct InstallMarketPackage: ParsableCommand {
   }
 }
 
-struct RemoveMarketPackage: ParsableCommand {
+struct RemoveMarketPackage: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "remove", abstract: "Preview or remove a package installed in this scope.")
   @Argument(help: "Dependency name from marketplace installed.") var name: String
@@ -492,33 +503,29 @@ struct RemoveMarketPackage: ParsableCommand {
   @OptionGroup var options: UpdateOptions
   @OptionGroup var bindings: BindingOptions
 
-  func run() throws {
+  func run() async throws {
     let scope = options.location.scope
     let inspection = try committedMarketplaceInspection(scope)
     if lockOnly
       || inspection.marketplaceGraph?.roots.contains(where: { $0.intent.name == name }) == true
     {
-      try options.finishMarketplace(
+      try await options.finishMarketplace(
         .remove(name), bindings: bindings, lockOnly: lockOnly, hostedAccess: hosted.access())
       return
     }
     let request = MarketplaceOperations.removalRequest(for: name)
-    let report = try UpdateOperations.preview(request, scope: scope)
-    if options.json {
-      try Terminal.json(UpdateReport(report))
-    } else {
-      Terminal.updateDifferences(report, paths: options.location.paths)
-    }
     if options.apply {
-      _ = try withRecovery {
-        try UpdateOperations.withPreparedUpdate(
-          request, scope: scope, bindingProvider: bindings.provider()
-        ) {
-          try $0.apply(ifUnchangedFrom: report.displayedFingerprint)
-        }
+      let review = try UpdateOperations.previewLifecycle(request, intent: .uninstall, scope: scope)
+      Terminal.updateDifferences(review.report, paths: options.location.paths)
+      try await applyLifecycle(review, scope: scope, bindingProvider: bindings.provider())
+    } else {
+      let report = try UpdateOperations.preview(request, scope: scope)
+      if options.json {
+        try Terminal.json(UpdateReport(report))
+      } else {
+        Terminal.updateDifferences(report, paths: options.location.paths)
+        options.previewNotice(changed: report.hasChanges)
       }
-    } else if !options.json {
-      options.previewNotice(changed: report.hasChanges)
     }
   }
 }
