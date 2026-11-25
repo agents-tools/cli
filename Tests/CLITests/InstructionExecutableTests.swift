@@ -65,6 +65,15 @@ struct InstructionExecutableTests {
     #expect(preview["changed"] as? Bool == false)
     #expect(try fixture.success(["update"] + scope).stdout.contains(advisory))
 
+    let reviewDirectory = review.deletingLastPathComponent().resolvingSymlinksInPath().path
+    func isReviewPath(_ value: Any?) -> Bool {
+      guard let path = value as? String, path.hasPrefix("/") else { return false }
+      let file = URL(fileURLWithPath: path)
+      // The parent still exists when doctor reports the missing rule.
+      return file.lastPathComponent == review.lastPathComponent
+        && file.deletingLastPathComponent().resolvingSymlinksInPath().path == reviewDirectory
+    }
+
     try FileManager.default.removeItem(at: review)
     let doctor = try fixture.success(["doctor", "--json"] + scope).json()
     let firstRoot = try #require((doctor["roots"] as? [[String: Any]])?.first)
@@ -72,7 +81,7 @@ struct InstructionExecutableTests {
     #expect(
       checks.contains {
         $0["kind"] as? String == "instructions"
-          && $0["path"] as? String == review.path
+          && $0["id"] as? String == "missingTarget" && isReviewPath($0["path"])
       })
 
     let install = try fixture.success(["install", "--json"] + scope).json()
@@ -80,8 +89,10 @@ struct InstructionExecutableTests {
     let targets = try #require(instructions["targets"] as? [[String: Any]])
     #expect(
       targets.contains {
-        $0["path"] as? String == review.path
+        isReviewPath($0["path"])
+          && $0["target"] as? String == "~/.gemini/config/rules/\(review.lastPathComponent)"
           && $0["afterAgents"] as? [String] == ["antigravity"] && $0["changed"] as? Bool == true
+          && $0["drift"] as? String == "missing"
       })
     #expect(try Data(contentsOf: review) == reviewBytes)
     #expect(try Data(contentsOf: commits) == commitsBytes)
