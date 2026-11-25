@@ -66,6 +66,7 @@ agents manifest dump --json [--scope project|user]
 agents install [--json] [--binding NAME=ENV_VAR]
 agents update [--apply | --json] [--binding NAME=ENV_VAR] [--replace] [--changing-access]
 agents doctor [--root <dir>…] [--ci] [--require-organization-policy] [--json]
+agents export-patch [--scope project|user] [--dry-run] [-o <directory>] [--json]
 agents audit [--scope project|user] [--file <path> | --agent <agent>…] [--ci] [--format markdown|json|sarif]
 agents audit --file <path> --strip [--scope project|user] [--apply]
 ```
@@ -410,6 +411,13 @@ from other private indexes. For archive redirects to a trusted CDN, pass
 `--download-origin https://cdn.example.com`. The CDN receives no market token.
 
 Run `agents bundle init` to scaffold a package. In that directory, select first-party instructions, complete skill directories, MCP servers or locked members in `author-package.json`. Run `agents bundle pack` to review the members, paths, findings and digest. Pass `--output` to write a portable archive. To publish the reviewed version, repeat the command with `--publish-to` and `--reviewed-digest`. A changed input requires a fresh review. Use `agents bundle plugin` to inspect a client-native distribution and `--output` to write it.
+
+Use `agents export-patch --dry-run --json` to review edits to deployed copies.
+Each patch identifies its producer, base and affected paths and includes the exact
+patch text. The review lists any skipped files with their reasons. Run
+`agents export-patch -o <directory>` to write the patches. The default output is
+`patches/` in the current project. Identical files can be reused. A conflicting
+file is preserved and the command reports a partial export with a failing status.
 
 Use `bundle export` with an identity from `components list --json` for each
 member. Repeat `--dependency '[CATALOG:]PACKAGE@REQUIREMENT'` to declare the
@@ -813,7 +821,7 @@ current directory and user scope uses HOME.
 | User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
 
 A project commits its declaration and lock; the cache stays local. `agents.yaml`
-uses the [manifest format](https://github.com/agents-tools/core/blob/43acdd60e045a98853997436defe346804e9ff34/Documentation/Reference/Manifest.md),
+uses the [manifest format](https://github.com/agents-tools/core/blob/f3649813896e1086d3fdf66642bbc60292a70695/Documentation/Reference/Manifest.md),
 a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle
