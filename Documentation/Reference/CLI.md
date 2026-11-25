@@ -2,9 +2,9 @@
 
 `agents` manages declared agent components. Resolution, installation,
 state, and recovery operations use `AgentsCore`, `AgentsSkills`, and
-`AgentsInstructions`; combined lifecycle, component inspection, import and MCP
-tests use `AgentsUpdates`. `AgentsManifest`
-owns declaration parsing and editing, and the manifest dump contract.
+`AgentsInstructions`. Combined lifecycle, content audit, component inspection,
+import and MCP tests use `AgentsUpdates`. `AgentsManifest` owns declaration
+parsing and editing, and the manifest dump contract.
 
 ## Commands
 
@@ -53,6 +53,8 @@ agents manifest dump --json [--scope project|user]
 agents install [--json] [--binding NAME=ENV_VAR]
 agents update [--apply | --json] [--binding NAME=ENV_VAR] [--replace] [--changing-access]
 agents doctor [--root <dir>…] [--ci] [--require-organization-policy] [--json]
+agents audit [--scope project|user] [--file <path> | --agent <agent>…] [--ci] [--format markdown|json|sarif]
+agents audit --file <path> --strip [--scope project|user] [--apply]
 ```
 
 `agents --help`, `agents skills --help`, `agents instructions --help`,
@@ -742,6 +744,51 @@ When core reports an unresolved transaction conflict, doctor emits error checks
 retains core's owner-action message and locations, and exits 1. Inspect those
 locations and resolve the conflict before retrying. Read operations preserve
 both pending journals and conflicts.
+
+## Content Audit
+
+`agents audit` inspects recognized local prompt surfaces in the current
+directory (project scope) or HOME (`--scope user`). It discovers prompts even
+before a lock exists. Repeat `--agent` to limit discovery to selected clients:
+`codex`, `claude-code`, `cursor`, `gemini-cli`, `opencode`, or `antigravity`.
+Scope scans include scope-wide prompt surfaces and check present, admitted
+managed content against recorded hashes where available. For deployment
+presence, source policy, and full deployment drift, use `agents doctor`.
+
+`--file <path>` inspects one file inside the selected scope. Relative paths
+resolve from the current directory. It accepts recognized native documents
+and text prompts, including `.md`, `.mdc`, `.txt`, and `.prompt`. Native
+documents contribute only recognized prompt fields. An explicit file scan
+uses recorded ownership without comparing recorded content hashes.
+
+All scan formats go to stdout. Markdown is the default and summarizes
+scanned, skipped, and incomplete targets. JSON includes `targets`, `findings`,
+`passesCI`, and `ciExitCode`. SARIF 2.1.0 reports findings for code scanning.
+Locations are scope-relative. Native findings identify the decoded prompt
+field and include physical coordinates when Core can map them. Skipped
+targets, such as a native document without prompt fields, are distinct from
+incomplete coverage. Discovery stays inside the scope, skips protected paths
+and nested repositories, and admits linked skills through matching ledger
+entries. Incomplete coverage is a critical finding, including when an
+admitted prompt is unreadable or scope recovery is pending.
+
+| Exit | Scan | Scan with `--ci` |
+| --- | --- | --- |
+| 0 | Clean or informational findings only | No critical findings |
+| 1 | Critical findings, including incomplete coverage or detected recorded-content drift | Critical findings |
+| 2 | Warning findings without critical findings | Unused |
+| 64 | Invalid arguments | Invalid arguments |
+
+Use `agents audit --file AGENTS.md --strip` to preview deletions by location,
+Unicode code point, and reason. The preview shows no prompt text and leaves
+the file untouched. Rerun with `--apply` to prepare and apply a checked preview
+in that invocation. Core verifies the file identity and bytes before
+publishing the replacement. Strip accepts one regular, unshared,
+non-executable UTF-8 text prompt and preserves all other bytes. It exits 0
+on a successful preview or apply, or 1 on refusal or failure. Use the scan
+again to check the result. Native settings and linked files require manual
+edits. If you edit a managed file in place, update its source and refresh
+the deployment as needed.
 
 ## Output and Exit Status
 
