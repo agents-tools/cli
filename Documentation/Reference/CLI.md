@@ -38,6 +38,9 @@ agents bundle plugin --target <client> [--marketplace <name>] [--output <directo
 agents bundle export <file> --name <package> --package-version <version> --component <identity>… [--dependency <package-requirement>]… [--scope <scope>]
 agents bundle inspect <file>
 agents bundle import <file> --agent <agent>… [--component <entry-id>] [--scope <scope>] [--json | --apply]
+agents auth check --source <selector> [--scope project|user] [--validate] [--json]
+agents auth check --host <host[:port]> [--json]
+agents auth export --source <selector> [--scope project|user]
 agents cache info [--json]
 agents cache clean [--apply] [--json]
 agents cache prune [--days <nonnegative-days>] [--apply] [--json]
@@ -71,8 +74,8 @@ agents audit --file <path> --strip [--scope project|user] [--apply]
 ```
 
 `agents --help`, `agents skills --help`, `agents instructions --help`,
-`agents watch --help`, `agents manifest --help`, and each command's `--help`
-describe their options.
+`agents watch --help`, `agents manifest --help`, `agents auth --help`, and each
+command's `--help` describe their options.
 Running a group without a subcommand prints help, except `agents watch`, which
 runs `watch status` and accepts its options. `agents --version`
 prints `agents X.Y.Z` and is available only on the root command; the version
@@ -105,7 +108,7 @@ Examples:
 | `--mode link\|copy\|edit` | How to install: link (default), copy, or edit (a live link to a local source). | `skills add` |
 | `--root <dir>…` | Audit or map these project directories read-only. Repeat for several. | `doctor`, `instructions export` |
 | `--replace` | Take over target files that agents did not generate. | `instructions add`, `instructions update --apply` |
-| `--json` | Emit a versioned JSON report on stdout | Both kinds' `list`, `install`, `doctor`, all update previews, `instructions export`, `watch status`, `watch diff`; `manifest dump` requires it |
+| `--json` | Emit a versioned JSON report on stdout | Both kinds' `list`, `install`, `doctor`, all update previews, `instructions export`, `watch status`, `watch diff`, `auth check`. `manifest dump` requires it. |
 
 Skill and instruction recipients are `codex`, `claude-code`, `cursor`,
 `gemini-cli`, `opencode`, and `antigravity`. Cursor instructions use
@@ -373,6 +376,34 @@ bindings, source alias conflicts or stale captured inputs prevent application.
 Native producer deployment claims do not grant ownership of existing targets.
 A separate apply invocation rereads the producer document. `--json --apply` is a
 usage error.
+
+## Package Source Credentials
+
+`agents auth check --source <selector>` uses the same selector as installation.
+It reads the declaration and effective source policy for the selected scope,
+which defaults to `project`. The report describes the provider, effective host
+and port, transport, credential source category, and availability. An archive
+route reports the mirror's host and uses the mirror's credential binding.
+`agents auth check --host <host[:port]>` inspects host-wide bindings only,
+with port 443 by default. `--scope` applies to selection by `--source`.
+Core's trusted runtime configuration supplies provider registrations, mirrors,
+and credential bindings. Project declarations select sources.
+
+Default inspection makes zero network requests and leaves credential resolution
+to the operations that use it. SSH reports `ssh-managed` and delegated Git
+authentication reports `delegated/unverified`. With `--source`, `--validate`
+explicitly requests a check at the binding's authorized provider identity
+endpoint, subject to current egress policy. Validation reports `accepted`,
+`refused`, or `indeterminate`. Reports omit credentials, response bodies, and
+subprocess diagnostics. An emitted report exits 0, including `refused` and
+`indeterminate`. With `--json`, the `validation` property is omitted when
+validation was skipped.
+
+`agents auth export --source <selector>` writes one explicitly exportable
+credential to pipe-backed stdout, including shell command substitution. It uses
+the same scoped selector and source policy. Core refuses ambiguous or opaque
+bindings, terminals, and file redirection. Export has no JSON mode and stores
+nothing. The pipe recipient is responsible for how it handles the value.
 
 ## Download Cache
 
@@ -1007,6 +1038,7 @@ schema version. Diagnostic IDs are core-defined strings, not a closed enum.
 | `mcp search --json` | [MCP registry search](Schemas/mcp-registry-page.schema.json) | `schemaVersion`, `servers` |
 | `mcp show --json` | [MCP registry server](Schemas/mcp-registry-server.schema.json) | `schemaVersion`, `name`, `version`, `description`, `choices` |
 | `mcp add --json` | [Update](Schemas/update.schema.json) | `schemaVersion`, `scope`, `changed`, `skills`, `instructions`, `components` |
+| `auth check --json` | [Source credential status](Schemas/auth-check.schema.json) | `schemaVersion`, `transport`, `availability`, and optional `scope`, `provider`, `effectiveHost`, `credentialSource`, `validation` |
 | `cache info/clean/prune --json` | [Download cache](Schemas/cache.schema.json) | See the inventory, preview and removal alternatives. |
 | `marketplace resolve --json` | [Marketplace resolution](Schemas/marketplace-resolution.schema.json) | `schemaVersion`, `scope`, `roots`, `nodes` |
 | `marketplace install/upgrade/remove --lock-only --json` | [Pending lock](Schemas/marketplace-pending.schema.json) | `schemaVersion`, `resolution`, `pendingDigest`, `changed`, `policyFindings` |

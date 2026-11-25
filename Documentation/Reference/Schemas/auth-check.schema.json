@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Package source credential status",
+  "type": "object",
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "scope": { "enum": ["project", "user"] },
+    "provider": { "enum": ["github", "gitlab"] },
+    "effectiveHost": { "type": "string" },
+    "transport": { "enum": ["local", "git", "http", "https", "ssh", "archive"] },
+    "credentialSource": { "enum": ["supplied", "environment", "opaque"] },
+    "availability": {
+      "enum": ["available", "unavailable", "unconfigured", "delegated/unverified", "ssh-managed"]
+    },
+    "validation": { "enum": ["accepted", "refused", "indeterminate"] }
+  },
+  "required": ["schemaVersion", "transport", "availability"],
+  "additionalProperties": false
+}
