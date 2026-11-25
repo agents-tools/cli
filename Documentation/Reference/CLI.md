@@ -32,11 +32,22 @@ agents components list [<source> --group <group> --alias <alias>] [--json] [--sc
 agents components add <source> --group <group> [--alias <alias>] [--binding NAME=ENV_VAR] [--scope project|user]
 agents components remove <name> [--kind <kind>] [--identity <id>] [--occurrence <id>] [--agent <agent>] [--binding NAME=ENV_VAR] [--scope project|user]
 agents import <document> --format <profile> [--root <directory>] [--select <member>] [--apply | --json] [--binding NAME=ENV_VAR] [--scope project|user]
+agents bundle export <file> --name <package> --package-version <version> --component <identity>… [--scope <scope>]
+agents bundle inspect <file>
+agents bundle import <file> --agent <agent>… [--component <entry-id>] [--scope <scope>] [--json | --apply]
+agents marketplace publish <file> --directory <directory> [--summary <text>]
+agents marketplace search [<query>] (--directory <directory> | --git <repository> [--ref <ref>] [--subpath <path>])
+agents marketplace install <package> --directory <directory> --agent <agent>… [--package-version <version>] [--alias <name>] [--json | --apply]
+agents marketplace installed [--scope <scope>]
+agents marketplace remove <dependency> [--scope <scope>] [--json | --apply]
+agents mcp search [<query>] [--registry <url>] [--limit <count>] [--cursor <cursor>] [--all-versions] [--json]
+agents mcp show <server> [--server-version <version>] [--registry <url>] [--json]
+agents mcp add <server> --name <name> --agent <client> [--choice <number>] [--server-version <version>] [--input INPUT=ENV_VAR] [--scope project|user] [--apply]
 agents mcp test <name> [--kind mcpServer] [--identity <id>] [--occurrence <id>] [--binding NAME=ENV_VAR] [--json] [--scope project|user]
 agents manifest dump --json [--scope project|user]
 agents install [--json] [--binding NAME=ENV_VAR]
 agents update [--apply | --json] [--binding NAME=ENV_VAR] [--replace] [--changing-access]
-agents doctor [--root <dir>…] [--json]
+agents doctor [--root <dir>…] [--ci] [--json]
 ```
 
 `agents --help`, `agents skills --help`, `agents instructions --help`,
@@ -342,6 +353,19 @@ bindings, source alias conflicts or stale captured inputs prevent application.
 Native producer deployment claims do not grant ownership of existing targets.
 A separate apply invocation rereads the producer document. `--json --apply` is a
 usage error.
+
+## MCP Registry
+
+Use `mcp search` to browse the public registry, then `mcp show` to inspect an exact version,
+its numbered installation choices and input requirements. Pass `--registry <base-url>`
+to use a private registry and `--token-env <variable>` when it needs bearer authentication.
+The token is read for the registry request. Search and inspection leave the selected scope unchanged.
+
+Use `mcp add` to preview installation under the chosen name for one or more `--agent` recipients.
+Pass the same `--server-version` and `--choice` that you inspected. A server with a single
+choice selects it by default. Map requested inputs with `--input INPUT=ENV_VAR`.
+Apply the configuration with `--apply`. Native private materialization uses the ordinary
+`--binding` and `--changing-access` options when the preview identifies that need.
 
 ## Runtime Bindings and MCP Tests
 
@@ -662,7 +686,7 @@ or drifted targets, locked targets that agents did not generate, own files
 changed since the lock, links that no longer resolve, missing locks, sections at
 both scopes, Claude forwarding (including a Claude file that hides a nested
 `AGENTS.md`) and ancestor files, Codex override files and the project size limit, source changes, and
-invalid configuration. `--root` audits every managed kind.
+invalid configuration. `--root` audits every managed kind. With `--ci`, a missing or changed locked skill or instruction target also produces exit status 1. An available upstream update alone remains informational. The audit checks locked sources against each applicable source policy. A violation or an unreadable policy produces an error and exit status 1.
 `--root` accepts multiple directories, either after one option or repeated.
 Each root is an explicit project directory; `--root` cannot combine with user
 scope. A nonexistent root is an error. Without roots, project scope uses the
@@ -674,7 +698,7 @@ current directory and user scope uses HOME.
 | User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
 
 A project commits its declaration and lock; the cache stays local. `agents.yaml`
-uses the [manifest format](https://github.com/agents-tools/core/blob/d01919bf77e2c465607304484e3abd9500aabb6f/Documentation/Reference/Manifest.md),
+uses the [manifest format](https://github.com/agents-tools/core/blob/427d231cc1f178dd1afd8ded55b1129fe28bbbe5/Documentation/Reference/Manifest.md),
 a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle
@@ -820,6 +844,9 @@ schema version. Diagnostic IDs are core-defined strings, not a closed enum.
 | `doctor --json` | [Doctor](Schemas/doctor.schema.json) | `schemaVersion`, `ok`, `roots` |
 | `components list --json` | [Components](Schemas/components-list.schema.json) | `schemaVersion`, `kind`, `scope`, `components` |
 | `import --json` | [Import](Schemas/import.schema.json) | `schemaVersion`, `kind`, `format`, `sources`, `components`, `diagnostics`, `bindings`, `resources` |
+| `mcp search --json` | [MCP registry search](Schemas/mcp-registry-page.schema.json) | `schemaVersion`, `servers` |
+| `mcp show --json` | [MCP registry server](Schemas/mcp-registry-server.schema.json) | `schemaVersion`, `name`, `version`, `description`, `choices` |
+| `mcp add --json` | [Update](Schemas/update.schema.json) | `schemaVersion`, `scope`, `changed`, `skills`, `instructions`, `components` |
 | `mcp test --json` | [MCP test](Schemas/mcp-test.schema.json) | `schemaVersion`, `kind`, `transport`, `outcome`, `cleanupComplete`, `elapsed`, `tools` |
 
 An empty installed list:
@@ -903,3 +930,22 @@ Each baseline is either `{ "revision": "<full commit ID>" }` or
 `kind: "file"`, `base64`, and boolean `executable`. Directory and symlink
 entries use the same shapes as update previews. Status omits file snapshots.
 Artifact digests may change with zero file differences; `fileCount` remains zero.
+
+
+## Source policies
+
+Use `agents policy show --scope project` to see the applicable organization,
+user and project policies. Add `--json` for structured output. Preview a file
+with `agents policy set rules.yaml --scope project` and add `--apply` to save
+it in `.agent/source-policy.yaml`. Use `--scope user` to edit
+`~/.agents/source-policy.yaml`. Set `AGENTS_ORGANIZATION_SOURCE_POLICY` to the
+path of an administrator-managed policy. A source must pass every applicable
+layer. Run `agents doctor --ci` to check installed configuration in CI.
+
+```yaml
+version: 1
+allow:
+  - git: https://github.com/example/team-skills
+  - http: https://registry.example.org
+  - inline
+```

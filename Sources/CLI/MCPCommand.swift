@@ -6,7 +6,8 @@ import Foundation
 struct MCPCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "mcp",
-    abstract: "Explicitly test a managed MCP connection.", subcommands: [TestMCP.self])
+    abstract: "Discover, configure and test MCP servers.",
+    subcommands: [SearchMCP.self, ShowMCP.self, AddRegistryMCP.self, TestMCP.self])
 }
 
 struct TestMCP: AsyncParsableCommand {

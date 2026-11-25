@@ -233,14 +233,16 @@ struct DoctorRoot: Encodable {
 
   init(
     root: String, scope: String, report: DoctorReport, instructions: InstructionDoctorReport,
-    environment: RuntimeEnvironment, inventory: ScopeInspection? = nil
+    environment: RuntimeEnvironment, inventory: ScopeInspection? = nil,
+    policyChecks: [CheckItem] = [], ci: Bool = false
   ) {
     self.root = root
     self.scope = scope
     checks =
-      report.checks.map { CheckItem($0, environment: environment) }
-      + instructions.diagnostics.map { CheckItem($0, environment: environment) }
+      report.checks.map { CheckItem($0, environment: environment, ci: ci) }
+      + instructions.diagnostics.map { CheckItem($0, environment: environment, ci: ci) }
       + (inventory.map { CheckItem.inventory($0, environment: environment) } ?? [])
+      + policyChecks
     ok = !checks.contains { $0.status == "error" }
   }
 }
@@ -252,11 +254,12 @@ struct CheckItem: Encodable {
   let message: String
   let path: String?
 
-  init(_ check: DoctorCheck, environment: RuntimeEnvironment) {
+  init(_ check: DoctorCheck, environment: RuntimeEnvironment, ci: Bool = false) {
     kind = "skills"
     id = check.id
     status =
-      ["pending-recovery", "unresolved-transaction"].contains(check.id)
+      (["pending-recovery", "unresolved-transaction"].contains(check.id)
+        || (ci && ["missing", "copy-drift", "broken-link"].contains(check.id)))
       ? "error" : check.status.rawValue
     message =
       check.id == "pending-recovery"
@@ -264,13 +267,15 @@ struct CheckItem: Encodable {
     path = check.path
   }
 
-  init(_ diagnostic: InstructionDiagnostic, environment: RuntimeEnvironment) {
+  init(_ diagnostic: InstructionDiagnostic, environment: RuntimeEnvironment, ci: Bool = false) {
     kind = "instructions"
     id = diagnostic.kind.rawValue
     switch diagnostic.kind {
     case .invalidTarget, .foreignTarget, .invalidLink, .invalidConfiguration, .stateUnavailable,
       .pendingRecovery, .unresolvedTransaction:
       status = "error"
+    case .drift, .missingTarget, .missingLock, .ownChanged:
+      status = ci ? "error" : "warning"
     default:
       status = "warning"
     }
@@ -279,6 +284,16 @@ struct CheckItem: Encodable {
       ? Self.pendingRecoveryMessage(path: diagnostic.path?.path, environment: environment)
       : diagnostic.message
     path = diagnostic.path?.path
+  }
+
+  init(_ violation: SourcePolicyViolation) {
+    kind = "sourcePolicy"
+    id = violation.reason.rawValue
+    status = "error"
+    let reference = violation.reference.map { " (" + $0 + ")" } ?? ""
+    message =
+      "\(violation.scope.rawValue) policy: \(violation.reason.rawValue) \(violation.origin)\(reference)"
+    path = violation.policyURL.path
   }
 
   init(kind: String, id: String, status: String, message: String, path: String?) {

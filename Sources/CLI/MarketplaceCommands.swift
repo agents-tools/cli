@@ -1,0 +1,138 @@
+import AgentsCore
+import AgentsUpdates
+import ArgumentParser
+import Foundation
+
+struct MarketplaceCommand: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "marketplace", abstract: "Browse team packages and manage their releases.",
+    subcommands: [
+      SearchMarketplace.self, PublishPackage.self, InstallMarketPackage.self,
+      InstalledPackages.self, RemoveMarketPackage.self,
+    ])
+}
+
+struct CatalogOptions: ParsableArguments {
+  @Option(help: "Existing team marketplace directory.") var directory: String?
+  @Option(help: "Git marketplace repository.") var git: String?
+  @Option(help: "Git ref to browse.") var ref: String?
+  @Option(help: "Marketplace directory within the Git repository.") var subpath: String?
+
+  func catalog() throws -> MarketplaceCatalog {
+    let origin: MarketplaceOrigin
+    switch (directory, git) {
+    case (let path?, nil) where ref == nil && subpath == nil:
+      origin = try MarketplaceOrigin(
+        kind: .directory, location: URL(fileURLWithPath: path).standardizedFileURL.path)
+    case (nil, let repository?):
+      origin = try MarketplaceOrigin(kind: .git, location: repository, ref: ref, subpath: subpath)
+    default:
+      throw ValidationError(
+        "Specify either --directory or --git; --ref and --subpath require --git")
+    }
+    return try MarketplaceOperations.browse(
+      MarketplaceRegistration(name: "catalog", origin: origin))
+  }
+}
+
+struct SearchMarketplace: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "search", abstract: "List package releases by name or summary.")
+  @Argument(help: "Optional package name or summary text.") var query: String?
+  @OptionGroup var source: CatalogOptions
+
+  func run() throws {
+    let releases = try source.catalog().search(query ?? "")
+    for release in releases {
+      Terminal.write(
+        "\(Terminal.line(release.coordinate.package))  \(Terminal.line(release.coordinate.version))  \(Terminal.line(release.summary ?? ""))\n"
+      )
+    }
+    if releases.isEmpty { Terminal.write("No matching packages.\n") }
+  }
+}
+
+struct PublishPackage: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "publish", abstract: "Publish a bundle to a team marketplace directory.")
+  @Argument(help: "Verified portable bundle to publish.") var archive: String
+  @Option(help: "Existing marketplace directory.") var directory: String
+  @Option(help: "Short description for the catalog.") var summary: String?
+
+  func run() throws {
+    let published = try MarketplaceOperations.publishBundle(
+      Data(contentsOf: URL(fileURLWithPath: archive)), to: URL(fileURLWithPath: directory),
+      summary: summary)
+    Terminal.write(
+      "\(Terminal.line(published.coordinate.package))  \(Terminal.line(published.coordinate.version))  \(published.archiveDigest)\n"
+    )
+  }
+}
+
+struct InstalledPackages: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "installed", abstract: "List this scope's locked marketplace packages.")
+  @OptionGroup var location: ScopeOptions
+
+  func run() throws {
+    let pins = try MarketplaceOperations.installed(scope: location.scope)
+    for pin in pins {
+      let dependency = pin.dependency
+      Terminal.write(
+        "\(Terminal.line(dependency.name))  \(Terminal.line(dependency.coordinate.package))  \(Terminal.line(dependency.coordinate.version))  \(pin.archiveDigest)\n"
+      )
+    }
+    if pins.isEmpty { Terminal.write("No marketplace packages installed.\n") }
+  }
+}
+
+struct InstallMarketPackage: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "install", abstract: "Preview or apply a marketplace release to this scope.")
+  @Argument(help: "Package name in the marketplace.") var package: String
+  @Option(help: "Exact release. Omit to select the latest version.") var packageVersion: String?
+  @Option(help: "Name for this dependency in the declaration. Defaults to its package name.")
+  var alias: String?
+  @OptionGroup var source: CatalogOptions
+  @OptionGroup var installation: BundleInstallOptions
+
+  func run() throws {
+    let release = try source.catalog().select(package: package, version: packageVersion)
+    let verified = try MarketplaceOperations.acquire(release)
+    let contents = try verified.inspectBundle()
+    let preview = try verified.previewImport(
+      as: alias ?? package, selections: installation.selections(in: contents),
+      scope: installation.options.location.scope, replace: installation.replace)
+    try installation.finish(preview)
+  }
+}
+
+struct RemoveMarketPackage: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "remove", abstract: "Preview or remove a package installed in this scope.")
+  @Argument(help: "Dependency name from marketplace installed.") var name: String
+  @OptionGroup var options: UpdateOptions
+  @OptionGroup var bindings: BindingOptions
+
+  func run() throws {
+    let request = MarketplaceOperations.removalRequest(for: name)
+    let scope = options.location.scope
+    let report = try UpdateOperations.preview(request, scope: scope)
+    if options.json {
+      try Terminal.json(UpdateReport(report))
+    } else {
+      Terminal.updateDifferences(report, paths: options.location.paths)
+    }
+    if options.apply {
+      _ = try withRecovery {
+        try UpdateOperations.withPreparedUpdate(
+          request, scope: scope, bindingProvider: bindings.provider()
+        ) {
+          try $0.apply(ifUnchangedFrom: report.displayedFingerprint)
+        }
+      }
+    } else if !options.json {
+      options.previewNotice(changed: report.hasChanges)
+    }
+  }
+}

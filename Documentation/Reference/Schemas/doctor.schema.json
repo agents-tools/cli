@@ -52,7 +52,8 @@
                   "enum": [
                     "skills",
                     "instructions",
-                    "components"
+                    "components",
+                    "sourcePolicy"
                   ]
                 }
               },

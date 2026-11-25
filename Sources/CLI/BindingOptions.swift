@@ -14,6 +14,10 @@ struct BindingOptions: ParsableArguments {
   func validate() throws { _ = try provider() }
 
   func provider() throws -> EnvironmentBindings {
+    try EnvironmentBindings(variables: Self.mappings(binding, option: "--binding"))
+  }
+
+  static func mappings(_ binding: [String], option: String) throws -> [String: String] {
     guard binding.count <= 256 else { throw ValidationError("At most 256 bindings are supported") }
     var variables: [String: String] = [:]
     for mapping in binding {
@@ -22,10 +26,10 @@ struct BindingOptions: ParsableArguments {
         mapping.utf8.count <= 4096,
         !mapping.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains),
         !parts[1].contains("="), variables[String(parts[0])] == nil
-      else { throw ValidationError("Use distinct --binding NAME=ENV_VAR mappings") }
+      else { throw ValidationError("Use distinct \(option) NAME=ENV_VAR mappings") }
       variables[String(parts[0])] = String(parts[1])
     }
-    return EnvironmentBindings(variables: variables)
+    return variables
   }
 }
 

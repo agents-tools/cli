@@ -1,0 +1,102 @@
+import AgentsCore
+import AgentsUpdates
+import ArgumentParser
+import Foundation
+
+struct BundleCommand: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "bundle", abstract: "Share selected instructions, skills and MCP servers.",
+    subcommands: [ExportBundle.self, InspectBundle.self, ImportBundle.self])
+}
+
+struct ExportBundle: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "export", abstract: "Write a portable archive of selected locked components.")
+  @Argument(help: "Destination archive path.") var output: String
+  @Option(help: "Package name.") var name: String
+  @Option(help: "Package version.") var packageVersion: String
+  @Option(help: "Component identity from components list --json. Repeat to combine components.")
+  var component: [String]
+  @OptionGroup var location: ScopeOptions
+
+  func run() throws {
+    let inspection = try UpdateOperations.inspect(scope: location.scope)
+    try requireCommittedInspection(inspection)
+    let selected = try component.map { identity in
+      let matches = inspection.components.filter { $0.selection.identity == identity }
+      guard matches.count == 1, let item = matches.first else {
+        throw ValidationError("Unknown or ambiguous component identity: " + Terminal.line(identity))
+      }
+      return item.selection
+    }
+    let data = try BundleOperations.export(
+      BundlePackage(name: name, version: packageVersion), selections: selected,
+      scope: location.scope, environment: RuntimeEnvironment())
+    try data.write(to: URL(fileURLWithPath: output), options: .withoutOverwriting)
+  }
+}
+
+struct InspectBundle: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "inspect", abstract: "Verify a package and list its selectable components.")
+  @Argument(help: "Portable archive path.") var file: String
+
+  func run() throws {
+    let bundle = try BundleOperations.inspect(Data(contentsOf: URL(fileURLWithPath: file)))
+    Terminal.write(
+      "\(Terminal.line(bundle.package.name))  \(Terminal.line(bundle.package.version))\n")
+    for component in bundle.components {
+      Terminal.write(
+        "\(Terminal.line(component.id))  \(component.kind.rawValue)  \(Terminal.line(component.name))\n"
+      )
+    }
+  }
+}
+
+struct ImportBundle: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "import", abstract: "Preview or apply selected archive entries to clients.")
+  @Argument(help: "Portable archive path.") var file: String
+  @OptionGroup var installation: BundleInstallOptions
+
+  func run() throws {
+    let bundle = try BundleOperations.inspect(Data(contentsOf: URL(fileURLWithPath: file)))
+    let preview = try BundleOperations.previewImport(
+      bundle, selections: installation.selections(in: bundle),
+      scope: installation.options.location.scope, environment: RuntimeEnvironment(),
+      replace: installation.replace)
+    try installation.finish(preview)
+  }
+}
+
+struct BundleInstallOptions: ParsableArguments {
+  @Option(help: "Entry ID from bundle inspect. Omit to include the whole package.")
+  var component: [String] = []
+  @Option(help: "Destination client. Repeat for multiple clients.", transform: AgentID.parse)
+  var agent: [AgentID]
+  @OptionGroup var options: UpdateOptions
+  @OptionGroup var bindings: BindingOptions
+  @Flag(help: "Replace conflicting instruction content as shown by the preview.") var replace =
+    false
+
+  func selections(in bundle: BundleInspection) -> [BundleImportSelection] {
+    let ids = component.isEmpty ? bundle.components.map(\.id) : component
+    return ids.map { BundleImportSelection(componentID: $0, targets: agent) }
+  }
+
+  func finish(_ preview: BundleImportPreview) throws {
+    if options.json {
+      try Terminal.json(UpdateReport(preview.report))
+    } else {
+      Terminal.updateDifferences(preview.report, paths: options.location.paths)
+    }
+    if let conflict = preview.ownershipConflict { throw CoreError.invalidState(conflict) }
+    if options.apply {
+      _ = try BundleOperations.withPreparedImport(preview, bindingProvider: bindings.provider()) {
+        try $0.apply()
+      }
+    } else if !options.json {
+      options.previewNotice(changed: preview.report.hasChanges)
+    }
+  }
+}

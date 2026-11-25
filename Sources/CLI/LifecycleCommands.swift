@@ -166,6 +166,8 @@ struct Doctor: ParsableCommand {
     name: .long, parsing: .upToNextOption,
     help: "Audit these project directories read-only. Repeat for several.")
   var root: [String] = []
+  @Flag(help: "Fail CI when locked skill or instruction outputs are missing or changed.") var ci =
+    false
   @Flag(help: "Print the versioned JSON report.") var json = false
 
   func validate() throws {
@@ -196,11 +198,26 @@ struct Doctor: ParsableCommand {
       let instructions = try InstructionOperations.doctor(
         scope: location.scope, environment: runtime)
       let inventory = try UpdateOperations.inspect(scope: location.scope, environment: runtime)
+      let policyChecks: [CheckItem]
+      if inventory.recovery.pending {
+        policyChecks = []
+      } else {
+        do {
+          let audit = try SourcePolicyOperations.audit(scope: location.scope, environment: runtime)
+          policyChecks = audit.violations.map(CheckItem.init)
+        } catch {
+          policyChecks = [
+            CheckItem(
+              kind: "sourcePolicy", id: "auditUnavailable", status: "error",
+              message: String(describing: error), path: nil)
+          ]
+        }
+      }
       reports.append(
         DoctorRoot(
           root: location.scope == .user ? environment.homeDirectory.path : project.path,
           scope: location.scope.rawValue, report: report, instructions: instructions,
-          environment: runtime, inventory: inventory))
+          environment: runtime, inventory: inventory, policyChecks: policyChecks, ci: ci))
     }
     let report = DoctorOutput(roots: reports)
     if json {
