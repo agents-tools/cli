@@ -155,6 +155,8 @@ enum Terminal {
         "declare the ChatGPT prompt in agents.yaml and run 'agents instructions update --apply'"
     case is InstructionError:
       action = "check the instruction source and target Markdown with 'agents doctor'"
+    case is SourceAccessSettingsError:
+      action = "review your source access settings and retry"
     default:
       action = "check the command arguments and filesystem permissions"
     }
@@ -164,6 +166,7 @@ enum Terminal {
   static func failureMessage(_ error: Error) -> String {
     if let cache = error as? AcquisitionCacheError { return cache.localizedDescription }
     if let source = error as? SourceAccessError { return source.localizedDescription }
+    if let settings = error as? SourceAccessSettingsError { return settings.localizedDescription }
     if let error = error as? UpdateApplyError {
       return updateFailureMessage(error.disposition, underlyingError: error.underlyingError)
     }
