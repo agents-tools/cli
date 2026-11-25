@@ -276,6 +276,77 @@ struct MarketplaceExecutableTests {
     #expect(verified.stdout.contains(digest))
   }
 
+  @Test func reviewedMarketplaceAndBundlePathsDispatchWithSelectedRecipients() throws {
+    let fixture = try CLIFixture()
+    let market = try MarketplaceFixture(fixture)
+    try market.publish("toolkit", version: "1.0.0", members: ["scan"])
+    let install = ["marketplace", "install", "toolkit", "--catalog", "team", "--agent", "codex"]
+    let archive = fixture.root.appendingPathComponent("toolkit-1.0.0.bundle").path
+
+    let graph = try consumer("graph-lifecycle")
+    try fixture.success(
+      install + ["--requirement", "1.0.0", "--lock-only", "--json"], directory: graph)
+    #expect(!FileManager.default.fileExists(atPath: graph.appendingPathComponent("events").path))
+
+    try fixture.success(
+      install + ["--requirement", "1.0.0", "--lock-only", "--apply"], directory: graph)
+    let graphSkill = graph.appendingPathComponent(".agents/skills/scan/SKILL.md")
+    #expect(!FileManager.default.fileExists(atPath: graphSkill.path))
+    try fixture.success(["marketplace", "lock", "--apply"], directory: graph)
+    try fixture.success(["marketplace", "deploy", "--apply"], directory: graph)
+    #expect(FileManager.default.fileExists(atPath: graphSkill.path))
+    #expect(
+      !FileManager.default.fileExists(
+        atPath: graph.appendingPathComponent(".claude/skills/scan/SKILL.md").path))
+    try fixture.success(["marketplace", "remove", "toolkit", "--apply"], directory: graph)
+    #expect(!FileManager.default.fileExists(atPath: graphSkill.path))
+    #expect(
+      try events(graph) == [
+        "pre-install", "post-install", "pre-update", "post-update",
+        "pre-install", "post-install", "pre-uninstall", "post-uninstall",
+      ])
+
+    let leaf = try consumer("leaf-lifecycle")
+    try fixture.success(install + ["--apply"], directory: leaf)
+    try fixture.success(["marketplace", "remove", "toolkit", "--apply"], directory: leaf)
+    #expect(try events(leaf) == ["pre-install", "post-install", "pre-uninstall", "post-uninstall"])
+
+    let bundle = try consumer("bundle-lifecycle")
+    let importBundle = ["bundle", "import", archive, "--agent", "claude-code"]
+    try fixture.success(["bundle", "inspect", archive], directory: bundle)
+    try fixture.success(importBundle + ["--json"], directory: bundle)
+    #expect(!FileManager.default.fileExists(atPath: bundle.appendingPathComponent("events").path))
+    try fixture.success(importBundle + ["--apply"], directory: bundle)
+    #expect(
+      FileManager.default.fileExists(
+        atPath: bundle.appendingPathComponent(".claude/skills/scan/SKILL.md").path))
+    #expect(
+      !FileManager.default.fileExists(
+        atPath: bundle.appendingPathComponent(".agents/skills/scan/SKILL.md").path))
+    #expect(try events(bundle) == ["pre-install", "post-install"])
+
+    func consumer(_ name: String) throws -> URL {
+      let project = try market.consumer(name)
+      let state = project.appendingPathComponent(".agent")
+      try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+      let entries = [
+        "pre-install", "post-install", "pre-update", "post-update", "pre-uninstall",
+        "post-uninstall",
+      ].map { event in
+        #"  \#(event): [{type: command, run: 'printf "%s\n" \#(event) >> events'}]"#
+      }.joined(separator: "\n")
+      try Data(("version: 1\nlifecycle:\n" + entries + "\n").utf8).write(
+        to: state.appendingPathComponent("agents.yaml"))
+      try fixture.grantLifecycleTrust(in: project)
+      return project
+    }
+
+    func events(_ project: URL) throws -> [String] {
+      try String(contentsOf: project.appendingPathComponent("events"), encoding: .utf8)
+        .split(separator: "\n").map(String.init)
+    }
+  }
+
   private func nodePackage(_ node: [String: Any]) -> String? {
     (node["id"] as? [String: Any])?["package"] as? String
   }

@@ -215,7 +215,7 @@ func requireCommittedInspection(_ inspection: ScopeInspection) throws {
   }
 }
 
-struct RemoveComponents: ParsableCommand {
+struct RemoveComponents: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "remove", abstract: "Remove an exact managed component or occurrence.")
   @OptionGroup var selection: ComponentSelector
@@ -223,19 +223,21 @@ struct RemoveComponents: ParsableCommand {
   @OptionGroup var agents: AgentOptions
   @OptionGroup var writing: ComponentWriteOptions
 
-  func run() throws {
-    let result = try withRecovery {
-      let inspection = try UpdateOperations.inspect(scope: location.scope)
+  func run() async throws {
+    let scope = location.scope
+    let review = try previewAfterRecovery(scope: scope) {
+      let inspection = try UpdateOperations.inspect(scope: scope)
       let selected = try selection.select(in: inspection)
       let request = UpdateRequest(
         operation: .remove, selections: [selected], agents: agents.recipients)
-      return try UpdateOperations.withPreparedUpdate(
-        writing.request(request), scope: location.scope,
-        bindingProvider: writing.bindings.provider()
-      ) { try $0.apply() }
+      return try UpdateOperations.previewLifecycle(
+        writing.request(request), intent: .uninstall, scope: scope)
     }
-    Terminal.updatedSkills(result.report.skills)
-    Terminal.updatedInstructions(result.report.instructions, paths: location.paths)
-    Terminal.componentChanges(result.report.components, paths: location.paths, applied: true)
+    try await applyLifecycle(review, scope: scope, bindingProvider: writing.bindings.provider()) {
+      result, _ in
+      Terminal.updatedSkills(result.report.skills)
+      Terminal.updatedInstructions(result.report.instructions, paths: location.paths)
+      Terminal.componentChanges(result.report.components, paths: location.paths, applied: true)
+    }
   }
 }

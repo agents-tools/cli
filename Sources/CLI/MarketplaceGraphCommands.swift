@@ -201,18 +201,36 @@ extension MarketplaceResolution {
   }
 }
 
+extension MarketplaceResolutionRequest {
+  var lifecycleIntent: LifecycleOperationIntent {
+    switch self {
+    case .install: .install
+    case .upgrade, .reconcile: .update
+    case .remove: .uninstall
+    }
+  }
+}
+
 extension UpdateOptions {
   func finishMarketplace(
     _ request: MarketplaceResolutionRequest, bindings: BindingOptions, replace: Bool = false,
     lockOnly: Bool = false, hostedAccess: HostedMarketplaceAccess? = nil,
     checking check: (MarketplaceResolution) throws -> Void = { _ in }
-  ) throws {
+  ) async throws {
     if lockOnly {
-      try finishPendingLock(request, hostedAccess: hostedAccess, checking: check)
+      try await finishPendingLock(request, hostedAccess: hostedAccess, checking: check)
       return
     }
-    let preview = try MarketplaceOperations.previewResolution(
-      request, scope: location.scope, replace: replace, hostedAccess: hostedAccess)
+    let review =
+      try apply
+      ? MarketplaceOperations.previewResolutionLifecycle(
+        request, intent: request.lifecycleIntent, scope: location.scope, replace: replace,
+        hostedAccess: hostedAccess)
+      : nil
+    let preview =
+      try review?.report
+      ?? MarketplaceOperations.previewResolution(
+        request, scope: location.scope, replace: replace, hostedAccess: hostedAccess)
     try check(preview.resolution)
     if json {
       try Terminal.json(MarketplacePreviewReport(preview))
@@ -224,12 +242,8 @@ extension UpdateOptions {
       Terminal.updateDifferences(preview.report, paths: location.paths)
     }
     if let conflict = preview.ownershipConflict { throw CoreError.invalidState(conflict) }
-    if apply {
-      _ = try MarketplaceOperations.withPreparedResolution(
-        preview, bindingProvider: bindings.provider()
-      ) {
-        try $0.apply(ifUnchangedFrom: preview.report.displayedFingerprint)
-      }
+    if let review {
+      try await applyLifecycle(review, scope: location.scope, bindingProvider: bindings.provider())
     } else if !json {
       previewNotice(changed: preview.report.hasChanges)
     }

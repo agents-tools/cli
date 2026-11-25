@@ -6,8 +6,10 @@ import Foundation
 struct BundleCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "bundle", abstract: "Share selected instructions, skills and MCP servers.",
-    subcommands: [CreateAuthorProject.self, PackAuthorProject.self, ExportNativePlugin.self,
-                  ExportBundle.self, InspectBundle.self, ImportBundle.self])
+    subcommands: [
+      CreateAuthorProject.self, PackAuthorProject.self, ExportNativePlugin.self,
+      ExportBundle.self, InspectBundle.self, ImportBundle.self,
+    ])
 }
 
 struct ExportBundle: ParsableCommand {
@@ -73,19 +75,29 @@ struct InspectBundle: ParsableCommand {
   }
 }
 
-struct ImportBundle: ParsableCommand {
+struct ImportBundle: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "import", abstract: "Preview or apply selected archive entries to clients.")
   @Argument(help: "Portable archive path.") var file: String
   @OptionGroup var installation: BundleInstallOptions
 
-  func run() throws {
+  func run() async throws {
     let bundle = try BundleOperations.inspect(Data(contentsOf: URL(fileURLWithPath: file)))
-    let preview = try BundleOperations.previewImport(
-      bundle, selections: installation.selections(in: bundle),
-      scope: installation.options.location.scope, environment: RuntimeEnvironment(),
-      replace: installation.replace)
-    try installation.finish(preview)
+    let selections = installation.selections(in: bundle)
+    let options = installation.options
+    let scope = options.location.scope
+    let environment = RuntimeEnvironment()
+    if options.apply {
+      let review = try BundleOperations.previewImportLifecycle(
+        bundle, selections: selections, intent: .install, scope: scope,
+        environment: environment, replace: installation.replace)
+      try await options.applyImport(review, bindings: installation.bindings)
+    } else {
+      let preview = try BundleOperations.previewImport(
+        bundle, selections: selections, scope: scope, environment: environment,
+        replace: installation.replace)
+      try options.showImport(preview)
+    }
   }
 }
 
@@ -103,26 +115,26 @@ struct BundleInstallOptions: ParsableArguments {
     let ids = component.isEmpty ? bundle.components.map(\.id) : component
     return ids.map { BundleImportSelection(componentID: $0, targets: agent) }
   }
-
-  func finish(_ preview: BundleImportPreview) throws {
-    try options.finishImport(preview, bindings: bindings)
-  }
 }
 
 extension UpdateOptions {
-  func finishImport(_ preview: BundleImportPreview, bindings: BindingOptions) throws {
+  func showImport(_ preview: BundleImportPreview) throws {
     if json {
       try Terminal.json(UpdateReport(preview.report))
     } else {
       Terminal.updateDifferences(preview.report, paths: location.paths)
     }
     if let conflict = preview.ownershipConflict { throw CoreError.invalidState(conflict) }
-    if apply {
-      _ = try BundleOperations.withPreparedImport(preview, bindingProvider: bindings.provider()) {
-        try $0.apply()
-      }
-    } else if !json {
+    if !apply && !json {
       previewNotice(changed: preview.report.hasChanges)
     }
+  }
+
+  func applyImport(
+    _ review: LifecyclePackageReview<BundleImportPreview, UpdateApplyResult>,
+    bindings: BindingOptions
+  ) async throws {
+    try showImport(review.report)
+    try await applyLifecycle(review, scope: location.scope, bindingProvider: bindings.provider())
   }
 }

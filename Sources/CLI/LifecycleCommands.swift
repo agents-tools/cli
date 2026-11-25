@@ -5,7 +5,7 @@ import AgentsUpdates
 import ArgumentParser
 import Foundation
 
-struct Install: ParsableCommand {
+struct Install: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "install",
     abstract: "Restore all components using exact pins and recipients from the lock.")
@@ -14,12 +14,19 @@ struct Install: ParsableCommand {
   @OptionGroup var bindings: BindingOptions
   @Flag(help: "Print the versioned JSON report.") var json = false
 
-  func run() throws {
-    let result = try withRecovery {
-      try UpdateOperations.restore(scope: location.scope, bindingProvider: bindings.provider())
+  func run() async throws {
+    let review = try previewAfterRecovery(scope: location.scope) {
+      try UpdateOperations.previewLifecycle(
+        UpdateRequest(operation: .restore), intent: .install, scope: location.scope)
     }
+    try await applyLifecycle(
+      review, scope: location.scope, bindingProvider: bindings.provider(), json: json,
+      completed: finish)
+  }
+
+  private func finish(_ result: UpdateApplyResult, _ lifecycle: PackageLifecycleReport?) throws {
     if json {
-      try Terminal.json(InstallReport(result))
+      try Terminal.json(InstallReport(result, lifecycle: lifecycle))
     } else {
       Terminal.instructionNotes(result.report.instructions)
       if result.installedSkills.isEmpty {
@@ -52,47 +59,6 @@ struct UpdateOptions: ParsableArguments {
     if json && apply { throw ValidationError("--json is for previews; remove --apply or --json") }
   }
 
-  func updateSkills(names: [String] = []) throws -> [UpdateResult] {
-    func operation() throws -> [UpdateResult] {
-      try SkillOperations.updateInstalled(
-        scope: location.scope, skillNames: names, apply: apply,
-        beforeApply: { results in
-          Terminal.differences(results, paths: location.paths)
-        })
-    }
-    return try apply ? withRecovery(operation) : operation()
-  }
-
-  func finishSkills(_ results: [UpdateResult]) {
-    if apply {
-      Terminal.updatedSkills(results)
-    } else {
-      Terminal.differences(results, paths: location.paths)
-    }
-  }
-
-  func updateInstructions(agents: [AgentID]? = nil, replace: Bool = false) throws
-    -> InstructionUpdateReport
-  {
-    func operation() throws -> InstructionUpdateReport {
-      try InstructionOperations.updateInstalled(
-        scope: location.scope, agents: agents, apply: apply, replace: replace,
-        beforeApply: { result in
-          Terminal.instructionDifferences(result, paths: location.paths)
-        })
-    }
-    return try apply ? withRecovery(operation) : operation()
-  }
-
-  func finishInstructions(_ result: InstructionUpdateReport) {
-    if apply {
-      Terminal.updatedInstructions(result, paths: location.paths)
-    } else {
-      Terminal.instructionDifferences(result, paths: location.paths)
-      previewNotice(changed: result.hasChanges && result.conflicts.isEmpty)
-    }
-  }
-
   func previewNotice(changed: Bool) {
     if !apply && changed {
       Terminal.write("Preview only. Run again with --apply to write these changes.\n")
@@ -100,29 +66,30 @@ struct UpdateOptions: ParsableArguments {
   }
 }
 
-struct Update: ParsableCommand {
+struct Update: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "update",
     abstract: "Preview or apply updates to all declared components.")
   @OptionGroup var options: UpdateOptions
   @OptionGroup var writing: ComponentWriteOptions
 
-  func run() throws {
+  func run() async throws {
+    let scope = options.location.scope
     let paths = options.location.paths
     if options.apply {
-      let receipt = try withRecovery {
-        try UpdateOperations.withPreparedUpdate(
-          writing.request(), scope: options.location.scope,
-          bindingProvider: writing.bindings.provider()
-        ) { update in
-          Terminal.updateDifferences(update.report, paths: paths)
-          return try update.apply()
-        }
+      let review = try previewAfterRecovery(scope: scope) {
+        try UpdateOperations.previewLifecycle(writing.request(), intent: .update, scope: scope)
       }
-      Terminal.updatedSkills(receipt.report.skills)
-      Terminal.updatedInstructions(receipt.report.instructions, paths: paths)
-      Terminal.componentChanges(receipt.report.components, paths: paths, applied: true)
-      Terminal.promptReminder(receipt.report.instructions.changedPrompts)
+      if review.ownershipConflict == nil {
+        Terminal.updateDifferences(review.report, paths: paths)
+      }
+      try await applyLifecycle(review, scope: scope, bindingProvider: writing.bindings.provider()) {
+        receipt, _ in
+        Terminal.updatedSkills(receipt.report.skills)
+        Terminal.updatedInstructions(receipt.report.instructions, paths: paths)
+        Terminal.componentChanges(receipt.report.components, paths: paths, applied: true)
+        Terminal.promptReminder(receipt.report.instructions.changedPrompts)
+      }
     } else {
       let report = try UpdateOperations.preview(writing.request(), scope: options.location.scope)
       if options.json {
@@ -135,19 +102,31 @@ struct Update: ParsableCommand {
   }
 }
 
-struct UpdateSkills: ParsableCommand {
+struct UpdateSkills: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "update", abstract: "Preview or apply updates to selected or all declared skills.")
   @Argument(help: "Limit the update to these skill names.") var names: [String] = []
   @OptionGroup var options: UpdateOptions
 
-  func run() throws {
-    let skills = try options.updateSkills(names: names)
+  func run() async throws {
+    let scope = options.location.scope
+    if options.apply {
+      let review = try previewAfterRecovery(scope: scope) {
+        try UpdateOperations.previewLifecycle(
+          UpdateRequest(kinds: [.skills], names: names), intent: .update, scope: scope)
+      }
+      Terminal.differences(review.report.skills, paths: options.location.paths)
+      try await applyLifecycle(review, scope: scope) { receipt, _ in
+        Terminal.updatedSkills(receipt.report.skills)
+      }
+      return
+    }
+
+    let skills = try SkillOperations.updateInstalled(scope: scope, skillNames: names)
     if options.json {
-      try Terminal.json(
-        UpdateReport(scope: options.location.scope.rawValue, results: skills))
+      try Terminal.json(UpdateReport(scope: scope.rawValue, results: skills))
     } else {
-      options.finishSkills(skills)
+      Terminal.differences(skills, paths: options.location.paths)
       options.previewNotice(changed: skills.contains(where: \.changed))
     }
   }
@@ -215,7 +194,8 @@ struct Doctor: ParsableCommand {
               scope: location.scope, environment: runtime)
             loadedGovernance = audit.organization.policies.contains { $0.outcome == .loaded }
             var findings = audit.organization.findings
-            for finding in audit.pendingMarketplacePolicy?.findings ?? [] where !findings.contains(finding) {
+            for finding in audit.pendingMarketplacePolicy?.findings ?? []
+            where !findings.contains(finding) {
               findings.append(finding)
             }
             checks =

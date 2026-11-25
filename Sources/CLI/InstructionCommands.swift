@@ -1,6 +1,7 @@
 import AgentsCore
 import AgentsInstructions
 import AgentsManifest
+import AgentsUpdates
 import ArgumentParser
 import Foundation
 
@@ -131,7 +132,7 @@ struct ListInstructions: ParsableCommand {
   }
 }
 
-struct RemoveInstructions: ParsableCommand {
+struct RemoveInstructions: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "remove", abstract: "Remove declared sections from instruction files and prompts.",
     discussion: "Use --agent to set the recipient list for remaining sections in this scope.")
@@ -145,21 +146,25 @@ struct RemoveInstructions: ParsableCommand {
     if names.isEmpty { throw ValidationError("Specify at least one instruction section name") }
   }
 
-  func run() throws {
-    let result = try withRecovery {
-      try InstructionOperations.remove(
-        names: names, scope: location.scope, agents: agents.recipients,
-        beforeApply: {
-          Terminal.instructionNotes($0)
-          Terminal.instructionTargets($0, paths: location.paths)
-        })
+  func run() async throws {
+    let request = UpdateRequest(
+      operation: .remove, kinds: [.instructions], names: names, agents: agents.recipients)
+    let review = try previewAfterRecovery(scope: location.scope) {
+      try UpdateOperations.previewLifecycle(request, intent: .uninstall, scope: location.scope)
     }
-    Terminal.updatedInstructions(result, paths: location.paths)
-    Terminal.promptReminder(result.changedPrompts)
+    if review.ownershipConflict == nil {
+      Terminal.instructionNotes(review.report.instructions)
+      Terminal.instructionTargets(review.report.instructions, paths: location.paths)
+    }
+    try await applyLifecycle(review, scope: location.scope) { receipt, _ in
+      let result = receipt.report.instructions
+      Terminal.updatedInstructions(result, paths: location.paths)
+      Terminal.promptReminder(result.changedPrompts)
+    }
   }
 }
 
-struct UpdateInstructions: ParsableCommand {
+struct UpdateInstructions: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "update", abstract: "Preview or apply updates to all declared instructions.",
     discussion: "Use --agent to set the recipient list for all sections in this scope.")
@@ -173,14 +178,30 @@ struct UpdateInstructions: ParsableCommand {
     if replace && !options.apply { throw ValidationError("--replace requires --apply") }
   }
 
-  func run() throws {
-    let result = try options.updateInstructions(agents: agents.recipients, replace: replace)
+  func run() async throws {
+    let scope = options.location.scope
+    let paths = options.location.paths
+    if options.apply {
+      let review = try previewAfterRecovery(scope: scope) {
+        try InstructionOperations.previewCompilation(
+          scope: scope, agents: agents.recipients, replace: replace)
+      }
+      if review.ownershipConflict == nil {
+        Terminal.instructionDifferences(review.report.instructions, paths: paths)
+      }
+      try await applyLifecycle(review, scope: scope) { receipt, _ in
+        Terminal.updatedInstructions(receipt.report.instructions, paths: paths)
+      }
+      return
+    }
+
+    let result = try InstructionOperations.updateInstalled(scope: scope, agents: agents.recipients)
     if options.json {
       try Terminal.json(
-        InstructionPreviewReport(
-          scope: options.location.scope.rawValue, instructions: InstructionChanges(result)))
+        InstructionPreviewReport(scope: scope.rawValue, instructions: InstructionChanges(result)))
     } else {
-      options.finishInstructions(result)
+      Terminal.instructionDifferences(result, paths: paths)
+      options.previewNotice(changed: result.hasChanges && result.conflicts.isEmpty)
     }
   }
 }

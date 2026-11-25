@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Lifecycle command reports, version 1",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "kind": { "const": "lifecycle-list" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "ok": { "type": "boolean" },
+        "diagnostics": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/diagnostic" }
+        },
+        "project": { "type": "string" },
+        "projectTrusted": { "type": "boolean" },
+        "allStartsWithheld": { "type": "string" },
+        "actions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/action" }
+        }
+      },
+      "required": ["schemaVersion", "kind", "scope", "ok", "diagnostics", "actions"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "kind": { "const": "lifecycle-validation" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "ok": { "type": "boolean" },
+        "diagnostics": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/diagnostic" }
+        }
+      },
+      "required": ["schemaVersion", "kind", "scope", "ok", "diagnostics"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "kind": { "const": "lifecycle-test" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "ok": { "type": "boolean" },
+        "diagnostics": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/diagnostic" }
+        },
+        "project": { "type": "string" },
+        "projectTrusted": { "type": "boolean" },
+        "allStartsWithheld": { "type": "string" },
+        "actions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/action" }
+        },
+        "event": { "$ref": "#/$defs/event" },
+        "results": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/result" }
+        },
+        "interrupted": { "const": true }
+      },
+      "required": ["schemaVersion", "kind", "scope", "ok", "diagnostics", "event", "actions"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "kind": { "const": "lifecycle-init" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "path": { "type": "string" },
+        "digest": { "type": "string" },
+        "originalDigest": { "type": "string" },
+        "declaration": { "type": "object" },
+        "saved": { "type": "boolean" }
+      },
+      "required": ["schemaVersion", "kind", "scope", "path", "digest", "originalDigest", "saved"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "kind": { "const": "lifecycle-trust" },
+        "path": { "type": "string" },
+        "rootID": { "type": "string" },
+        "digest": { "type": "string" },
+        "revision": { "type": "integer" },
+        "notice": { "type": "string" },
+        "declaration": { "type": "object" },
+        "applied": { "type": "boolean" }
+      },
+      "required": ["schemaVersion", "kind", "path", "rootID", "digest", "revision", "notice", "declaration", "applied"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "kind": { "const": "lifecycle-trusted" },
+        "roots": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/root" }
+        }
+      },
+      "required": ["schemaVersion", "kind", "roots"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "kind": { "const": "lifecycle-untrust" },
+        "roots": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/root" }
+        }
+      },
+      "required": ["schemaVersion", "kind", "roots"]
+    }
+  ],
+  "$defs": {
+    "action": {
+      "type": "object",
+      "properties": {
+        "authority": { "$ref": "#/$defs/authority" },
+        "path": { "type": "string" },
+        "event": { "$ref": "#/$defs/event" },
+        "index": { "type": "integer" },
+        "kind": {
+          "enum": [
+            "command",
+            "http"
+          ]
+        },
+        "target": { "type": "string" },
+        "timeoutSeconds": { "type": "integer" },
+        "withholding": { "type": "string" }
+      },
+      "required": ["authority", "path", "event", "index", "kind", "target", "timeoutSeconds"]
+    },
+    "diagnostic": {
+      "type": "object",
+      "properties": {
+        "authority": { "$ref": "#/$defs/authority" },
+        "path": { "type": "string" },
+        "event": { "type": "string" },
+        "index": { "type": "integer" },
+        "field": { "type": "string" },
+        "message": { "type": "string" }
+      },
+      "required": ["authority", "path", "message"]
+    },
+    "result": {
+      "type": "object",
+      "properties": {
+        "action": { "$ref": "#/$defs/action" },
+        "status": { "type": "string" },
+        "dispatched": { "type": "boolean" },
+        "withholding": { "type": "string" },
+        "exitStatus": { "type": "integer" },
+        "signal": { "type": "integer" },
+        "httpStatus": { "type": "integer" },
+        "stdoutBytes": { "type": "integer" },
+        "stderrBytes": { "type": "integer" },
+        "processGroupCleanedUp": { "type": "boolean" },
+        "diagnostics": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/diagnostic" }
+        }
+      },
+      "required": ["action", "status", "dispatched", "stdoutBytes", "stderrBytes", "diagnostics"]
+    },
+    "package": {
+      "type": "object",
+      "properties": {
+        "disposition": {
+          "enum": [
+            "unchanged",
+            "committed",
+            "rolledBack",
+            "recoveryRequired"
+          ]
+        },
+        "pre": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/result" }
+        },
+        "post": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/result" }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/diagnostic" }
+        },
+        "interrupted": { "const": true },
+        "recoveryPending": { "const": true }
+      },
+      "required": ["disposition", "pre", "post", "diagnostics"]
+    },
+    "root": {
+      "type": "object",
+      "properties": {
+        "path": { "type": "string" },
+        "rootID": { "type": "string" },
+        "revision": { "type": "integer" },
+        "digest": { "type": "string" },
+        "pathExists": { "type": "boolean" }
+      },
+      "required": ["path", "rootID", "revision", "pathExists"]
+    },
+    "authority": {
+      "enum": [
+        "administrator",
+        "user",
+        "project"
+      ]
+    },
+    "event": {
+      "enum": [
+        "pre-install",
+        "post-install",
+        "pre-update",
+        "post-update",
+        "pre-uninstall",
+        "post-uninstall",
+        "pre-compile"
+      ]
+    },
+    "scope": {
+      "enum": [
+        "project",
+        "user"
+      ]
+    }
+  }
+}
