@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Download cache operations",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "root": {
+          "type": "string"
+        },
+        "totalBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stores": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/usage"
+          }
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/issue"
+          }
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "root",
+        "totalBytes",
+        "stores",
+        "entries",
+        "issues"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "root": {
+          "type": "string"
+        },
+        "operation": {
+          "enum": [
+            "clean",
+            "prune"
+          ]
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/issue"
+          }
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "root",
+        "operation",
+        "totalBytes",
+        "candidates",
+        "issues"
+      ],
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "prune"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "days"
+        ]
+      }
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "root": {
+          "type": "string"
+        },
+        "operation": {
+          "enum": [
+            "clean",
+            "prune"
+          ]
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reclaimedBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          }
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/issue"
+          }
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "root",
+        "operation",
+        "reclaimedBytes",
+        "removed",
+        "skipped",
+        "failures"
+      ],
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "prune"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "days"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "store": {
+      "enum": [
+        "git",
+        "http",
+        "deployed"
+      ]
+    },
+    "entry": {
+      "type": "object",
+      "properties": {
+        "store": {
+          "$ref": "#/$defs/store"
+        },
+        "id": {
+          "type": "string"
+        },
+        "object": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastUsed": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "pendingDisposal": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "store",
+        "id",
+        "object",
+        "bytes",
+        "lastUsed",
+        "pendingDisposal"
+      ]
+    },
+    "issue": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "reason"
+      ]
+    },
+    "usage": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/store"
+        },
+        "entries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "name",
+        "entries",
+        "bytes"
+      ]
+    }
+  }
+}

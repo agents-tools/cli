@@ -38,6 +38,9 @@ agents bundle plugin --target <client> [--marketplace <name>] [--output <directo
 agents bundle export <file> --name <package> --package-version <version> --component <identity>… [--dependency <package-requirement>]… [--scope <scope>]
 agents bundle inspect <file>
 agents bundle import <file> --agent <agent>… [--component <entry-id>] [--scope <scope>] [--json | --apply]
+agents cache info [--json]
+agents cache clean [--apply] [--json]
+agents cache prune [--days <nonnegative-days>] [--apply] [--json]
 agents marketplace publish <file> (--directory <directory> | --catalog <name>) [--summary <text>] [--scope <scope>]
 agents marketplace stage <file> --directory <directory> [--summary <text>]
 agents marketplace register <name> (--directory <directory> | --index <https-url> | --git <repository> [--ref <ref>] [--subpath <path>]) [--scope <scope>]
@@ -370,6 +373,21 @@ bindings, source alias conflicts or stale captured inputs prevent application.
 Native producer deployment claims do not grant ownership of existing targets.
 A separate apply invocation rereads the producer document. `--json --apply` is a
 usage error.
+
+## Download Cache
+
+Use `agents cache info` to see the cache location, store sizes and entry counts.
+`agents cache clean` previews all disposable downloads. `agents cache prune
+--days 30` previews Git revisions last used more than 30 days ago. Set
+`--days 0` to review all earlier Git entries. Add `--apply` to remove eligible
+entries or use its aliases `--force` and `--yes`. Each invocation checks the
+current inventory. A changed or busy entry can survive cleanup. The result
+lists skipped entries, failures and actual reclaimed bytes. Partial failure
+returns a nonzero status and leaves completed removals in place.
+
+The user cache is shared across projects. Set `AGENTS_CACHE_DIR` to select its
+root. Frozen deployment state and its required recovery contents stay with
+the owning scope.
 
 ## Bundles and Marketplaces
 
@@ -795,7 +813,7 @@ current directory and user scope uses HOME.
 | User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
 
 A project commits its declaration and lock; the cache stays local. `agents.yaml`
-uses the [manifest format](https://github.com/agents-tools/core/blob/cee0507f915bf4516ccb75a05753773d0f5e1a07/Documentation/Reference/Manifest.md),
+uses the [manifest format](https://github.com/agents-tools/core/blob/5f1826d04c7f7befc2dfa372c760ab5596619a99/Documentation/Reference/Manifest.md),
 a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle
@@ -989,6 +1007,7 @@ schema version. Diagnostic IDs are core-defined strings, not a closed enum.
 | `mcp search --json` | [MCP registry search](Schemas/mcp-registry-page.schema.json) | `schemaVersion`, `servers` |
 | `mcp show --json` | [MCP registry server](Schemas/mcp-registry-server.schema.json) | `schemaVersion`, `name`, `version`, `description`, `choices` |
 | `mcp add --json` | [Update](Schemas/update.schema.json) | `schemaVersion`, `scope`, `changed`, `skills`, `instructions`, `components` |
+| `cache info/clean/prune --json` | [Download cache](Schemas/cache.schema.json) | See the inventory, preview and removal alternatives. |
 | `marketplace resolve --json` | [Marketplace resolution](Schemas/marketplace-resolution.schema.json) | `schemaVersion`, `scope`, `roots`, `nodes` |
 | `marketplace install/upgrade/remove --lock-only --json` | [Pending lock](Schemas/marketplace-pending.schema.json) | `schemaVersion`, `resolution`, `pendingDigest`, `changed`, `policyFindings` |
 | `marketplace deploy --json` | [Update](Schemas/update.schema.json) | Native changes from the pending lock |

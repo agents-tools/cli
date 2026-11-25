@@ -162,6 +162,7 @@ enum Terminal {
   }
 
   static func failureMessage(_ error: Error) -> String {
+    if let cache = error as? AcquisitionCacheError { return cache.localizedDescription }
     if let error = error as? UpdateApplyError {
       return updateFailureMessage(error.disposition, underlyingError: error.underlyingError)
     }
