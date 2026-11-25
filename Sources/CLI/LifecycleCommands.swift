@@ -115,7 +115,9 @@ struct UpdateSkills: AsyncParsableCommand {
         try UpdateOperations.previewLifecycle(
           UpdateRequest(kinds: [.skills], names: names), intent: .update, scope: scope)
       }
-      Terminal.differences(review.report.skills, paths: options.location.paths)
+      if review.ownershipConflict == nil {
+        Terminal.differences(review.report.skills, paths: options.location.paths)
+      }
       try await applyLifecycle(review, scope: scope) { receipt, _ in
         Terminal.updatedSkills(receipt.report.skills)
       }
