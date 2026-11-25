@@ -29,8 +29,8 @@ struct Agents: ParsableCommand {
     subcommands: [
       Skills.self, InstructionsCommand.self, Watch.self, Manifest.self, Install.self, Update.self,
       Doctor.self, ComponentsCommand.self, ImportCommand.self, MCPCommand.self, BundleCommand.self,
-      MarketplaceCommand.self, CacheCommand.self, PolicyCommand.self, AuditCommand.self,
-      ExportPatchCommand.self, LifecycleCommand.self,
+      MarketplaceCommand.self, AuthCommand.self, CacheCommand.self, PolicyCommand.self,
+      AuditCommand.self, ExportPatchCommand.self, LifecycleCommand.self,
     ]
   )
 
