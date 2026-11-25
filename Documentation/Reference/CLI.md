@@ -67,7 +67,7 @@ Examples:
 | `--scope project\|user` | Where state lives: project (./.agent) or user (~/.agents). Default: project. | All lifecycle and read commands except `instructions export`; `init` uses the current directory |
 | `--agent <agent>` | Agent to install for: codex, claude-code, cursor, gemini-cli or opencode. Repeat for several. Default: the agents already recorded for this skill or source, else the declaration's agents, else codex and claude-code. | `skills add` |
 | `--agent <agent>` | Limit to this agent: codex, claude-code, cursor, gemini-cli or opencode. Repeat for several. Default: all recipients. | `skills list`, `skills remove`, `doctor` |
-| `--agent <agent>` | Set the scope's entire instruction section list recipients. Repeat for several. Default: recorded instruction agents, else declaration agents, else codex and claude-code. | `instructions add`, `instructions remove`, `instructions update` |
+| `--agent <agent>` | Select instruction recipients. `add` can select Antigravity rules for specific sections. `remove` and `update` set the scope's instruction recipient list. Repeat for several. | `instructions add`, `instructions remove`, `instructions update` |
 | `--path <subdir>` | Search this subdirectory of the source. | Both kinds' `add` and `list <source>`, `watch add` |
 | `--full-depth` | Discover recursively beyond conventional skill directories | `skills add`, `skills list <source>` |
 | `--mode link\|copy\|edit` | How to install: link (default), copy, or edit (a live link to a local source). | `skills add` |
@@ -75,9 +75,9 @@ Examples:
 | `--replace` | Take over target files that agents did not generate. | `instructions add`, `instructions update --apply` |
 | `--json` | Emit a versioned JSON report on stdout | Both kinds' `list`, `install`, `doctor`, all update previews, `instructions export`, `watch status`, `watch diff`; `manifest dump` requires it |
 
-Agents are `codex`, `claude-code`, `cursor`, `gemini-cli`, and `opencode`.
-For instruction recipients, Cursor supports project scope only. ChatGPT is a
-named render target, not a `--agent` value. Core also accepts `claude` and
+Skill agents are `codex`, `claude-code`, `cursor`, `gemini-cli`, and `opencode`.
+Instructions also accept `antigravity` in user scope. Cursor instructions use
+project scope. ChatGPT is a named render target. Core also accepts `claude` and
 `gemini` as input aliases. Output uses canonical IDs. On skill add, omitted
 recipients use the agents already recorded for the skill or source, then
 declaration defaults (initially Codex and Claude Code). On skill list, skill
@@ -182,25 +182,40 @@ in it is deeper. `instructions init <name>` creates
 rejects an existing file.
 
 `instructions add <source> [names…]` appends sections in argument order to the
-scope's ordered list. With no names, one available section is added; several
-available sections are listed for selection without writing declarations or
-locks. `instructions list <source>` lists available sections with their
-headings and descriptions; `instructions list` reports locked sections,
+scope's ordered list. In a legacy single-list configuration, `--agent` sets
+the list's recipients. With no names, one available section is added. When
+several are available, `add` lists them for selection without writing declarations
+or locks. `instructions list <source>` lists available sections with their
+headings and descriptions. `instructions list` reports locked sections,
 physical targets and named prompts, including missing targets. Doctor reports
 their disk status.
 
-Core generates each target in full: a notice line, then the sections as
-written, in declared order. Project Codex, Claude Code, Cursor, and OpenCode
+Core generates each legacy target in full with a notice line followed by the
+sections in declared order. Project Codex, Claude Code, Cursor, and OpenCode
 share `AGENTS.md`; Gemini CLI uses `GEMINI.md`. User targets are the
 corresponding agent files under their configuration directories. A section
 with `paths` gets an `Applies when working on files matching …` line after its
 first heading; in project scope it goes to the target in the directory its
 patterns share, which must exist. When a project Claude file exists, core adds
 a managed import of `AGENTS.md` where needed. A local link must resolve to a
-file in the project being written; user targets accept no local links.
+file in the project being written. User targets accept no local links.
 
-A file is generated when its first line is the notice; edits below the notice
-are drift, which update and `install` replace. Any other file in a target
+Antigravity is a user-scope instruction recipient. Its app and `agy` read one
+managed Markdown file per selected section under `~/.gemini/config/rules/`.
+Each file has `trigger: always_on` front matter. The rendered file, including
+expanded references and front matter, can be at most 24,000 UTF-8 bytes. Core
+reports the rule and size when that limit is exceeded. The preview also shows
+the shared 20,000-token budget advisory for active global and always-on rules.
+`agents instructions add team review --scope user --agent antigravity`
+installs `review` as an Antigravity rule and preserves other sections' recipient
+assignments. In `agents.yaml`, a section's `condition.agents` narrows the
+instruction component's recipient list for that section. `agents install --scope user`
+restores the locked selections. Core
+migrates a Memex rule whose source path, revision, and bytes match. The preview
+reports conflicts when a rule differs or unmanaged content occupies the destination.
+
+A legacy target is generated when its first line is the notice. Edits below the
+notice are drift, which update and `install` replace. Any other file in a legacy target
 location, unless blank, stops `add`, `update --apply`, `remove` and `install`,
 even when the lock records it; move what it needs into instructions files, then
 `--replace` on `add` or `update --apply` shows its diff and takes it over. For
@@ -581,9 +596,9 @@ Updated recipients were installed before and remain installed; added recipients
 have new membership. Agent lists are comma-separated and sorted by agent ID.
 Pins use the same version and seven-character revision format as previews.
 When both pins are unavailable, the update line is `Updated <skill> for <agents>.`
-Unchanged skills print no completion. Instruction target
-completions print `Updated <path>.` Changed ChatGPT prompts are named for
-re-pasting after a combined apply. There is no generic success banner.
+Unchanged skills print no completion. Instruction target completions describe
+the file action as `Created <path>.`, `Updated <path>.`, or `Removed <path>.`
+Changed ChatGPT prompts are named for re-pasting after a combined apply.
 A preview can become stale; a separate `--apply` invocation prepares again
 and displays the content it will actually write. `--json --apply` is a usage error.
 
@@ -594,7 +609,7 @@ Installed pdf for claude-code, codex (link).
 Added code-review, commits to AGENTS.md (claude-code, codex).
 Updated pdf for claude-code, codex: 6c09c94 -> 9661957.
 Updated AGENTS.md.
-Removed commits from AGENTS.md.
+Removed ~/.gemini/config/rules/example.md.
 Removed pdf for claude-code, codex.
 ```
 
@@ -840,10 +855,13 @@ The shared [instruction definitions](Schemas/instructions.schema.json) describe:
   `beforeAgents` (previous agent IDs, or `null` when no lock entry existed),
   `afterAgents` (planned agent IDs, empty when no longer managed), optional
   `before`/`after` file snapshots, optional `drift` (`clean`, `drifted` or
-  `missing`, against the previous lock), and `foreign` (applying writes over a
-  file that agents did not generate). Agent IDs use their raw values in
+  `missing`, against the previous lock), and `foreign` (the proposed destination
+  holds a file that agents did not generate). Agent IDs use their raw values in
   deterministic order.
 - `changedPrompts`: prompt names whose content definition changed.
+- `advisories`: optional nonblocking messages from Core, such as the shared
+  Antigravity rule budget, which can appear on a preview without changes.
+- `conflicts`: optional messages from Core about conditions that block apply.
 - `lockMissing`: no scope lock existed when the operation began.
 - `changed`: applying changes the declaration, locked state, or target bytes,
   including recipient-only changes with identical file bytes and targets that

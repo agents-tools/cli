@@ -118,12 +118,16 @@ struct InstructionChanges: Encodable {
   let sections: [SectionChange]
   let targets: [InstructionTargetChangeItem]
   let changedPrompts: [String]
+  let advisories: [String]?
+  let conflicts: [String]?
 
   init(_ report: InstructionUpdateReport) {
     lockMissing = report.lockMissing
     sections = report.sections.map(SectionChange.init)
     targets = report.targets.map(InstructionTargetChangeItem.init)
     changedPrompts = report.changedPrompts
+    advisories = report.advisories.isEmpty ? nil : report.advisories
+    conflicts = report.conflicts.isEmpty ? nil : report.conflicts
     changed = report.hasChanges
   }
 }

@@ -134,8 +134,9 @@ Instructions are Markdown files with front matter, discovered in a source's
 `.agent/instructions/` as source `.`. Each agent file is generated from its
 sections, a section with `paths` goes to the nested file of the directory its
 patterns share, and Claude is forwarded where needed. A file that agents did not
-generate is taken over only with `--replace`. `--agent` on instructions add,
-remove, or update sets the recipients of the scope's entire section list.
+generate is taken over only with `--replace`. Use `--scope user --agent antigravity`
+on `instructions add` to install the selected sections as individual Markdown
+rules in `~/.gemini/config/rules/`.
 `agents instructions init <name>` creates `.agent/instructions/<name>.md`, and
 `agents instructions export` maps locked targets to their sections.
 

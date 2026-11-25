@@ -7,6 +7,124 @@ import Testing
 @testable import CLI
 
 struct InstructionExecutableTests {
+  @Test func antigravityRulesUseIndependentSectionsAndSharedLifecycleReports() throws {
+    let fixture = try CLIFixture()
+    try fixture.instruction("review", heading: "Review", body: "Review changes.")
+    try fixture.instruction("commits", heading: "Commits", body: "Write clear commit messages.")
+    try fixture.instruction("legacy", heading: "Legacy", body: "Keep the legacy instructions.")
+    try fixture.commit()
+    let scope = ["--scope", "user"]
+    try fixture.writeManifest(
+      """
+      version: 1
+      sources:
+        team: {path: \(fixture.source.path.debugDescription)}
+      components:
+        - kind: instructions
+          agents: [codex, gemini-cli]
+          sections:
+            - {source: team, name: legacy}
+      """, scope: "user")
+    try fixture.success(["instructions", "update", "--apply"] + scope)
+    let codex = fixture.home.appendingPathComponent(".codex/AGENTS.md")
+    let gemini = fixture.home.appendingPathComponent(".gemini/GEMINI.md")
+    let codexBefore = try Data(contentsOf: codex)
+    let geminiBefore = try Data(contentsOf: gemini)
+
+    let add =
+      ["instructions", "add", "team", "review", "commits", "--agent", "antigravity"]
+      + scope
+    let added = try fixture.success(add).stdout
+    let rules = fixture.home.appendingPathComponent(".gemini/config/rules")
+    let files = try FileManager.default.contentsOfDirectory(
+      at: rules, includingPropertiesForKeys: nil)
+    #expect(files.count == 2)
+    let review = try #require(
+      try files.first {
+        try String(contentsOf: $0, encoding: .utf8).contains("Review changes.")
+      })
+    let commits = try #require(files.first { $0 != review })
+    let reviewBytes = try Data(contentsOf: review)
+    let commitsBytes = try Data(contentsOf: commits)
+    #expect(String(decoding: reviewBytes, as: UTF8.self).contains("trigger: always_on"))
+    #expect(!String(decoding: reviewBytes, as: UTF8.self).contains("Write clear commit messages."))
+    #expect(String(decoding: commitsBytes, as: UTF8.self).contains("Write clear commit messages."))
+    #expect(added.contains("Added review to ~/.gemini/config/rules/\(review.lastPathComponent)"))
+    #expect(added.contains("Added commits to ~/.gemini/config/rules/\(commits.lastPathComponent)"))
+    #expect(try Data(contentsOf: codex) == codexBefore)
+    #expect(try Data(contentsOf: gemini) == geminiBefore)
+
+    let manifest = fixture.state("agents.yaml", scope: "user")
+    let declaration = try Data(contentsOf: manifest)
+    try fixture.success(add)
+    #expect(try Data(contentsOf: manifest) == declaration)
+    let preview = try fixture.success(["instructions", "update", "--json"] + scope).json()
+    let previewChanges = try #require(preview["instructions"] as? [String: Any])
+    let advisory = try #require((previewChanges["advisories"] as? [String])?.first)
+    #expect(advisory.contains("20,000-token budget"))
+    #expect(preview["changed"] as? Bool == false)
+    #expect(try fixture.success(["update"] + scope).stdout.contains(advisory))
+
+    try FileManager.default.removeItem(at: review)
+    let doctor = try fixture.success(["doctor", "--json"] + scope).json()
+    let firstRoot = try #require((doctor["roots"] as? [[String: Any]])?.first)
+    let checks = try #require(firstRoot["checks"] as? [[String: Any]])
+    #expect(
+      checks.contains {
+        $0["kind"] as? String == "instructions"
+          && $0["path"] as? String == review.path
+      })
+
+    let install = try fixture.success(["install", "--json"] + scope).json()
+    let instructions = try #require(install["instructions"] as? [String: Any])
+    let targets = try #require(instructions["targets"] as? [[String: Any]])
+    #expect(
+      targets.contains {
+        $0["path"] as? String == review.path
+          && $0["afterAgents"] as? [String] == ["antigravity"] && $0["changed"] as? Bool == true
+      })
+    #expect(try Data(contentsOf: review) == reviewBytes)
+    #expect(try Data(contentsOf: commits) == commitsBytes)
+
+    let unmanaged = Data("---\ntrigger: always_on\n---\n# Hand-written\n".utf8)
+    try unmanaged.write(to: review)
+    let blocked = try fixture.success(["instructions", "update", "--json"] + scope).json()
+    let blockedChanges = try #require(blocked["instructions"] as? [String: Any])
+    let conflict = try #require((blockedChanges["conflicts"] as? [String])?.first)
+    #expect(conflict.contains(review.lastPathComponent))
+    let blockedPreview = try fixture.success(["instructions", "update"] + scope).stdout
+    #expect(blockedPreview.contains(conflict))
+    #expect(!blockedPreview.contains("Run again with --apply"))
+    let apply = try fixture.run(["instructions", "update", "--apply", "--replace"] + scope)
+    #expect(apply.status == 1 && apply.stderr.contains(conflict))
+    #expect(try Data(contentsOf: review) == unmanaged)
+    try reviewBytes.write(to: review)
+
+    let removed = try fixture.success(["instructions", "remove", "review"] + scope).stdout
+    #expect(removed.contains("Removed ~/.gemini/config/rules/\(review.lastPathComponent)."))
+    #expect(!FileManager.default.fileExists(atPath: review.path))
+    #expect(try Data(contentsOf: commits) == commitsBytes)
+    #expect(try Data(contentsOf: codex) == codexBefore)
+    #expect(try Data(contentsOf: gemini) == geminiBefore)
+  }
+
+  @Test func oversizedAntigravityRuleReportsTheRuleAndLeavesStateUntouched() throws {
+    let fixture = try CLIFixture()
+    try fixture.instruction("large", heading: "Large", body: String(repeating: "界", count: 8_001))
+    try fixture.commit()
+    let result = try fixture.run([
+      "instructions", "add", fixture.source.path, "large", "--scope", "user", "--agent",
+      "antigravity",
+    ])
+    #expect(result.status == 1 && result.stdout.isEmpty)
+    #expect(result.stderr.contains("large") && result.stderr.contains("24000"))
+    #expect(result.stderr.contains("UTF-8 bytes"))
+    #expect(
+      !FileManager.default.fileExists(atPath: fixture.state("agents.yaml", scope: "user").path))
+    #expect(
+      !FileManager.default.fileExists(atPath: fixture.state("agents.resolved", scope: "user").path))
+  }
+
   @Test(arguments: ["project", "user"])
   func lifecycle(_ scope: String) throws {
     let fixture = try CLIFixture()
@@ -564,12 +682,10 @@ struct InstructionExecutableTests {
         .split(whereSeparator: \.isWhitespace).joined(separator: " ")
       #expect(
         help.contains(
-          "Set recipients of the scope's section list: codex, claude-code, cursor, gemini-cli or opencode."
+          "Select recipients: codex, claude-code, cursor, gemini-cli, opencode, or antigravity."
         ))
-      #expect(
-        help.contains(
-          "Default: the recorded instruction agents, else the declaration's agents, else codex and claude-code."
-        ))
+      #expect(help.contains("Antigravity requires --scope user."))
+      #expect(help.contains("Omit to use the configured default recipients."))
     }
     for command in [["add"], ["list"], ["remove"], ["update"], ["render", "chatgpt"]] {
       let help = try fixture.success(["instructions"] + command + ["--help"]).stdout

@@ -84,7 +84,7 @@ struct HumanExecutableTests {
     #expect(applied.hasSuffix("Updated AGENTS.md.\n"))
     let removed = try fixture.success(["instructions", "remove", "commits"]).stdout
     #expect(removed.contains("--- a/AGENTS.md\n+++ b/AGENTS.md\n@@"))
-    #expect(removed.hasSuffix("Removed commits from AGENTS.md.\n"))
+    #expect(removed.hasSuffix("Updated AGENTS.md.\n"))
   }
 
   @Test func topLevelInstructionChangesWithUnchangedSkills() throws {

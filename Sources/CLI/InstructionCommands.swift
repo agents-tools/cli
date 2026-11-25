@@ -19,7 +19,7 @@ struct InstructionAgentOptions: ParsableArguments {
   @Option(
     name: .long,
     help:
-      "Set recipients of the scope's section list: codex, claude-code, cursor, gemini-cli or opencode. Repeat for several. Default: the recorded instruction agents, else the declaration's agents, else codex and claude-code.",
+      "Select recipients: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Antigravity requires --scope user. Omit to use the configured default recipients.",
     transform: AgentID.parse)
   var agent: [AgentID] = []
 
@@ -30,7 +30,10 @@ struct InstructionAgentOptions: ParsableArguments {
 
 struct AddInstructions: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "add", abstract: "Declare and install instruction sections from a source.")
+    commandName: "add", abstract: "Declare and install instruction sections from a source.",
+    discussion:
+      "With --agent antigravity --scope user, add the selected sections as global Antigravity rules. Other sections keep their recipients."
+  )
 
   @Argument(
     help:
@@ -56,29 +59,30 @@ struct AddInstructions: ParsableCommand {
           source: source, names: names, replace: replace, agents: agents.recipients,
           scope: location.scope, path: discovery.path, sourceRequirement: requirements.requirement),
         beforeApply: {
-          Terminal.instructionTargets(
-            $0.targets.filter(\.foreign), paths: location.paths)
+          Terminal.instructionNotes($0)
+          Terminal.instructionTargets($0, paths: location.paths, foreignOnly: true)
         })
     }
-    if outcome.result == nil {
+    guard let result = outcome.result else {
       Terminal.availableInstructions(outcome.available)
       Terminal.write("Select names with 'agents instructions add <source> <names...>'.\n")
-    } else if let result = outcome.result {
-      let selected =
-        names.isEmpty
-        ? outcome.available
-        : names.compactMap { name in outcome.available.first { $0.record.name == name } }
-      let locked = try InstructionOperations.listManaged(scope: location.scope)
-      for target in result.targets
-      where !target.afterAgents.isEmpty && locked.targets[target.target]?.import == nil {
-        // A project section goes only to the target in the directory its paths share.
-        let directory = (target.target as NSString).deletingLastPathComponent
-        let added = selected.filter {
-          location.scope == .user || $0.section.directory == directory
-        }.map { Terminal.line($0.record.name) }
-        if added.isEmpty { continue }
+      return
+    }
+    let paths = location.paths
+    let roots = location.scope == .user ? [] : [paths.environment.projectDirectory]
+    let mapping = InstructionOperations.export(projectRoots: roots, environment: paths.environment)
+      .first { $0.scope == location.scope }
+    let selected = names.isEmpty ? outcome.available.map(\.record.name) : names
+    for target in result.targets where target.changed {
+      let assignment = mapping?.targets.first { $0.target == target.target }
+      let added = selected.filter { name in
+        assignment?.sections.contains { $0.name == name && $0.source == outcome.sourceID } == true
+      }
+      if added.isEmpty {
+        Terminal.instructionCompletion(target, paths: paths)
+      } else {
         Terminal.write(
-          "Added \(added.joined(separator: ", ")) to \(location.paths.path(target.url.path)) (\(Terminal.recipients(target.afterAgents))).\n"
+          "Added \(added.map(Terminal.line).joined(separator: ", ")) to \(paths.path(target.url.path)) (\(Terminal.recipients(target.afterAgents))).\n"
         )
       }
     }
@@ -129,7 +133,8 @@ struct ListInstructions: ParsableCommand {
 
 struct RemoveInstructions: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "remove", abstract: "Remove declared sections from instruction files and prompts.")
+    commandName: "remove", abstract: "Remove declared sections from instruction files and prompts.",
+    discussion: "Use --agent to set the recipient list for remaining sections in this scope.")
 
   @Argument(help: "Section names, or source-alias:name when a name is ambiguous.") var names:
     [String]
@@ -144,20 +149,20 @@ struct RemoveInstructions: ParsableCommand {
     let result = try withRecovery {
       try InstructionOperations.remove(
         names: names, scope: location.scope, agents: agents.recipients,
-        beforeApply: { Terminal.instructionTargets($0.targets, paths: location.paths) })
+        beforeApply: {
+          Terminal.instructionNotes($0)
+          Terminal.instructionTargets($0, paths: location.paths)
+        })
     }
-    for target in result.targets where target.changed {
-      Terminal.write(
-        "Removed \(names.map(Terminal.line).joined(separator: ", ")) from \(location.paths.path(target.url.path)).\n"
-      )
-    }
+    Terminal.updatedInstructions(result, paths: location.paths)
     Terminal.promptReminder(result.changedPrompts)
   }
 }
 
 struct UpdateInstructions: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "update", abstract: "Preview or apply updates to all declared instructions.")
+    commandName: "update", abstract: "Preview or apply updates to all declared instructions.",
+    discussion: "Use --agent to set the recipient list for all sections in this scope.")
 
   @OptionGroup var options: UpdateOptions
   @OptionGroup var agents: InstructionAgentOptions

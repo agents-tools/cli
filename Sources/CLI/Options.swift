@@ -23,7 +23,7 @@ struct AgentOptions: ParsableArguments {
     name: .long,
     help:
       "Limit to this agent: codex, claude-code, cursor, gemini-cli or opencode. Repeat for several. Default: all recipients.",
-    transform: AgentID.parse)
+    transform: parseSkillAgent)
   var agent: [AgentID] = []
 
   var recipients: [AgentID]? {
@@ -36,7 +36,7 @@ struct AddAgentOptions: ParsableArguments {
     name: .long,
     help:
       "Agent to install for: codex, claude-code, cursor, gemini-cli or opencode. Repeat for several. Default: the agents already recorded for this skill or source, else the declaration's agents, else codex and claude-code.",
-    transform: AgentID.parse)
+    transform: parseSkillAgent)
   var agent: [AgentID] = []
 
   var recipients: [AgentID]? {
@@ -47,6 +47,14 @@ struct AddAgentOptions: ParsableArguments {
 struct SourcePathOptions: ParsableArguments {
   @Option(help: "Search this subdirectory of the source.")
   var path: String?
+}
+
+private func parseSkillAgent(_ value: String) throws -> AgentID {
+  let agent = try AgentID.parse(value)
+  guard agent.supportsSkills else {
+    throw ValidationError("\(agent.rawValue) does not support skills")
+  }
+  return agent
 }
 
 struct DiscoveryOptions: ParsableArguments {

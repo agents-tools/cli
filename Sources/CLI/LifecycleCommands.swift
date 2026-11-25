@@ -21,6 +21,7 @@ struct Install: ParsableCommand {
     if json {
       try Terminal.json(InstallReport(result))
     } else {
+      Terminal.instructionNotes(result.report.instructions)
       if result.installedSkills.isEmpty {
         Terminal.write("No locked skills to restore.\n")
       } else {
@@ -29,8 +30,12 @@ struct Install: ParsableCommand {
       if result.report.instructions.targets.isEmpty {
         Terminal.write("No locked instruction targets to restore.\n")
       } else {
-        for target in result.report.instructions.targets {
-          Terminal.write("Restored instructions in \(location.paths.path(target.url.path)).\n")
+        for target in result.report.instructions.targets where target.changed {
+          if target.after == nil {
+            Terminal.instructionCompletion(target, paths: location.paths)
+          } else {
+            Terminal.write("Restored instructions in \(location.paths.path(target.url.path)).\n")
+          }
         }
       }
       Terminal.componentChanges(result.report.components, paths: location.paths, applied: true)
@@ -84,7 +89,7 @@ struct UpdateOptions: ParsableArguments {
       Terminal.updatedInstructions(result, paths: location.paths)
     } else {
       Terminal.instructionDifferences(result, paths: location.paths)
-      previewNotice(changed: result.hasChanges)
+      previewNotice(changed: result.hasChanges && result.conflicts.isEmpty)
     }
   }
 
@@ -124,7 +129,7 @@ struct Update: ParsableCommand {
         try Terminal.json(UpdateReport(report))
       } else {
         Terminal.updateDifferences(report, paths: paths)
-        options.previewNotice(changed: report.hasChanges)
+        options.previewNotice(changed: report.hasChanges && report.instructions.conflicts.isEmpty)
       }
     }
   }
