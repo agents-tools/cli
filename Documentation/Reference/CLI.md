@@ -667,7 +667,7 @@ current directory and user scope uses HOME.
 | User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
 
 A project commits its declaration and lock; the cache stays local. `agents.yaml`
-uses the [manifest format](https://github.com/agents-tools/core/blob/048cbf3f23c8a9986ca3de8654f7ec5f758161ae/Documentation/Reference/Manifest.md),
+uses the [manifest format](https://github.com/agents-tools/core/blob/9318c2a25e94e13c5cbf7d1a5464de2ec9cbaabf/Documentation/Reference/Manifest.md),
 a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle
