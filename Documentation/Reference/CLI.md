@@ -35,9 +35,12 @@ agents import <document> --format <profile> [--root <directory>] [--select <memb
 agents bundle export <file> --name <package> --package-version <version> --component <identity>… [--scope <scope>]
 agents bundle inspect <file>
 agents bundle import <file> --agent <agent>… [--component <entry-id>] [--scope <scope>] [--json | --apply]
-agents marketplace publish <file> --directory <directory> [--summary <text>]
-agents marketplace search [<query>] (--directory <directory> | --git <repository> [--ref <ref>] [--subpath <path>])
-agents marketplace install <package> --directory <directory> --agent <agent>… [--package-version <version>] [--alias <name>] [--json | --apply]
+agents marketplace publish <file> (--directory <directory> | --catalog <name>) [--summary <text>]
+agents marketplace register <name> (--directory <directory> | --git <repository> [--ref <ref>] [--subpath <path>]) [--scope <scope>]
+agents marketplace list [--scope <scope>]
+agents marketplace unregister <name> [--scope <scope>]
+agents marketplace search [<query>] (--catalog <name> | --directory <directory> | --git <repository> [--ref <ref>] [--subpath <path>])
+agents marketplace install <package> (--catalog <name> | --directory <directory> | --git <repository>) --agent <agent>… [--package-version <version>] [--alias <name>] [--json | --apply]
 agents marketplace installed [--scope <scope>]
 agents marketplace outdated [<dependency-name>] [--scope <scope>]
 agents marketplace upgrade <dependency-name> [--package-version <version>] [--scope <scope>] [--apply] [--json]
@@ -700,7 +703,7 @@ current directory and user scope uses HOME.
 | User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
 
 A project commits its declaration and lock; the cache stays local. `agents.yaml`
-uses the [manifest format](https://github.com/agents-tools/core/blob/89d8f0a74b87a1fc846354499460fce8301ed076/Documentation/Reference/Manifest.md),
+uses the [manifest format](https://github.com/agents-tools/core/blob/dd030d9dcb12ce436ee548478c1939bde7402de8/Documentation/Reference/Manifest.md),
 a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle

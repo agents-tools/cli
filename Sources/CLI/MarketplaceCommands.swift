@@ -7,6 +7,7 @@ struct MarketplaceCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "marketplace", abstract: "Browse team packages and manage their releases.",
     subcommands: [
+      RegisterMarketplace.self, ListMarketplaces.self, UnregisterMarketplace.self,
       SearchMarketplace.self, PublishPackage.self, InstallMarketPackage.self,
       InstalledPackages.self, OutdatedPackages.self, UpgradeMarketPackage.self,
       RemoveMarketPackage.self,
@@ -19,21 +20,76 @@ struct CatalogOptions: ParsableArguments {
   @Option(help: "Git ref to browse.") var ref: String?
   @Option(help: "Marketplace directory within the Git repository.") var subpath: String?
 
-  func catalog(in scope: InstallScope) throws -> MarketplaceCatalog {
+  @Option(help: "Registered marketplace name.") var catalog: String?
+
+  func directOrigin(anchorDirectory: Bool = false) throws -> MarketplaceOrigin {
+    guard catalog == nil else {
+      throw ValidationError("Choose a directory or Git repository to register")
+    }
     let origin: MarketplaceOrigin
     switch (directory, git) {
     case (let path?, nil) where ref == nil && subpath == nil:
       origin = try MarketplaceOrigin(
-        kind: .directory, location: URL(fileURLWithPath: path).standardizedFileURL.path)
+        kind: .directory,
+        location: anchorDirectory ? URL(fileURLWithPath: path).standardizedFileURL.path : path)
     case (nil, let repository?):
       origin = try MarketplaceOrigin(kind: .git, location: repository, ref: ref, subpath: subpath)
     default:
       throw ValidationError(
         "Specify either --directory or --git; --ref and --subpath require --git")
     }
-    return try MarketplaceOperations.browse(
-      MarketplaceRegistration(name: "catalog", origin: origin), scope: scope)
+    return origin
   }
+
+  func registration(in scope: InstallScope) throws -> MarketplaceRegistration {
+    if let catalog {
+      guard directory == nil, git == nil, ref == nil, subpath == nil else {
+        throw ValidationError("--catalog cannot be combined with an explicit marketplace address")
+      }
+      return try MarketplaceDirectory.lookup(catalog, scope: scope)
+    }
+    return try MarketplaceRegistration(name: "catalog", origin: directOrigin(anchorDirectory: true))
+  }
+
+  func browse(in scope: InstallScope) throws -> MarketplaceCatalog {
+    try MarketplaceOperations.browse(registration(in: scope), scope: scope)
+  }
+}
+
+struct RegisterMarketplace: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "register", abstract: "Save a named marketplace in this scope.")
+  @Argument var name: String
+  @OptionGroup var source: CatalogOptions
+  @OptionGroup var location: ScopeOptions
+  func run() throws {
+    try MarketplaceDirectory.register(
+      MarketplaceRegistration(name: name, origin: source.directOrigin()), scope: location.scope)
+  }
+}
+
+struct ListMarketplaces: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "list", abstract: "List the marketplaces visible in this scope.")
+  @OptionGroup var location: ScopeOptions
+  func run() throws {
+    for entry in try MarketplaceDirectory.list(scope: location.scope) {
+      let origin = entry.registration.origin
+      let fields = [
+        entry.registration.name, entry.scope.rawValue, origin.kind.rawValue, origin.location,
+        origin.ref, origin.subpath,
+      ]
+      Terminal.write(fields.compactMap { $0 }.map(Terminal.line).joined(separator: "  ") + "\n")
+    }
+  }
+}
+
+struct UnregisterMarketplace: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "unregister", abstract: "Remove a marketplace name from this scope.")
+  @Argument var name: String
+  @OptionGroup var location: ScopeOptions
+  func run() throws { try MarketplaceDirectory.unregister(name, scope: location.scope) }
 }
 
 struct SearchMarketplace: ParsableCommand {
@@ -44,7 +100,7 @@ struct SearchMarketplace: ParsableCommand {
   @OptionGroup var source: CatalogOptions
 
   func run() throws {
-    let releases = try source.catalog(in: location.scope).search(query ?? "")
+    let releases = try source.browse(in: location.scope).search(query ?? "")
     for release in releases {
       Terminal.write(
         "\(Terminal.line(release.coordinate.package))  \(Terminal.line(release.coordinate.version))  \(Terminal.line(release.summary ?? ""))\n"
@@ -58,12 +114,17 @@ struct PublishPackage: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "publish", abstract: "Publish a bundle to a team marketplace directory.")
   @Argument(help: "Verified portable bundle to publish.") var archive: String
-  @Option(help: "Existing marketplace directory.") var directory: String
+  @OptionGroup var source: CatalogOptions
+  @OptionGroup var location: ScopeOptions
   @Option(help: "Short description for the catalog.") var summary: String?
 
   func run() throws {
+    let address = try source.registration(in: location.scope).origin
+    guard address.kind == .directory else {
+      throw ValidationError("Publishing requires a directory marketplace")
+    }
     let published = try MarketplaceOperations.publishBundle(
-      Data(contentsOf: URL(fileURLWithPath: archive)), to: URL(fileURLWithPath: directory),
+      Data(contentsOf: URL(fileURLWithPath: archive)), to: URL(fileURLWithPath: address.location),
       summary: summary)
     Terminal.write(
       "\(Terminal.line(published.coordinate.package))  \(Terminal.line(published.coordinate.version))  \(published.archiveDigest)\n"
@@ -165,7 +226,7 @@ struct InstallMarketPackage: ParsableCommand {
 
   func run() throws {
     let scope = installation.options.location.scope
-    let release = try source.catalog(in: scope).select(package: package, version: packageVersion)
+    let release = try source.browse(in: scope).select(package: package, version: packageVersion)
     let verified = try MarketplaceOperations.acquire(release, scope: scope)
     let contents = try verified.inspectBundle()
     let preview = try verified.previewImport(
