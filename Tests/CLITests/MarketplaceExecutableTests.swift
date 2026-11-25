@@ -2,6 +2,35 @@ import Foundation
 import Testing
 
 struct MarketplaceExecutableTests {
+  @Test func codexPluginMarketplaceExportsChosenCategory() throws {
+    let fixture = try CLIFixture()
+    let project = fixture.root.appendingPathComponent("author")
+    try fixture.success([
+      "bundle", "init", project.path, "--name", "team-tools", "--package-version", "1.0.0",
+    ])
+    let spec = project.appendingPathComponent("author-package.json")
+    var document = try #require(
+      JSONSerialization.jsonObject(with: Data(contentsOf: spec)) as? [String: Any])
+    var package = try #require(document["package"] as? [String: Any])
+    package["author"] = "Example Team"
+    package["description"] = "Shared project tools"
+    document["package"] = package
+    try JSONSerialization.data(withJSONObject: document).write(to: spec)
+
+    let output = fixture.root.appendingPathComponent("distribution")
+    let command = ["bundle", "plugin", "--target", "codex", "--marketplace", "team"]
+    let missing = try fixture.run(command + ["--output", output.path], directory: project)
+    #expect(missing.status != 0 && missing.stderr.contains("--category"))
+    #expect(!FileManager.default.fileExists(atPath: output.path))
+    try fixture.success(
+      command + ["--category", "Productivity", "--output", output.path], directory: project)
+    let listing = output.appendingPathComponent(".agents/plugins/marketplace.json")
+    let catalog = try #require(
+      JSONSerialization.jsonObject(with: Data(contentsOf: listing)) as? [String: Any])
+    let plugins = try #require(catalog["plugins"] as? [[String: Any]])
+    #expect(plugins.first?["category"] as? String == "Productivity")
+  }
+
   @Test func graphResolutionUpgradeAndRemovalUseTheNamedCatalog() throws {
     let fixture = try CLIFixture()
     let market = try MarketplaceFixture(fixture)

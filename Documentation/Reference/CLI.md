@@ -34,7 +34,7 @@ agents components remove <name> [--kind <kind>] [--identity <id>] [--occurrence 
 agents import <document> --format <profile> [--root <directory>] [--select <member>] [--apply | --json] [--binding NAME=ENV_VAR] [--scope project|user]
 agents bundle init <directory> --name <package> --package-version <version>
 agents bundle pack [--output <file> | --publish-to <directory>] [--reviewed-digest <digest>]
-agents bundle plugin --target <client> [--marketplace <name>] [--output <directory>] [--reviewed-digest <digest>]
+agents bundle plugin --target <client> [--marketplace <name>] [--category <category>] [--output <directory>] [--reviewed-digest <digest>]
 agents bundle export <file> --name <package> --package-version <version> --component <identity>… [--dependency <package-requirement>]… [--scope <scope>]
 agents bundle inspect <file>
 agents bundle import <file> --agent <agent>… [--component <entry-id>] [--scope <scope>] [--json | --apply]
@@ -500,7 +500,7 @@ uses its exact URL to select the credential. Repeat the option for dependencies
 from other private indexes. For archive redirects to a trusted CDN, pass
 `--download-origin https://cdn.example.com`. The CDN receives no market token.
 
-Run `agents bundle init` to scaffold a package. In that directory, select first-party instructions, complete skill directories, MCP servers or locked members in `author-package.json`. Run `agents bundle pack` to review the members, paths, findings and digest. Pass `--output` to write a portable archive. To publish the reviewed version, repeat the command with `--publish-to` and `--reviewed-digest`. A changed input requires a fresh review. Use `agents bundle plugin` to inspect a client-native distribution and `--output` to write it.
+Run `agents bundle init` to scaffold a package. In that directory, select first-party instructions, complete skill directories, MCP servers or locked members in `author-package.json`. Run `agents bundle pack` to review the members, paths, findings and digest. Pass `--output` to write a portable archive. To publish the reviewed version, repeat the command with `--publish-to` and `--reviewed-digest`. A changed input requires a fresh review. Use `agents bundle plugin` to inspect a client-native distribution and `--output` to write it. For a Codex marketplace, supply both `--marketplace <name>` and `--category <category>`. Plugin exports take the author and description from the project specification.
 
 Use `agents export-patch --dry-run --json` to review edits to deployed copies.
 Each patch identifies its producer, base and affected paths and includes the exact

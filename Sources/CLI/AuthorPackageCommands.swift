@@ -66,6 +66,7 @@ struct ExportNativePlugin: ParsableCommand {
     commandName: "plugin", abstract: "Preview or export a native plugin from the author project.")
   @Option(help: "Native client format.") var target: String
   @Option(help: "Generate a one-plugin marketplace with this name.") var marketplace: String?
+  @Option(help: "Category for a Codex marketplace listing.") var category: String?
   @Option(help: "Write the distribution to a new directory.") var output: String?
   @Option(help: "Require the native tree digest from an earlier review.") var reviewedDigest:
     String?
@@ -75,9 +76,15 @@ struct ExportNativePlugin: ParsableCommand {
       throw ValidationError(
         "Choose a format: " + NativePluginTarget.allCases.map(\.rawValue).joined(separator: ", "))
     }
+    if category != nil && (target != .codex || marketplace == nil) {
+      throw ValidationError("--category requires --target codex and --marketplace")
+    }
+    if target == .codex && marketplace != nil && category == nil {
+      throw ValidationError("Supply --category for the Codex marketplace listing")
+    }
     let plugin = try NativePluginOperations.preview(
       AuthorPackageOperations.preview(), for: target,
-      marketplace: marketplace.map { NativePluginMarketplace(name: $0) })
+      marketplace: marketplace.map { NativePluginMarketplace(name: $0, category: category) })
     for entry in plugin.entries { Terminal.write(Terminal.line(entry.path) + "\n") }
     writeAuthorFindings(plugin.warnings, plugin.contentFindings, plugin.policyFindings)
     Terminal.write("Digest  " + plugin.digest + "\n")
