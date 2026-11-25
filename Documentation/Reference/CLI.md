@@ -479,9 +479,11 @@ agents marketplace upgrade onboarding --apply
 
 ## MCP Registry
 
-Use `mcp search` to browse the public registry, then `mcp show` to inspect an exact version,
-its numbered installation choices and input requirements. Pass `--registry <base-url>`
-to use a private registry and `--token-env <variable>` when it needs bearer authentication.
+Use `mcp search` to browse the registry, then `mcp show` to inspect an exact version,
+its numbered installation choices and input requirements. Set `MCP_REGISTRY_URL` to use a team
+registry by default. The public registry is the default when the variable is unset. Pass
+`--registry <base-url>` to override the endpoint for one command and `--token-env <variable>`
+when it requires bearer authentication.
 The token is read for the registry request. Search and inspection leave the selected scope unchanged.
 
 Use `mcp add` to preview installation under the chosen name for one or more `--agent` recipients.
@@ -821,7 +823,7 @@ current directory and user scope uses HOME.
 | User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
 
 A project commits its declaration and lock; the cache stays local. `agents.yaml`
-uses the [manifest format](https://github.com/agents-tools/core/blob/f3649813896e1086d3fdf66642bbc60292a70695/Documentation/Reference/Manifest.md),
+uses the [manifest format](https://github.com/agents-tools/core/blob/574583e43c6375f7fd7d57700103569cffafcf36/Documentation/Reference/Manifest.md),
 a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle

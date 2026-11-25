@@ -4,13 +4,13 @@ import ArgumentParser
 import Foundation
 
 struct RegistryOptions: ParsableArguments {
-  @Option(help: "MCP Registry v0.1 base URL. Defaults to the public MCP Registry.")
+  @Option(help: "MCP Registry v0.1 base URL. Uses MCP_REGISTRY_URL or the public registry when omitted.")
   var registry: String?
   @Option(help: "Environment variable containing a bearer token for this registry request.")
   var tokenEnv: String?
 
   func client() throws -> MCPRegistry {
-    guard let registry else { return .official }
+    guard let registry else { return try .configured() }
     guard let url = URL(string: registry) else { throw ValidationError("Invalid registry URL") }
     return try MCPRegistry(endpoint: url)
   }
