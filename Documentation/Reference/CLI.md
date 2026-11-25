@@ -32,19 +32,22 @@ agents components list [<source> --group <group> --alias <alias>] [--json] [--sc
 agents components add <source> --group <group> [--alias <alias>] [--binding NAME=ENV_VAR] [--scope project|user]
 agents components remove <name> [--kind <kind>] [--identity <id>] [--occurrence <id>] [--agent <agent>] [--binding NAME=ENV_VAR] [--scope project|user]
 agents import <document> --format <profile> [--root <directory>] [--select <member>] [--apply | --json] [--binding NAME=ENV_VAR] [--scope project|user]
-agents bundle export <file> --name <package> --package-version <version> --component <identity>… [--scope <scope>]
+agents bundle export <file> --name <package> --package-version <version> --component <identity>… [--dependency <package-requirement>]… [--scope <scope>]
 agents bundle inspect <file>
 agents bundle import <file> --agent <agent>… [--component <entry-id>] [--scope <scope>] [--json | --apply]
-agents marketplace publish <file> (--directory <directory> | --catalog <name>) [--summary <text>]
+agents marketplace publish <file> (--directory <directory> | --catalog <name>) [--summary <text>] [--scope <scope>]
 agents marketplace register <name> (--directory <directory> | --git <repository> [--ref <ref>] [--subpath <path>]) [--scope <scope>]
 agents marketplace list [--scope <scope>]
 agents marketplace unregister <name> [--scope <scope>]
-agents marketplace search [<query>] (--catalog <name> | --directory <directory> | --git <repository> [--ref <ref>] [--subpath <path>])
-agents marketplace install <package> (--catalog <name> | --directory <directory> | --git <repository>) --agent <agent>… [--package-version <version>] [--alias <name>] [--json | --apply]
+agents marketplace search [<query>] <catalog-options> [--scope <scope>]
+agents marketplace resolve [<package> <catalog-options> [<version-options>] [--alias <name>]] [--json] [--scope <scope>]
+agents marketplace install <package> <catalog-options> (--agent <agent>… [--component <entry-id>… | --member <member>…] | --metadata-only) [<version-options>] [--alias <name>] [--replace] [--binding NAME=ENV_VAR] [--json | --apply] [--scope <scope>]
 agents marketplace installed [--scope <scope>]
+agents marketplace deps [--scope <scope>]
+agents marketplace why <package> [--scope <scope>]
 agents marketplace outdated [<dependency-name>] [--scope <scope>]
-agents marketplace upgrade <dependency-name> [--package-version <version>] [--scope <scope>] [--apply] [--json]
-agents marketplace remove <dependency> [--scope <scope>] [--json | --apply]
+agents marketplace upgrade <dependency-name> [<version-options>] [--agent <agent>… --member <member>…] [--binding NAME=ENV_VAR] [--scope <scope>] [--json | --apply]
+agents marketplace remove <dependency> [--binding NAME=ENV_VAR] [--scope <scope>] [--json | --apply]
 agents mcp search [<query>] [--registry <url>] [--limit <count>] [--cursor <cursor>] [--all-versions] [--json]
 agents mcp show <server> [--server-version <version>] [--registry <url>] [--json]
 agents mcp add <server> --name <name> --agent <client> [--choice <number>] [--server-version <version>] [--input INPUT=ENV_VAR] [--scope project|user] [--apply]
@@ -360,6 +363,70 @@ bindings, source alias conflicts or stale captured inputs prevent application.
 Native producer deployment claims do not grant ownership of existing targets.
 A separate apply invocation rereads the producer document. `--json --apply` is a
 usage error.
+
+## Bundles and Marketplaces
+
+Register a catalog with `marketplace register <name> --directory <path>` or
+`--git <repository>`. Catalog options for browsing, resolving and installing
+are `--catalog <name>`, `--directory <path>`, or `--git <repository>` with
+optional `--ref` and `--subpath`. Project registrations take precedence over
+user registrations of the same name. A relative registration is resolved
+against its declaring scope. Installing records the catalog origin, so
+changing a registration does not redirect an installed root.
+
+Use `bundle export` with an identity from `components list --json` for each
+member. Repeat `--dependency '[CATALOG:]PACKAGE@REQUIREMENT'` to declare the
+package's edges. An unqualified edge uses the catalog that publishes the
+bundle. A qualified edge embeds a registered portable Git catalog's origin.
+`bundle inspect` lists the dependencies and selectable entry IDs. Publish a
+dependency-bearing archive to a catalog and install it through
+`marketplace install`. `bundle import` applies an archive directly and
+requires a self-contained bundle.
+
+`--package-version <version>` chooses an exact release. `--requirement` takes
+an exact version, `major:1.2.0` (up to the next major),
+`minor:1.2.0` (up to the next minor), or a half-open range such as
+`'1.2.0..<2.0.0'`. Without a constraint, a new install selects the latest
+release. A graph upgrade keeps the root's constraint and recipients unless
+you explicitly replace them. Use `--requirement` to change the constraint or
+`--package-version` to pin an exact release. Exact leaf installs made without
+graph options retain their existing upgrade behavior and can advance to the
+newest release by default.
+
+Use `marketplace resolve` for read-only discovery. With no arguments it
+resolves the scope's declared graph roots. Supply a package and catalog to
+discover a prospective root. The result lists dependencies, available
+members, the locked version, the selected eligible version and the highest
+published version. The latest release can be outside the graph's constraints.
+`marketplace outdated <dependency-name>` uses upgrade preferences to show
+eligible changes for an installed root. `marketplace deps` and
+`marketplace why <package>` read committed state without opening catalogs.
+
+With `--agent`, installation selects all members of the root release by
+default. Repeat `--component` to select its entry IDs or repeat `--member` to
+select logical members of the root or its dependencies. A member has the
+form `[CATALOG:]PACKAGE/KIND/NAME`, where kind is `skills`, `instructions` or
+`mcpServer`. Unqualified members use the root's catalog. Every named agent
+receives the selected members. On upgrade, an explicit member list replaces
+the root's selections. A dependency can be resolved with no selected native
+members. `--metadata-only` installs a root with an empty selection. On an
+existing root this previews removal of that root's current selections.
+
+`marketplace install`, `upgrade` and `remove` preview by default. With
+`--apply` they recheck the preview and commit the graph and its native
+deployments together. Use `--binding NAME=ENV_VAR` for selected components that
+need runtime values. On install, `--replace` offers to replace conflicting
+instruction content in the preview. Removing one root keeps versions and
+recipients still required by another root. Top-level `agents install`
+restores the committed packages without rediscovering catalog releases.
+
+```sh
+agents marketplace resolve onboarding --catalog team --requirement 'major:1.0.0'
+agents marketplace install onboarding --catalog team --requirement 'major:1.0.0' \
+  --agent codex --member onboarding/mcpServer/handbook --member shared/skills/review
+agents marketplace why shared
+agents marketplace upgrade onboarding --apply
+```
 
 ## MCP Registry
 
@@ -705,7 +772,7 @@ current directory and user scope uses HOME.
 | User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
 
 A project commits its declaration and lock; the cache stays local. `agents.yaml`
-uses the [manifest format](https://github.com/agents-tools/core/blob/420ad6b5a3891559a226e909a3f22c1a371b1ffc/Documentation/Reference/Manifest.md),
+uses the [manifest format](https://github.com/agents-tools/core/blob/961019002be31790868d089c81a99d5aaf74c793/Documentation/Reference/Manifest.md),
 a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle
@@ -899,6 +966,9 @@ schema version. Diagnostic IDs are core-defined strings, not a closed enum.
 | `mcp search --json` | [MCP registry search](Schemas/mcp-registry-page.schema.json) | `schemaVersion`, `servers` |
 | `mcp show --json` | [MCP registry server](Schemas/mcp-registry-server.schema.json) | `schemaVersion`, `name`, `version`, `description`, `choices` |
 | `mcp add --json` | [Update](Schemas/update.schema.json) | `schemaVersion`, `scope`, `changed`, `skills`, `instructions`, `components` |
+| `marketplace resolve --json` | [Marketplace resolution](Schemas/marketplace-resolution.schema.json) | `schemaVersion`, `scope`, `roots`, `nodes` |
+| `marketplace install/upgrade/remove --json` for graph packages | [Marketplace preview](Schemas/marketplace-preview.schema.json) | `schemaVersion`, `resolution`, `update`, `affectedRoots`, `pinChanges` |
+| `marketplace install/upgrade/remove --json` for exact leaf packages | [Update](Schemas/update.schema.json) | `schemaVersion`, `scope`, `changed`, `skills`, `marketplaceChanges` when pins change |
 | `mcp test --json` | [MCP test](Schemas/mcp-test.schema.json) | `schemaVersion`, `kind`, `transport`, `outcome`, `cleanupComplete`, `elapsed`, `tools` |
 
 An empty installed list:

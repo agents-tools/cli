@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Marketplace resolution, version 1",
+  "type": "object",
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "scope": { "enum": ["project", "user"] },
+    "roots": { "type": "array", "items": { "$ref": "#/$defs/root" } },
+    "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } }
+  },
+  "required": ["schemaVersion", "scope", "roots", "nodes"],
+  "$defs": {
+    "nodeID": {
+      "type": "object",
+      "properties": {
+        "package": { "type": "string" },
+        "catalogKind": { "enum": ["directory", "git"] },
+        "catalogOrigin": { "type": "string" },
+        "subpath": { "type": "string" }
+      },
+      "required": ["package", "catalogKind", "catalogOrigin"]
+    },
+    "catalog": {
+      "type": "object",
+      "properties": {
+        "kind": { "enum": ["directory", "git"] },
+        "location": { "type": "string" },
+        "ref": { "type": "string" },
+        "subpath": { "type": "string" }
+      },
+      "required": ["kind", "location"]
+    },
+    "root": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "node": { "$ref": "#/$defs/nodeID" },
+        "requirement": { "type": "string" },
+        "selections": { "type": "array", "items": { "$ref": "#/$defs/selection" } }
+      },
+      "required": ["name", "node", "requirement", "selections"]
+    },
+    "selection": {
+      "type": "object",
+      "properties": {
+        "package": { "type": "string" },
+        "catalog": { "$ref": "#/$defs/catalog" },
+        "kind": { "$ref": "#/$defs/memberKind" },
+        "name": { "type": "string" },
+        "targets": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["package", "kind", "name", "targets"]
+    },
+    "node": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/nodeID" },
+        "catalog": { "$ref": "#/$defs/catalog" },
+        "locked": { "type": "string" },
+        "eligible": { "type": "string" },
+        "latest": { "type": "string" },
+        "dependencies": { "type": "array", "items": { "$ref": "#/$defs/edge" } },
+        "availableMembers": { "type": "array", "items": { "$ref": "#/$defs/member" } }
+      },
+      "required": ["id", "catalog", "eligible", "dependencies"]
+    },
+    "edge": {
+      "type": "object",
+      "properties": {
+        "target": { "$ref": "#/$defs/nodeID" },
+        "requirement": { "type": "string" }
+      },
+      "required": ["target", "requirement"]
+    },
+    "member": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "$ref": "#/$defs/memberKind" },
+        "name": { "type": "string" }
+      },
+      "required": ["id", "kind", "name"]
+    },
+    "memberKind": { "enum": ["skills", "instructions", "mcpServer"] }
+  }
+}

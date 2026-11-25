@@ -17,6 +17,8 @@ struct ExportBundle: ParsableCommand {
   @Option(help: "Package version.") var packageVersion: String
   @Option(help: "Component identity from components list --json. Repeat to combine components.")
   var component: [String]
+  @Option(help: "Require [CATALOG:]PACKAGE@REQUIREMENT. Repeat for multiple packages.")
+  var dependency: [String] = []
   @OptionGroup var location: ScopeOptions
 
   func run() throws {
@@ -29,8 +31,19 @@ struct ExportBundle: ParsableCommand {
       }
       return item.selection
     }
+    let dependencies = try dependency.map { value in
+      let fields = value.split(separator: "@", maxSplits: 1, omittingEmptySubsequences: false)
+      guard fields.count == 2 else {
+        throw ValidationError("--dependency expects [CATALOG:]PACKAGE@REQUIREMENT")
+      }
+      let reference = try MarketplacePackageReference(String(fields[0]), scope: location.scope)
+      return try MarketplacePackageRequirement(
+        package: reference.package, requirement: parseMarketplaceRequirement(String(fields[1])),
+        catalog: reference.catalog)
+    }
     let data = try BundleOperations.export(
-      BundlePackage(name: name, version: packageVersion), selections: selected,
+      BundlePackage(name: name, version: packageVersion, dependencies: dependencies),
+      selections: selected,
       scope: location.scope, environment: RuntimeEnvironment())
     try data.write(to: URL(fileURLWithPath: output), options: .withoutOverwriting)
   }
@@ -45,6 +58,12 @@ struct InspectBundle: ParsableCommand {
     let bundle = try BundleOperations.inspect(Data(contentsOf: URL(fileURLWithPath: file)))
     Terminal.write(
       "\(Terminal.line(bundle.package.name))  \(Terminal.line(bundle.package.version))\n")
+    for dependency in bundle.package.dependencies ?? [] {
+      let catalog = dependency.catalog.map { "  \(Terminal.line($0.location))" } ?? ""
+      Terminal.write(
+        "Requires \(Terminal.line(dependency.package))  \(MarketplaceOutput.requirement(dependency.requirement))\(catalog)\n"
+      )
+    }
     for component in bundle.components {
       Terminal.write(
         "\(Terminal.line(component.id))  \(component.kind.rawValue)  \(Terminal.line(component.name))\n"

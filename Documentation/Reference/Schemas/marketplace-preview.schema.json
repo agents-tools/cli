@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Marketplace graph update preview, version 1",
+  "type": "object",
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "resolution": { "$ref": "marketplace-resolution.schema.json" },
+    "update": { "$ref": "update.schema.json" },
+    "affectedRoots": { "type": "array", "items": { "type": "string" } },
+    "pinChanges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "marketplace-resolution.schema.json#/$defs/nodeID" },
+          "before": { "type": "string" },
+          "after": { "type": "string" }
+        },
+        "required": ["id"]
+      }
+    },
+    "ownershipConflict": { "type": "string" }
+  },
+  "required": ["schemaVersion", "resolution", "update", "affectedRoots", "pinChanges"]
+}
