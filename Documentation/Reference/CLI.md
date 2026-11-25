@@ -32,23 +32,29 @@ agents components list [<source> --group <group> --alias <alias>] [--json] [--sc
 agents components add <source> --group <group> [--alias <alias>] [--binding NAME=ENV_VAR] [--scope project|user]
 agents components remove <name> [--kind <kind>] [--identity <id>] [--occurrence <id>] [--agent <agent>] [--binding NAME=ENV_VAR] [--scope project|user]
 agents import <document> --format <profile> [--root <directory>] [--select <member>] [--apply | --json] [--binding NAME=ENV_VAR] [--scope project|user]
+agents bundle init <directory> --name <package> --package-version <version>
+agents bundle pack [--output <file> | --publish-to <directory>] [--reviewed-digest <digest>]
+agents bundle plugin --target <client> [--marketplace <name>] [--output <directory>] [--reviewed-digest <digest>]
 agents bundle export <file> --name <package> --package-version <version> --component <identity>… [--dependency <package-requirement>]… [--scope <scope>]
 agents bundle inspect <file>
 agents bundle import <file> --agent <agent>… [--component <entry-id>] [--scope <scope>] [--json | --apply]
 agents marketplace publish <file> (--directory <directory> | --catalog <name>) [--summary <text>] [--scope <scope>]
-agents marketplace register <name> (--directory <directory> | --git <repository> [--ref <ref>] [--subpath <path>]) [--scope <scope>]
+agents marketplace stage <file> --directory <directory> [--summary <text>]
+agents marketplace register <name> (--directory <directory> | --index <https-url> | --git <repository> [--ref <ref>] [--subpath <path>]) [--scope <scope>]
 agents marketplace list [--scope <scope>]
 agents marketplace unregister <name> [--scope <scope>]
 agents marketplace search [<query>] <catalog-options> [--scope <scope>]
 agents marketplace verify <catalog-options> [--scope <scope>]
 agents marketplace resolve [<package> <catalog-options> [<version-options>] [--alias <name>]] [--json] [--scope <scope>]
-agents marketplace install <package> <catalog-options> (--agent <agent>… [--component <entry-id>… | --member <member>…] | --metadata-only) [<version-options>] [--alias <name>] [--replace] [--binding NAME=ENV_VAR] [--json | --apply] [--scope <scope>]
+agents marketplace install <package> <catalog-options> (--agent <agent>… [--component <entry-id>… | --member <member>…] | --metadata-only) [<version-options>] [--alias <name>] [--replace] [--binding NAME=ENV_VAR] [--lock-only] [--json | --apply] [--scope <scope>]
+agents marketplace lock [--scope <scope>] [--json | --apply]
+agents marketplace deploy [--scope <scope>] [--replace] [--binding NAME=ENV_VAR] [--json | --apply]
 agents marketplace installed [--scope <scope>]
 agents marketplace deps [--scope <scope>]
 agents marketplace why <package> [--scope <scope>]
 agents marketplace outdated [<dependency-name>] [--scope <scope>]
-agents marketplace upgrade <dependency-name> [<version-options>] [--agent <agent>… --member <member>…] [--binding NAME=ENV_VAR] [--scope <scope>] [--json | --apply]
-agents marketplace remove <dependency> [--binding NAME=ENV_VAR] [--scope <scope>] [--json | --apply]
+agents marketplace upgrade <dependency-name> [<version-options>] [--agent <agent>… --member <member>…] [--binding NAME=ENV_VAR] [--scope <scope>] [--lock-only] [--json | --apply]
+agents marketplace remove <dependency> [--binding NAME=ENV_VAR] [--scope <scope>] [--lock-only] [--json | --apply]
 agents mcp search [<query>] [--registry <url>] [--limit <count>] [--cursor <cursor>] [--all-versions] [--json]
 agents mcp show <server> [--server-version <version>] [--registry <url>] [--json]
 agents mcp add <server> --name <name> --agent <client> [--choice <number>] [--server-version <version>] [--input INPUT=ENV_VAR] [--scope project|user] [--apply]
@@ -367,18 +373,30 @@ usage error.
 
 ## Bundles and Marketplaces
 
-Register a catalog with `marketplace register <name> --directory <path>` or
-`--git <repository>`. Catalog options for browsing, resolving and installing
-are `--catalog <name>`, `--directory <path>`, or `--git <repository>` with
-optional `--ref` and `--subpath`. Project registrations take precedence over
+Choose a local directory with `--directory <path>`, a Git repository with
+`--git <repository>`, or a hosted HTTPS index with `--index <https-url>`.
+Use `marketplace register <name>` with the address to save it. Search and
+install accept the same address or a saved `--catalog <name>`. Git sources
+also accept `--ref` and `--subpath`. Use `marketplace stage <file> --directory
+<path>` to add a bundle to a static hosting directory. The command prints the
+index path. Deploy that directory with your hosting service. Project registrations take precedence over
 user registrations of the same name. A relative registration is resolved
 against its declaring scope. Installing records the catalog origin, so
 changing a registration does not redirect an installed root.
 
+For a private hosted marketplace, register its index with `--scope user`. Bind a
+token for the current command with `--token-env team=TEAM_MARKET_TOKEN`, where
+`team` names that user registration. Resolving an index by another name still
+uses its exact URL to select the credential. Repeat the option for dependencies
+from other private indexes. For archive redirects to a trusted CDN, pass
+`--download-origin https://cdn.example.com`. The CDN receives no market token.
+
+Run `agents bundle init` to scaffold a package. In that directory, select first-party instructions, complete skill directories, MCP servers or locked members in `author-package.json`. Run `agents bundle pack` to review the members, paths, findings and digest. Pass `--output` to write a portable archive. To publish the reviewed version, repeat the command with `--publish-to` and `--reviewed-digest`. A changed input requires a fresh review. Use `agents bundle plugin` to inspect a client-native distribution and `--output` to write it.
+
 Use `bundle export` with an identity from `components list --json` for each
 member. Repeat `--dependency '[CATALOG:]PACKAGE@REQUIREMENT'` to declare the
 package's edges. An unqualified edge uses the catalog that publishes the
-bundle. A qualified edge embeds a registered portable Git catalog's origin.
+bundle. A qualified edge records the registered Git repository or the canonical HTTPS index URL.
 `bundle inspect` lists the dependencies and selectable entry IDs. Publish a
 dependency-bearing archive to a catalog and install it through
 `marketplace install`. `bundle import` applies an archive directly and
@@ -393,6 +411,10 @@ you explicitly replace them. Use `--requirement` to change the constraint or
 `--package-version` to pin an exact release. Exact leaf installs made without
 graph options retain their existing upgrade behavior and can advance to the
 newest release by default.
+
+Use `agents marketplace lock` to resolve the package roots already in the declaration. Add `--apply` to save the frozen graph for later deployment.
+
+Use `--lock-only` with marketplace install, upgrade or remove to review the exact releases and target selections for a later deployment. Add `--apply` to save that pending lock. Existing deployed files stay in place. Run `agents marketplace deploy` to preview native changes from the frozen resources, then add `--apply` to deploy them.
 
 Use `marketplace resolve` for read-only discovery. With no arguments it
 resolves the scope's declared graph roots. Supply a package and catalog to
@@ -773,7 +795,7 @@ current directory and user scope uses HOME.
 | User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
 
 A project commits its declaration and lock; the cache stays local. `agents.yaml`
-uses the [manifest format](https://github.com/agents-tools/core/blob/b47aae8448118b6da37a289368231f8f825457ac/Documentation/Reference/Manifest.md),
+uses the [manifest format](https://github.com/agents-tools/core/blob/b0049fa4eb56b2bb12c1e9d6ad54171731a51b6a/Documentation/Reference/Manifest.md),
 a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle
@@ -968,6 +990,8 @@ schema version. Diagnostic IDs are core-defined strings, not a closed enum.
 | `mcp show --json` | [MCP registry server](Schemas/mcp-registry-server.schema.json) | `schemaVersion`, `name`, `version`, `description`, `choices` |
 | `mcp add --json` | [Update](Schemas/update.schema.json) | `schemaVersion`, `scope`, `changed`, `skills`, `instructions`, `components` |
 | `marketplace resolve --json` | [Marketplace resolution](Schemas/marketplace-resolution.schema.json) | `schemaVersion`, `scope`, `roots`, `nodes` |
+| `marketplace install/upgrade/remove --lock-only --json` | [Pending lock](Schemas/marketplace-pending.schema.json) | `schemaVersion`, `resolution`, `pendingDigest`, `changed`, `policyFindings` |
+| `marketplace deploy --json` | [Update](Schemas/update.schema.json) | Native changes from the pending lock |
 | `marketplace install/upgrade/remove --json` for graph packages | [Marketplace preview](Schemas/marketplace-preview.schema.json) | `schemaVersion`, `resolution`, `update`, `affectedRoots`, `pinChanges` |
 | `marketplace install/upgrade/remove --json` for exact leaf packages | [Update](Schemas/update.schema.json) | `schemaVersion`, `scope`, `changed`, `skills`, `marketplaceChanges` when pins change |
 | `mcp test --json` | [MCP test](Schemas/mcp-test.schema.json) | `schemaVersion`, `kind`, `transport`, `outcome`, `cleanupComplete`, `elapsed`, `tools` |

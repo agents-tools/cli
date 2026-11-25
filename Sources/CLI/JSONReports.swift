@@ -326,6 +326,14 @@ struct CheckItem: Encodable {
     path = violation.policyURL.path
   }
 
+  init(_ finding: OrganizationPolicyFinding) {
+    self.init(
+      kind: "organizationPolicy", id: finding.rule,
+      status: finding.outcome == .block ? "error" : "warning",
+      message: finding.identity + " — " + finding.message,
+      path: finding.document.map { $0.isFileURL ? $0.path : $0.absoluteString })
+  }
+
   init(kind: String, id: String, status: String, message: String, path: String?) {
     self.kind = kind
     self.id = id
@@ -357,7 +365,13 @@ struct CheckItem: Encodable {
       [.init(kind: "marketplace", id: "package-lock", status: "error", message: $0.description,
              path: StateStore(scope: inspection.scope, environment: environment).declarationURL.path)]
     } ?? []
-    return packageChecks + inspection.deployments.filter { !owners.isDisjoint(with: $0.ownerRecords) }.map {
+    let pendingChecks: [CheckItem] = inspection.pendingMarketplaceDeployment.map { pending in
+      [.init(
+        kind: "marketplace", id: "pending-deployment", status: "error",
+        message: "Package lock " + pending.digest + " awaits deployment. Review it with 'agents marketplace deploy'.",
+        path: nil)]
+    } ?? []
+    return packageChecks + pendingChecks + inspection.deployments.filter { !owners.isDisjoint(with: $0.ownerRecords) }.map {
       .init(
         kind: "components", id: $0.format, status: $0.status == .current ? "ok" : "error",
         message: $0.diagnostic ?? "Managed deployment is \($0.status.rawValue)",

@@ -84,6 +84,7 @@ struct ResolveMarketPackages: ParsableCommand {
   @Argument(help: "Prospective package. Omit to resolve the declared roots.") var package: String?
   @Option(help: "Root alias for a prospective package. Defaults to its package name.")
   var alias: String?
+  @OptionGroup var hosted: HostedAccessOptions
   @OptionGroup var source: CatalogOptions
   @OptionGroup var version: MarketplaceVersionOptions
   @OptionGroup var location: ScopeOptions
@@ -92,6 +93,7 @@ struct ResolveMarketPackages: ParsableCommand {
   func run() throws {
     let scope = location.scope
     let requirement = try version.requirement()
+    let access = try hosted.access()
     let request: MarketplaceResolutionRequest
     if let package {
       let registration = try source.registration(in: scope)
@@ -99,7 +101,9 @@ struct ResolveMarketPackages: ParsableCommand {
       if let requirement {
         constraint = requirement
       } else {
-        let release = try MarketplaceOperations.browse(registration, scope: scope).select(
+        let release = try MarketplaceOperations.browse(
+          registration, scope: scope, hostedAccess: access
+        ).select(
           package: package)
         constraint = .exact(release.coordinate.version)
       }
@@ -113,7 +117,7 @@ struct ResolveMarketPackages: ParsableCommand {
       }
       request = .reconcile
     }
-    let result = try MarketplaceOperations.resolve(request, scope: scope)
+    let result = try MarketplaceOperations.resolve(request, scope: scope, hostedAccess: access)
     if json {
       try Terminal.json(MarketplaceResolutionReport(result, scope: scope))
     } else {
@@ -200,10 +204,15 @@ extension MarketplaceResolution {
 extension UpdateOptions {
   func finishMarketplace(
     _ request: MarketplaceResolutionRequest, bindings: BindingOptions, replace: Bool = false,
+    lockOnly: Bool = false, hostedAccess: HostedMarketplaceAccess? = nil,
     checking check: (MarketplaceResolution) throws -> Void = { _ in }
   ) throws {
+    if lockOnly {
+      try finishPendingLock(request, hostedAccess: hostedAccess, checking: check)
+      return
+    }
     let preview = try MarketplaceOperations.previewResolution(
-      request, scope: location.scope, replace: replace)
+      request, scope: location.scope, replace: replace, hostedAccess: hostedAccess)
     try check(preview.resolution)
     if json {
       try Terminal.json(MarketplacePreviewReport(preview))

@@ -14,16 +14,19 @@
       "type": "object",
       "properties": {
         "package": { "type": "string" },
-        "catalogKind": { "enum": ["directory", "git"] },
+        "catalogKind": { "enum": ["directory", "git", "hosted"] },
         "catalogOrigin": { "type": "string" },
+        "hostedIndex": { "type": "string", "format": "uri", "pattern": "^https://" },
         "subpath": { "type": "string" }
       },
-      "required": ["package", "catalogKind", "catalogOrigin"]
+      "required": ["package", "catalogKind", "catalogOrigin"],
+      "if": { "properties": { "catalogKind": { "const": "hosted" } } },
+      "then": { "required": ["hostedIndex"] }
     },
     "catalog": {
       "type": "object",
       "properties": {
-        "kind": { "enum": ["directory", "git"] },
+        "kind": { "enum": ["directory", "git", "hosted"] },
         "location": { "type": "string" },
         "ref": { "type": "string" },
         "subpath": { "type": "string" }

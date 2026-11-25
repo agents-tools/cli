@@ -82,6 +82,13 @@ struct OrganizationPolicyStatusCommand: ParsableCommand {
           "\(finding.outcome.rawValue)  \(Terminal.line(finding.rule))  \(Terminal.line(finding.identity))  \(Terminal.line(finding.message))\n"
         )
       }
+      if audit.pendingMarketplaceDeployment {
+        Terminal.write("The package lock is awaiting deployment.\n")
+        for finding in audit.pendingMarketplacePolicy?.findings ?? [] {
+          let check = CheckItem(finding)
+          Terminal.write("  " + check.status + "  " + Terminal.line(check.message) + "\n")
+        }
+      }
       if let issue = audit.closureIssue { Terminal.write(Terminal.line(issue) + "\n") }
       for finding in audit.sourceViolations {
         Terminal.write(Terminal.line(CheckItem(finding).message) + "\n")

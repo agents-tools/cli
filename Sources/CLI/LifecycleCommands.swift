@@ -214,15 +214,13 @@ struct Doctor: ParsableCommand {
             let audit = try OrganizationPolicyOperations.audit(
               scope: location.scope, environment: runtime)
             loadedGovernance = audit.organization.policies.contains { $0.outcome == .loaded }
+            var findings = audit.organization.findings
+            for finding in audit.pendingMarketplacePolicy?.findings ?? [] where !findings.contains(finding) {
+              findings.append(finding)
+            }
             checks =
               audit.sourceViolations.map(CheckItem.init)
-              + audit.organization.findings.map { finding in
-                CheckItem(
-                  kind: "organizationPolicy", id: finding.rule,
-                  status: finding.outcome == .block ? "error" : "warning",
-                  message: finding.identity + " — " + finding.message,
-                  path: finding.document.map { $0.isFileURL ? $0.path : $0.absoluteString })
-              }
+              + findings.map(CheckItem.init)
           } else {
             let audit = try SourcePolicyOperations.audit(
               scope: location.scope, environment: runtime)

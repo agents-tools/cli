@@ -6,12 +6,14 @@ struct MarketplaceResolutionReport: Encodable {
     let package: String
     let catalogKind: String
     let catalogOrigin: String
+    let hostedIndex: String?
     let subpath: String?
 
     init(_ id: MarketplaceNodeID) {
       package = id.package
       catalogKind = id.catalog.kind.rawValue
       catalogOrigin = id.catalog.origin.description
+      hostedIndex = id.catalog.hostedIndex?.absoluteString
       subpath = id.catalog.subpath
     }
   }

@@ -6,7 +6,8 @@ import Foundation
 struct BundleCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "bundle", abstract: "Share selected instructions, skills and MCP servers.",
-    subcommands: [ExportBundle.self, InspectBundle.self, ImportBundle.self])
+    subcommands: [CreateAuthorProject.self, PackAuthorProject.self, ExportNativePlugin.self,
+                  ExportBundle.self, InspectBundle.self, ImportBundle.self])
 }
 
 struct ExportBundle: ParsableCommand {
