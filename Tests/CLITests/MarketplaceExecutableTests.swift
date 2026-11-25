@@ -31,6 +31,29 @@ struct MarketplaceExecutableTests {
     #expect(plugins.first?["category"] as? String == "Productivity")
   }
 
+  @Test func directoryPublicationUsesTheSelectedScopeBeforeWriting() throws {
+    let fixture = try CLIFixture()
+    let author = fixture.root.appendingPathComponent("author")
+    try fixture.success([
+      "bundle", "init", author.path, "--name", "team-kit", "--package-version", "1.0.0",
+    ])
+    let archive = fixture.root.appendingPathComponent("team.agentsbundle")
+    try fixture.success(["bundle", "pack", "--output", archive.path], directory: author)
+    let catalog = fixture.root.appendingPathComponent("catalog")
+    try FileManager.default.createDirectory(at: catalog, withIntermediateDirectories: false)
+
+    let rule = fixture.root.appendingPathComponent("source-policy.yaml")
+    try Data("version: 1\nallow: [inline]\n".utf8).write(to: rule)
+    try fixture.success(["policy", "set", rule.path, "--scope", "project", "--apply"])
+    let publish = ["marketplace", "publish", archive.path, "--directory", catalog.path]
+    let denied = try fixture.run(publish + ["--scope", "project"])
+    #expect(denied.status != 0 && denied.stderr.contains("project"))
+    #expect(try FileManager.default.contentsOfDirectory(atPath: catalog.path).isEmpty)
+    try fixture.success(publish + ["--scope", "user"])
+    let release = catalog.appendingPathComponent("releases/team-kit/1.0.0/package.bundle")
+    #expect(try Data(contentsOf: release) == Data(contentsOf: archive))
+  }
+
   @Test func graphResolutionUpgradeAndRemovalUseTheNamedCatalog() throws {
     let fixture = try CLIFixture()
     let market = try MarketplaceFixture(fixture)

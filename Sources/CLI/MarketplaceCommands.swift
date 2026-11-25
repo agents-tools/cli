@@ -194,7 +194,7 @@ struct PublishPackage: ParsableCommand {
     }
     let published = try MarketplaceOperations.publishBundle(
       Data(contentsOf: URL(fileURLWithPath: archive)), to: URL(fileURLWithPath: address.location),
-      summary: summary)
+      summary: summary, scope: location.scope)
     Terminal.write(
       "\(Terminal.line(published.coordinate.package))  \(Terminal.line(published.coordinate.version))  \(published.archiveDigest)\n"
     )
