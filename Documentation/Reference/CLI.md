@@ -27,6 +27,7 @@ agents watch status [--json] [--scope project|user]
 agents watch diff <source> [name] [--kind skill|instructions|artifact] [--json] [--scope project|user]
 agents watch seen <source> [--revision <rev>] [--scope project|user]
 agents watch remove <source> [--scope project|user]
+agents components inventory [--scope project|user]
 agents components list [<source> --group <group> --alias <alias>] [--json] [--scope project|user]
 agents components add <source> --group <group> [--alias <alias>] [--binding NAME=ENV_VAR] [--scope project|user]
 agents components remove <name> [--kind <kind>] [--identity <id>] [--occurrence <id>] [--agent <agent>] [--binding NAME=ENV_VAR] [--scope project|user]
@@ -284,6 +285,12 @@ arguments exit 64. See the [dump contract](ManifestDump.md) for encoding and
 schema ownership.
 
 ## Components
+
+Use `agents components inventory > inventory.cdx.json` to export the current project's
+locked components as CycloneDX 1.6 JSON. Pass `--scope user` for user configuration.
+Each source lists its locked version or revision and the components it provides.
+Each component records its kind and target clients. The inventory reads committed
+state and reports pending recovery before emitting a document.
 
 `components list` inspects the committed scope without resolving sources,
 reading bindings or running recovery. `--json` includes exact logical identities,
@@ -667,7 +674,7 @@ current directory and user scope uses HOME.
 | User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
 
 A project commits its declaration and lock; the cache stays local. `agents.yaml`
-uses the [manifest format](https://github.com/agents-tools/core/blob/52b2e1ed46ff8f3278961301db684d83e58ed485/Documentation/Reference/Manifest.md),
+uses the [manifest format](https://github.com/agents-tools/core/blob/d01919bf77e2c465607304484e3abd9500aabb6f/Documentation/Reference/Manifest.md),
 a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle

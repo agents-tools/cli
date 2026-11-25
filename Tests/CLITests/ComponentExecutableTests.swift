@@ -32,6 +32,15 @@ struct ComponentExecutableTests {
     try fixture.success(["update", "--apply"] + args)
     let listed = try fixture.success(["components", "list", "--json"] + args).json()
     #expect((listed["components"] as? [[String: Any]])?.count == 1)
+    let inventory = try fixture.success(["components", "inventory"] + args).json()
+    #expect(inventory["bomFormat"] as? String == "CycloneDX")
+    #expect(inventory["specVersion"] as? String == "1.6")
+    let packages = try #require(inventory["components"] as? [[String: Any]])
+    let members = packages.flatMap { $0["components"] as? [[String: Any]] ?? [] }
+    let member = try #require(members.first { $0["name"] as? String == "review" })
+    let properties = try #require(member["properties"] as? [[String: String]])
+    #expect(properties.contains(["name": "agents:kind", "value": "command"]))
+    #expect(properties.contains(["name": "agents:target", "value": "claude-code"]))
     let diagnosis = try fixture.run(["doctor", "--json"] + args)
     #expect(diagnosis.status == 0 && diagnosis.stderr.isEmpty)
     let doctor = try diagnosis.json()
@@ -54,6 +63,30 @@ struct ComponentExecutableTests {
     #expect(
       try String(contentsOf: fixture.state("agents.yaml", scope: scope), encoding: .utf8).contains(
         "# Preserve this comment"))
+  }
+
+  @Test func inventoryPreservesSelectedVersionAndSourceRevision() throws {
+    let fixture = try CLIFixture()
+    try fixture.skill("review", body: "Private inventory fixture content.")
+    try fixture.commit()
+    try fixture.git(["tag", "1.2.3"])
+    let revision = try fixture.git(["rev-parse", "HEAD"]).stdout.trimmingCharacters(
+      in: .whitespacesAndNewlines)
+    try fixture.success([
+      "skills", "add", fixture.source.path, "review", "--exact", "1.2.3", "--agent", "codex",
+    ])
+
+    let inventory = try fixture.success(["components", "inventory"])
+    let packages = try #require(try inventory.json()["components"] as? [[String: Any]])
+    let package = try #require(
+      packages.first { $0["name"] as? String == fixture.source.lastPathComponent })
+    let members = try #require(package["components"] as? [[String: Any]])
+    let review = try #require(members.first { $0["name"] as? String == "review" })
+    #expect(review["version"] as? String == "1.2.3")
+    let properties = try #require(package["properties"] as? [[String: String]])
+    #expect(properties.contains(["name": "agents:revision", "value": revision]))
+    #expect(!inventory.stdout.contains("Private inventory fixture content."))
+    #expect(!inventory.stdout.contains(fixture.root.path))
   }
 
   @Test func discoveryIsReadOnlyAndAddUsesCoreGroupIntent() throws {
@@ -85,7 +118,9 @@ struct ComponentExecutableTests {
     let pending = fixture.state("transaction.new")
     try Data("pending".utf8).write(to: pending)
     let before = try Data(contentsOf: pending)
-    for command in [["components", "list"], ["mcp", "test", "server"]] {
+    for command in [
+      ["components", "list"], ["components", "inventory"], ["mcp", "test", "server"],
+    ] {
       let result = try fixture.run(command)
       #expect(result.status == 1 && result.stdout.isEmpty)
       #expect(try Data(contentsOf: pending) == before)

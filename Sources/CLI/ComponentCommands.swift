@@ -7,7 +7,22 @@ struct ComponentsCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "components",
     abstract: "Inspect, add and remove managed components.",
-    subcommands: [ListComponents.self, AddComponents.self, RemoveComponents.self])
+    subcommands: [
+      ListComponents.self, ComponentInventoryCommand.self, AddComponents.self,
+      RemoveComponents.self,
+    ])
+}
+
+struct ComponentInventoryCommand: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "inventory", abstract: "Export the locked component inventory as CycloneDX JSON.")
+  @OptionGroup var location: ScopeOptions
+
+  func run() throws {
+    let inspection = try UpdateOperations.inspect(scope: location.scope)
+    let data = try inspection.cycloneDXInventory()
+    try FileHandle.standardOutput.write(contentsOf: data + Data("\n".utf8))
+  }
 }
 
 /// Builds canonical group intent; source parsing and graph discovery remain in Core.
