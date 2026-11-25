@@ -72,6 +72,12 @@ struct AuthCommand: ParsableCommand {
         Terminal.write("Availability  \(status.availability.rawValue)\n")
         Terminal.write("Validation  \(status.validation?.rawValue ?? "skipped")\n")
       }
+      if status.validation == .refused
+        || (status.transport != .local
+          && (status.availability == .unavailable || status.availability == .unconfigured))
+      {
+        throw ExitCode.failure
+      }
     }
   }
 

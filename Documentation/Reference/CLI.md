@@ -395,8 +395,9 @@ authentication reports `delegated/unverified`. With `--source`, `--validate`
 explicitly requests a check at the binding's authorized provider identity
 endpoint, subject to current egress policy. Validation reports `accepted`,
 `refused`, or `indeterminate`. Reports omit credentials, response bodies, and
-subprocess diagnostics. An emitted report exits 0, including `refused` and
-`indeterminate`. With `--json`, the `validation` property is omitted when
+subprocess diagnostics. A remote source with no available credential or an explicitly
+refused credential produces its report and exits 1. An inconclusive provider check
+with an available credential exits 0. With `--json`, the `validation` property is omitted when
 validation was skipped.
 
 `agents auth export --source <selector>` writes one explicitly exportable

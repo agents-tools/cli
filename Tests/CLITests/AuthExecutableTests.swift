@@ -17,9 +17,11 @@ struct AuthExecutableTests {
         demo: {path: '\(fixture.source.path)'}
       """, scope: "user")
 
-    let source = try fixture.success([
+    let sourceResult = try fixture.run([
       "auth", "check", "--source", "demo@tag:release/v1", "--json",
-    ]).json()
+    ])
+    #expect(sourceResult.status == 1)
+    let source = try sourceResult.json()
     #expect(source["schemaVersion"] as? Int == 1)
     #expect(source["scope"] as? String == "project")
     #expect(source["provider"] == nil)
@@ -40,14 +42,17 @@ struct AuthExecutableTests {
     #expect(user["transport"] as? String == "local")
     #expect(user["validation"] as? String == "indeterminate")
 
-    let host = try fixture.success([
+    let hostResult = try fixture.run([
       "auth", "check", "--host", "packages.example.invalid:8443", "--json",
-    ]).json()
+    ])
+    #expect(hostResult.status == 1)
+    let host = try hostResult.json()
     #expect(host["effectiveHost"] as? String == "packages.example.invalid:8443")
     #expect(host["availability"] as? String == "unconfigured")
     #expect(host["scope"] == nil && host["provider"] == nil && host["validation"] == nil)
 
-    let provider = try fixture.success(["auth", "check", "--host", "GitHub.COM:443"])
+    let provider = try fixture.run(["auth", "check", "--host", "GitHub.COM:443"])
+    #expect(provider.status == 1)
     #expect(provider.stdout.contains("Provider  github\n"))
 
     for arguments in [
