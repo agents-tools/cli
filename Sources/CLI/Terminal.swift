@@ -348,6 +348,15 @@ enum Terminal {
       if instructions.conflicts.isEmpty { write("No changes.\n") }
       return
     }
+    for change in (report.marketplaceChanges ?? []).compactMap(PackagePinChange.init) {
+      write("Package \(line(change.name))\n")
+      if let before = change.before {
+        write("  - \(line(before.package))@\(line(before.version))  \(line(before.archiveDigest))\n")
+      }
+      if let after = change.after {
+        write("  + \(line(after.package))@\(line(after.version))  \(line(after.archiveDigest))\n")
+      }
+    }
     componentChanges(report.components, paths: paths, applied: false)
     let skills = report.skills
     missingSkillLock(report.lockMissing && !skills.isEmpty)

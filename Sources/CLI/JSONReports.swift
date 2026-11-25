@@ -74,6 +74,7 @@ struct UpdateReport: Encodable {
   let skills: [UpdateItem]
   let instructions: InstructionChanges?
 
+  let marketplaceChanges: [PackagePinChange]?
   let lockMissing: Bool?
   let components: [ComponentChangeItem]?
 
@@ -82,6 +83,7 @@ struct UpdateReport: Encodable {
     changed = results.contains(where: \.changed)
     skills = results.map(UpdateItem.init)
     instructions = nil
+    marketplaceChanges = nil
     lockMissing = nil
     components = nil
   }
@@ -91,8 +93,36 @@ struct UpdateReport: Encodable {
     changed = report.hasChanges
     skills = report.skills.map(UpdateItem.init)
     instructions = InstructionChanges(report.instructions)
+    marketplaceChanges = report.marketplaceChanges?.compactMap(PackagePinChange.init)
     lockMissing = report.lockMissing
     components = report.components.map(ComponentChangeItem.init)
+  }
+}
+
+struct PackagePinChange: Encodable {
+  struct Release: Encodable {
+    let package: String
+    let version: String
+    let archiveDigest: String
+    let catalogCommit: String?
+
+    init(_ pin: MarketplacePin) {
+      package = pin.dependency.coordinate.package
+      version = pin.dependency.coordinate.version
+      archiveDigest = pin.archiveDigest
+      catalogCommit = pin.catalogCommit
+    }
+  }
+
+  let name: String
+  let before: Release?
+  let after: Release?
+
+  init?(_ change: MarketplacePackageUpdate) {
+    guard let pin = change.after ?? change.before else { return nil }
+    name = pin.dependency.name
+    before = change.before.map(Release.init)
+    after = change.after.map(Release.init)
   }
 }
 
@@ -323,7 +353,11 @@ struct CheckItem: Encodable {
     }
     let owners = Set(
       inspection.components.filter { $0.kind != .skills && $0.kind != .instructions }.map(\.record))
-    return inspection.deployments.filter { !owners.isDisjoint(with: $0.ownerRecords) }.map {
+    let packageChecks: [CheckItem] = inspection.marketplaceIssue.map {
+      [.init(kind: "marketplace", id: "package-lock", status: "error", message: $0.description,
+             path: StateStore(scope: inspection.scope, environment: environment).declarationURL.path)]
+    } ?? []
+    return packageChecks + inspection.deployments.filter { !owners.isDisjoint(with: $0.ownerRecords) }.map {
       .init(
         kind: "components", id: $0.format, status: $0.status == .current ? "ok" : "error",
         message: $0.diagnostic ?? "Managed deployment is \($0.status.rawValue)",

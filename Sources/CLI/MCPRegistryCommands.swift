@@ -29,6 +29,7 @@ struct SearchMCP: AsyncParsableCommand {
     commandName: "search", abstract: "Search an MCP registry.")
   @Argument(help: "Text to search for. Omit to browse.") var query: String?
   @OptionGroup var connection: RegistryOptions
+  @OptionGroup var location: ScopeOptions
   @Option(help: "Number of results per page (1–100).") var limit = 20
   @Option(help: "Continue from a previous page.") var cursor: String?
   @Flag(help: "Include older versions.") var allVersions = false
@@ -37,7 +38,7 @@ struct SearchMCP: AsyncParsableCommand {
   mutating func run() async throws {
     let page = try await connection.client().search(
       query, version: allVersions ? nil : "latest", limit: limit, cursor: cursor,
-      credentials: connection.credentials())
+      credentials: connection.credentials(), scope: location.scope)
     if json {
       try Terminal.json(
         RegistryPageReport(
@@ -59,9 +60,9 @@ struct RegistryServerOptions: ParsableArguments {
   @Option(help: "Published server version, or latest.") var serverVersion = "latest"
   @OptionGroup var connection: RegistryOptions
 
-  func load() async throws -> MCPRegistryServer {
+  func load(in scope: InstallScope) async throws -> MCPRegistryServer {
     try await connection.client().server(
-      named: server, version: serverVersion, credentials: connection.credentials())
+      named: server, version: serverVersion, credentials: connection.credentials(), scope: scope)
   }
 }
 
@@ -69,10 +70,11 @@ struct ShowMCP: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "show", abstract: "Inspect a registry server and its installation choices.")
   @OptionGroup var selection: RegistryServerOptions
+  @OptionGroup var location: ScopeOptions
   @Flag(help: "Print the JSON result.") var json = false
 
   mutating func run() async throws {
-    let report = try await RegistryServerReport(selection.load())
+    let report = try await RegistryServerReport(selection.load(in: location.scope))
     if json {
       try Terminal.json(report)
       return
@@ -164,7 +166,7 @@ struct AddRegistryMCP: AsyncParsableCommand {
   @Option(help: "Console command provided by the selected package.") var packageCommand: String?
 
   mutating func run() async throws {
-    let server = try await selection.load()
+    let server = try await selection.load(in: options.location.scope)
     let number = choice ?? (server.choices.count == 1 ? 1 : 0)
     guard number > 0, number <= server.choices.count else {
       throw ValidationError("Select a valid --choice from mcp show")

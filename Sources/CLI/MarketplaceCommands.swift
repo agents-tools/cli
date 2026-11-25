@@ -18,7 +18,7 @@ struct CatalogOptions: ParsableArguments {
   @Option(help: "Git ref to browse.") var ref: String?
   @Option(help: "Marketplace directory within the Git repository.") var subpath: String?
 
-  func catalog() throws -> MarketplaceCatalog {
+  func catalog(in scope: InstallScope) throws -> MarketplaceCatalog {
     let origin: MarketplaceOrigin
     switch (directory, git) {
     case (let path?, nil) where ref == nil && subpath == nil:
@@ -31,18 +31,19 @@ struct CatalogOptions: ParsableArguments {
         "Specify either --directory or --git; --ref and --subpath require --git")
     }
     return try MarketplaceOperations.browse(
-      MarketplaceRegistration(name: "catalog", origin: origin))
+      MarketplaceRegistration(name: "catalog", origin: origin), scope: scope)
   }
 }
 
 struct SearchMarketplace: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "search", abstract: "List package releases by name or summary.")
+  @OptionGroup var location: ScopeOptions
   @Argument(help: "Optional package name or summary text.") var query: String?
   @OptionGroup var source: CatalogOptions
 
   func run() throws {
-    let releases = try source.catalog().search(query ?? "")
+    let releases = try source.catalog(in: location.scope).search(query ?? "")
     for release in releases {
       Terminal.write(
         "\(Terminal.line(release.coordinate.package))  \(Terminal.line(release.coordinate.version))  \(Terminal.line(release.summary ?? ""))\n"
@@ -97,8 +98,9 @@ struct InstallMarketPackage: ParsableCommand {
   @OptionGroup var installation: BundleInstallOptions
 
   func run() throws {
-    let release = try source.catalog().select(package: package, version: packageVersion)
-    let verified = try MarketplaceOperations.acquire(release)
+    let scope = installation.options.location.scope
+    let release = try source.catalog(in: scope).select(package: package, version: packageVersion)
+    let verified = try MarketplaceOperations.acquire(release, scope: scope)
     let contents = try verified.inspectBundle()
     let preview = try verified.previewImport(
       as: alias ?? package, selections: installation.selections(in: contents),
