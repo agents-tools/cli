@@ -7,7 +7,7 @@ struct MarketplaceVersionOptions: ParsableArguments {
   @Option(help: "Exact package release.") var packageVersion: String?
   @Option(
     name: .customLong("requirement"),
-    help: "Version constraint: VERSION, major:VERSION, minor:VERSION, or LOWER..<UPPER.")
+    help: "Accepts VERSION, major:VERSION, minor:VERSION, or LOWER..<UPPER.")
   var requirementExpression: String?
 
   func requirement() throws -> SourceRequirement? {

@@ -10,7 +10,7 @@ let package = Package(
     .package(url: "https://github.com/apple/swift-argument-parser", from: "1.7.0"),
     .package(
       url: "https://github.com/agents-tools/core.git",
-      revision: "961019002be31790868d089c81a99d5aaf74c793"),
+      revision: "2956f97660315b534c4dd32dbb122d2979ceb9ec"),
   ],
   targets: [
     .executableTarget(
