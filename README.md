@@ -32,7 +32,7 @@
 
 Declare skills, instructions, commands, subagents, MCP servers and settings once,
 restore their locked content with `install`, and preview changes before applying
-an update. `agents` supports Codex, Claude Code, Cursor, Gemini CLI, and OpenCode through
+an update. `agents` supports Codex, Claude Code, Cursor, Gemini CLI, OpenCode, and Antigravity through
 [agents-tools/core](https://github.com/agents-tools/core).
 
 The executable owns commands and terminal presentation. Core owns source
