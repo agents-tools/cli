@@ -66,6 +66,7 @@ agents mcp show <server> [--server-version <version>] [--registry <url>] [--json
 agents mcp add <server> --name <name> --agent <client> [--choice <number>] [--server-version <version>] [--input INPUT=ENV_VAR] [--scope project|user] [--apply]
 agents mcp test <name> [--kind mcpServer] [--identity <id>] [--occurrence <id>] [--binding NAME=ENV_VAR] [--json] [--scope project|user]
 agents manifest dump --json [--scope project|user]
+agents manifest migrate [--apply]
 agents lifecycle list [--scope project|user] [--json]
 agents lifecycle validate [--scope project|user] [--json]
 agents lifecycle init [--scope project|user] [--force] [--apply [--reviewed-digest <digest> [--reviewed-original-digest <digest>]]] [--json]
@@ -376,6 +377,18 @@ failures include path, line, UTF-8 byte column, severity and stable diagnostic
 code on stderr; related locations follow when available. Invalid
 arguments exit 64. See the [dump contract](ManifestDump.md) for encoding and
 schema ownership.
+
+`manifest migrate` previews a user configuration upgrade from agents 0.2.0.
+It reads `~/.agents/agents.json` and its version 1 `agents.resolved` before an
+`agents.yaml` exists. The preview lists item counts and the state paths that
+will change. It uses retained source content and checks recorded installations
+without fetching sources or altering installations.
+
+Run `agents manifest migrate --apply` to prepare and apply the migration.
+It creates `~/.agents/agents.yaml`, writes the version 2 `agents.resolved`,
+and saves the exact original ledger bytes in `agents.resolved.original`.
+The original declaration and watch state remain available. This command
+operates on the user configuration from any working directory.
 
 ## Components
 
@@ -926,8 +939,10 @@ untouched. `agents.resolved` remains tool-owned JSON, formatted by core when it
 changes.
 
 An empty scope can be inspected without creating state. `manifest dump` requires
-an existing declaration and reports its selected path when absent. Lock or watch
-state without `agents.yaml` is an error; restore the declaration before retrying.
+an existing YAML declaration and reports its selected path when absent. Run
+`agents manifest migrate` for a user scope that still uses the version 1 lock
+and JSON declaration. If a previously migrated declaration is missing, restore
+`agents.yaml` before retrying.
 
 Project roots are the current directory, not a search up the Git ancestry.
 Core resolves installation locations, including `CODEX_HOME`,

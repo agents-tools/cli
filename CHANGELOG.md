@@ -26,8 +26,9 @@ publication follows the [release checklist](Documentation/Reference/Release.md).
 ### Changed
 
 - Project declarations use `.agent/agents.yaml` and user declarations use
-  `~/.agents/agents.yaml`. Prepare the YAML declaration for an existing scope
-  before applying changes. Resolved configuration uses the version 2 JSON ledger.
+  `~/.agents/agents.yaml`. Resolved configuration uses the version 2 JSON ledger.
+  For an existing user configuration, run `agents manifest migrate` to preview
+  the upgrade, then repeat with `--apply`.
 
 ## [0.2.0] - 2026-10-27
 
