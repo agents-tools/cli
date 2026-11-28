@@ -1,12 +1,12 @@
 {
-  "originHash" : "554c9ce35e526035938d09499ed6b557a437d0961b0b7210e542ff0b4ade6dd4",
+  "originHash" : "39a863192c469042cbf99a8c03effcdfd3a35834c982c257b2159cb584dd50d3",
   "pins" : [
     {
       "identity" : "core",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/agents-tools/core.git",
       "state" : {
-        "revision" : "25d965fa18465f60341ba81bff4a511766d7659b"
+        "revision" : "d3649defa0539ef339fba14b52f3e9d24619f776"
       }
     },
     {
@@ -104,7 +104,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/modelcontextprotocol/swift-sdk.git",
       "state" : {
-        "revision" : "a0ae212ebf6eab5f754c3129608bc5557637e605"
+        "revision" : "a0ae212ebf6eab5f754c3129608bc5557637e605",
+        "version" : "0.12.1"
       }
     },
     {

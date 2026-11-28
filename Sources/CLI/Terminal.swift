@@ -356,7 +356,8 @@ enum Terminal {
     for change in (report.marketplaceChanges ?? []).compactMap(PackagePinChange.init) {
       write("Package \(line(change.name))\n")
       if let before = change.before {
-        write("  - \(line(before.package))@\(line(before.version))  \(line(before.archiveDigest))\n")
+        write(
+          "  - \(line(before.package))@\(line(before.version))  \(line(before.archiveDigest))\n")
       }
       if let after = change.after {
         write("  + \(line(after.package))@\(line(after.version))  \(line(after.archiveDigest))\n")

@@ -4,7 +4,8 @@ import ArgumentParser
 import Foundation
 
 struct RegistryOptions: ParsableArguments {
-  @Option(help: "MCP Registry v0.1 base URL. Uses MCP_REGISTRY_URL or the public registry when omitted.")
+  @Option(
+    help: "MCP Registry v0.1 base URL. Uses MCP_REGISTRY_URL or the public registry when omitted.")
   var registry: String?
   @Option(help: "Environment variable containing a bearer token for this registry request.")
   var tokenEnv: String?
