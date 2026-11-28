@@ -163,6 +163,7 @@ for supported profiles, selection options and report schemas.
 
 - macOS 15 or later, or Linux (source build).
 - Swift 6.3 or later to build from source.
+- SQLite 3 headers and library for Linux source builds (`libsqlite3-dev` on Ubuntu).
 - Git for Git-backed sources.
 
 ## Documentation
@@ -231,6 +232,8 @@ declared in the organization's
 
 [Package configuration](.github/swift-package.json) selects Xcode 26.6 on
 `macos-26` and a pinned Swift 6.4.1 Noble container image for Linux validation.
+The Linux job installs the SQLite development package and runs the CLI suite
+as the checkout owner.
 [Package.swift](Package.swift) defines the minimum toolchain and macOS versions.
 Formatting uses the default paths: `Package.swift`, `Sources`, and `Tests`.
 Executable tests cover help, version, and usage errors in an isolated environment.
