@@ -6,7 +6,7 @@ publication follows the [release checklist](Documentation/Reference/Release.md).
 
 ## Unreleased
 
-## [0.3.0] - 2026-11-29
+## [0.3.1] - 2026-11-29
 
 ### Added
 
