@@ -22,8 +22,8 @@ struct AgentOptions: ParsableArguments {
   @Option(
     name: .long,
     help:
-      "Limit to this agent: codex, claude-code, cursor, gemini-cli or opencode. Repeat for several. Default: all recipients.",
-    transform: AgentID.parse)
+      "Limit to this agent: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: all recipients.",
+    transform: parseSkillAgent)
   var agent: [AgentID] = []
 
   var recipients: [AgentID]? {
@@ -35,8 +35,8 @@ struct AddAgentOptions: ParsableArguments {
   @Option(
     name: .long,
     help:
-      "Agent to install for: codex, claude-code, cursor, gemini-cli or opencode. Repeat for several. Default: the agents already recorded for this skill or source, else the declaration's agents, else codex and claude-code.",
-    transform: AgentID.parse)
+      "Agent to install for: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: the agents already recorded for this skill or source, else the declaration's agents, else codex and claude-code.",
+    transform: parseSkillAgent)
   var agent: [AgentID] = []
 
   var recipients: [AgentID]? {
@@ -47,6 +47,14 @@ struct AddAgentOptions: ParsableArguments {
 struct SourcePathOptions: ParsableArguments {
   @Option(help: "Search this subdirectory of the source.")
   var path: String?
+}
+
+private func parseSkillAgent(_ value: String) throws -> AgentID {
+  let agent = try AgentID.parse(value)
+  guard agent.supportsSkills else {
+    throw ValidationError("\(agent.rawValue) does not support skills")
+  }
+  return agent
 }
 
 struct DiscoveryOptions: ParsableArguments {
@@ -75,9 +83,7 @@ struct RequirementOptions: ParsableArguments {
     }
     if let requirement {
       do {
-        // Core's decoder validates the same requirement forms used by declarations.
-        _ = try JSONDecoder().decode(
-          SourceRequirement.self, from: JSONEncoder().encode(requirement))
+        _ = try requirement.canonicalized()
       } catch {
         throw ValidationError("\(error)\nProvide a valid source requirement.")
       }

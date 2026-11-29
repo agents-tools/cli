@@ -1,5 +1,7 @@
 import AgentsCore
 import AgentsInstructions
+import AgentsManifest
+import AgentsUpdates
 import ArgumentParser
 import Foundation
 
@@ -18,7 +20,7 @@ struct InstructionAgentOptions: ParsableArguments {
   @Option(
     name: .long,
     help:
-      "Set recipients of the scope's section list: codex, claude-code, cursor, gemini-cli or opencode. Repeat for several. Default: the recorded instruction agents, else the declaration's agents, else codex and claude-code.",
+      "Select recipients: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Omit to use the configured default recipients.",
     transform: AgentID.parse)
   var agent: [AgentID] = []
 
@@ -29,7 +31,10 @@ struct InstructionAgentOptions: ParsableArguments {
 
 struct AddInstructions: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "add", abstract: "Declare and install instruction sections from a source.")
+    commandName: "add", abstract: "Declare and install instruction sections from a source.",
+    discussion:
+      "With --agent antigravity, install the selected sections as rules in the selected scope. Other sections keep their recipients."
+  )
 
   @Argument(
     help:
@@ -55,29 +60,30 @@ struct AddInstructions: ParsableCommand {
           source: source, names: names, replace: replace, agents: agents.recipients,
           scope: location.scope, path: discovery.path, sourceRequirement: requirements.requirement),
         beforeApply: {
-          Terminal.instructionTargets(
-            $0.targets.filter(\.foreign), paths: location.paths)
+          Terminal.instructionNotes($0)
+          Terminal.instructionTargets($0, paths: location.paths, foreignOnly: true)
         })
     }
-    if outcome.result == nil {
+    guard let result = outcome.result else {
       Terminal.availableInstructions(outcome.available)
       Terminal.write("Select names with 'agents instructions add <source> <names...>'.\n")
-    } else if let result = outcome.result {
-      let selected =
-        names.isEmpty
-        ? outcome.available
-        : names.compactMap { name in outcome.available.first { $0.record.name == name } }
-      let locked = try InstructionOperations.listManaged(scope: location.scope)
-      for target in result.targets
-      where !target.afterAgents.isEmpty && locked.targets[target.target]?.import == nil {
-        // A project section goes only to the target in the directory its paths share.
-        let directory = (target.target as NSString).deletingLastPathComponent
-        let added = selected.filter {
-          location.scope == .user || $0.section.directory == directory
-        }.map { Terminal.line($0.record.name) }
-        if added.isEmpty { continue }
+      return
+    }
+    let paths = location.paths
+    let roots = location.scope == .user ? [] : [paths.environment.projectDirectory]
+    let mapping = InstructionOperations.export(projectRoots: roots, environment: paths.environment)
+      .first { $0.scope == location.scope }
+    let selected = names.isEmpty ? outcome.available.map(\.record.name) : names
+    for target in result.targets where target.changed {
+      let assignment = mapping?.targets.first { $0.target == target.target }
+      let added = selected.filter { name in
+        assignment?.sections.contains { $0.name == name && $0.source == outcome.sourceID } == true
+      }
+      if added.isEmpty {
+        Terminal.instructionCompletion(target, paths: paths)
+      } else {
         Terminal.write(
-          "Added \(added.joined(separator: ", ")) to \(location.paths.path(target.url.path)) (\(Terminal.recipients(target.afterAgents))).\n"
+          "Added \(added.map(Terminal.line).joined(separator: ", ")) to \(paths.path(target.url.path)) (\(Terminal.recipients(target.afterAgents))).\n"
         )
       }
     }
@@ -106,20 +112,16 @@ struct ListInstructions: ParsableCommand {
 
   func run() throws {
     if let source {
-      let outcome = try withRecovery {
-        try InstructionOperations.add(
-          InstructionAddOptions(
-            source: source, listOnly: true, scope: location.scope, path: discovery.path))
-      }
+      let outcome = try InstructionOperations.add(
+        InstructionAddOptions(
+          source: source, listOnly: true, scope: location.scope, path: discovery.path))
       if json {
         try Terminal.json(InstructionSourceReport(scope: location.scope.rawValue, outcome: outcome))
       } else {
         Terminal.availableInstructions(outcome.available)
       }
     } else {
-      let locked = try withRecovery {
-        try InstructionOperations.listManaged(scope: location.scope)
-      }
+      let locked = try InstructionOperations.listManaged(scope: location.scope)
       let report = InstructionListReport(scope: location.scope.rawValue, locked: locked)
       if json {
         try Terminal.json(report)
@@ -130,9 +132,10 @@ struct ListInstructions: ParsableCommand {
   }
 }
 
-struct RemoveInstructions: ParsableCommand {
+struct RemoveInstructions: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "remove", abstract: "Remove declared sections from instruction files and prompts.")
+    commandName: "remove", abstract: "Remove declared sections from instruction files and prompts.",
+    discussion: "Use --agent to set the recipient list for remaining sections in this scope.")
 
   @Argument(help: "Section names, or source-alias:name when a name is ambiguous.") var names:
     [String]
@@ -143,24 +146,28 @@ struct RemoveInstructions: ParsableCommand {
     if names.isEmpty { throw ValidationError("Specify at least one instruction section name") }
   }
 
-  func run() throws {
-    let result = try withRecovery {
-      try InstructionOperations.remove(
-        names: names, scope: location.scope, agents: agents.recipients,
-        beforeApply: { Terminal.instructionTargets($0.targets, paths: location.paths) })
+  func run() async throws {
+    let request = UpdateRequest(
+      operation: .remove, kinds: [.instructions], names: names, agents: agents.recipients)
+    let review = try previewAfterRecovery(scope: location.scope) {
+      try UpdateOperations.previewLifecycle(request, intent: .uninstall, scope: location.scope)
     }
-    for target in result.targets where target.changed {
-      Terminal.write(
-        "Removed \(names.map(Terminal.line).joined(separator: ", ")) from \(location.paths.path(target.url.path)).\n"
-      )
+    if review.ownershipConflict == nil {
+      Terminal.instructionNotes(review.report.instructions)
+      Terminal.instructionTargets(review.report.instructions, paths: location.paths)
     }
-    Terminal.promptReminder(result.changedPrompts)
+    try await applyLifecycle(review, scope: location.scope) { receipt, _ in
+      let result = receipt.report.instructions
+      Terminal.updatedInstructions(result, paths: location.paths)
+      Terminal.promptReminder(result.changedPrompts)
+    }
   }
 }
 
-struct UpdateInstructions: ParsableCommand {
+struct UpdateInstructions: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "update", abstract: "Preview or apply updates to all declared instructions.")
+    commandName: "update", abstract: "Preview or apply updates to all declared instructions.",
+    discussion: "Use --agent to set the recipient list for all sections in this scope.")
 
   @OptionGroup var options: UpdateOptions
   @OptionGroup var agents: InstructionAgentOptions
@@ -171,14 +178,30 @@ struct UpdateInstructions: ParsableCommand {
     if replace && !options.apply { throw ValidationError("--replace requires --apply") }
   }
 
-  func run() throws {
-    let result = try options.updateInstructions(agents: agents.recipients, replace: replace)
+  func run() async throws {
+    let scope = options.location.scope
+    let paths = options.location.paths
+    if options.apply {
+      let review = try previewAfterRecovery(scope: scope) {
+        try InstructionOperations.previewCompilation(
+          scope: scope, agents: agents.recipients, replace: replace)
+      }
+      if review.ownershipConflict == nil {
+        Terminal.instructionDifferences(review.report.instructions, paths: paths)
+      }
+      try await applyLifecycle(review, scope: scope) { receipt, _ in
+        Terminal.updatedInstructions(receipt.report.instructions, paths: paths)
+      }
+      return
+    }
+
+    let result = try InstructionOperations.updateInstalled(scope: scope, agents: agents.recipients)
     if options.json {
       try Terminal.json(
-        InstructionPreviewReport(
-          scope: options.location.scope.rawValue, instructions: InstructionChanges(result)))
+        InstructionPreviewReport(scope: scope.rawValue, instructions: InstructionChanges(result)))
     } else {
-      options.finishInstructions(result)
+      Terminal.instructionDifferences(result, paths: paths)
+      options.previewNotice(changed: result.hasChanges && result.conflicts.isEmpty)
     }
   }
 }
@@ -198,22 +221,11 @@ struct RenderChatGPT: ParsableCommand {
   @OptionGroup var location: ScopeOptions
 
   func run() throws {
-    let bytes = try withRecovery {
-      _ = try InstructionOperations.listManaged(scope: location.scope)
-      let declarationURL = StateStore(scope: location.scope, environment: RuntimeEnvironment())
-        .declarationURL
-      let declaration: Declaration
-      do {
-        declaration = try JSONDecoder().decode(
-          Declaration.self, from: Data(contentsOf: declarationURL))
-      } catch CocoaError.fileReadNoSuchFile {
-        declaration = Declaration()
-      }
-      guard declaration.instructions?.chatgpt?[prompt] != nil else {
-        throw HumanOutputError.undeclaredPrompt(prompt)
-      }
-      return try InstructionOperations.renderChatGPT(prompt: prompt, scope: location.scope)
+    let declaration = try StateStore(scope: location.scope).loadDeclaration()
+    guard try declaration.instructions?.chatgpt?[prompt] != nil else {
+      throw HumanOutputError.undeclaredPrompt(prompt)
     }
+    let bytes = try InstructionOperations.renderChatGPT(prompt: prompt, scope: location.scope)
     Terminal.write(Terminal.text(String(decoding: bytes, as: UTF8.self)))
   }
 }

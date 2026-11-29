@@ -108,6 +108,14 @@ struct ParsingTests {
   }
 
   @Test(arguments: [
+    ["skills", "add", ".", "--agent", "antigravity"],
+    ["skills", "list", "--agent", "antigravity"], ["doctor", "--agent", "antigravity"],
+  ])
+  func antigravityRecipient(_ arguments: [String]) throws {
+    _ = try Agents.parseAsRoot(arguments)
+  }
+
+  @Test(arguments: [
     ["unknown"], ["skills", "unknown"], ["skills", "add"], ["skills", "remove"],
     ["skills", "add", ".", "name", "--all"], ["skills", "add", ".", "--mode", "unknown"],
     ["skills", "add", ".", "--branch", "main", "--revision", "123"],

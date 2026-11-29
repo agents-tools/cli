@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pending marketplace lock preview, version 1",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "resolution": {
+      "$ref": "marketplace-resolution.schema.json"
+    },
+    "pendingDigest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "changed": {
+      "type": "boolean"
+    },
+    "policyFindings": {
+      "type": "array",
+      "items": {
+        "$ref": "doctor.schema.json#/properties/roots/items/properties/checks/items"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "resolution",
+    "pendingDigest",
+    "changed",
+    "policyFindings"
+  ]
+}

@@ -1,5 +1,6 @@
 import AgentsCore
 import AgentsSkills
+import AgentsUpdates
 import ArgumentParser
 import Foundation
 
@@ -71,12 +72,10 @@ struct ListSkills: ParsableCommand {
 
   func run() throws {
     if let source {
-      let outcome = try withRecovery {
-        try SkillOperations.add(
-          AddOptions(
-            source: source, agents: agents.recipients, scope: location.scope, listOnly: true,
-            fullDepth: discovery.fullDepth, path: discovery.path))
-      }
+      let outcome = try SkillOperations.add(
+        AddOptions(
+          source: source, agents: agents.recipients, scope: location.scope, listOnly: true,
+          fullDepth: discovery.fullDepth, path: discovery.path))
       if json {
         try Terminal.json(
           SourceListReport(scope: location.scope.rawValue, outcome: outcome))
@@ -84,9 +83,8 @@ struct ListSkills: ParsableCommand {
         Terminal.available(outcome.availableSkills)
       }
     } else {
-      let skills = try withRecovery {
-        try SkillOperations.listManaged(scope: location.scope, agents: agents.recipients)
-      }
+      let skills = try SkillOperations.listManaged(
+        scope: location.scope, agents: agents.recipients)
       if json {
         try Terminal.json(InstalledListReport(scope: location.scope.rawValue, skills: skills))
       } else if skills.isEmpty {
@@ -102,7 +100,7 @@ struct ListSkills: ParsableCommand {
   }
 }
 
-struct Remove: ParsableCommand {
+struct Remove: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "remove", abstract: "Remove declared skills and their installations.")
 
@@ -114,14 +112,20 @@ struct Remove: ParsableCommand {
     if names.isEmpty { throw ValidationError("Specify at least one skill name") }
   }
 
-  func run() throws {
-    let (removed, previous) = try withRecovery {
-      let previous = SkillOutputInventory.read(scope: location.scope, agents: agents.recipients)
-      let removed = try SkillOperations.remove(
-        skillNames: names, scope: location.scope, agents: agents.recipients)
-      return (removed, previous)
+  func run() async throws {
+    let selectedNames = names.map(PathSafety.sanitizeName)
+    let request = UpdateRequest(
+      operation: .remove, kinds: [.skills], names: selectedNames, agents: agents.recipients)
+    let review = try previewAfterRecovery(scope: location.scope) {
+      try UpdateOperations.previewLifecycle(request, intent: .uninstall, scope: location.scope)
     }
-    Terminal.removedSkills(removed, previous: previous)
+    guard Set(selectedNames).isSubset(of: Set(review.report.skills.map(\.skill))) else {
+      throw CoreError.notFound("skill is not installed")
+    }
+    let previous = SkillOutputInventory.read(scope: location.scope, agents: agents.recipients)
+    try await applyLifecycle(review, scope: location.scope) { _, _ in
+      Terminal.removedSkills(selectedNames, previous: previous)
+    }
   }
 }
 

@@ -1,5 +1,6 @@
 import AgentsCore
 import AgentsInstructions
+import AgentsManifest
 import AgentsSkills
 import AgentsUpdates
 import ArgumentParser
@@ -39,7 +40,7 @@ enum Terminal {
       }
       return text
     }
-    var lines = message.components(separatedBy: "\n")
+    var lines = splitLines(message)
     while let last = lines.last, last.allSatisfy({ " \t\r".contains($0) }) {
       lines.removeLast()
     }
@@ -69,7 +70,12 @@ enum Terminal {
   }
 
   static func text(_ text: String) -> String {
-    text.components(separatedBy: "\n").map(line).joined(separator: "\n")
+    splitLines(text).map(line).joined(separator: "\n")
+  }
+
+  /// Splits physical LF scalars, retaining CR content, empty lines and the trailing empty segment.
+  static func splitLines(_ text: String) -> [String] {
+    text.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map { String($0) }
   }
 
   static func failureRemedy(_ error: Error, command: any ParsableCommand) -> String {
@@ -79,6 +85,19 @@ enum Terminal {
     }
     let action: String
     switch error {
+    case is ManifestFailure:
+      action = "fix the reported agents.yaml diagnostics and retry"
+    case CoreError.recoveryPending(let message)
+    where message.hasPrefix("Unresolved transaction conflict"):
+      action = "inspect the retained locations and resolve the transaction conflict before retrying"
+    case CoreError.recoveryPending:
+      action =
+        "run 'agents install' in the same scope (add --scope user for user state) to finish recovery"
+    case CoreError.missingDeclaration:
+      action = "restore agents.yaml from version control before retrying"
+    case CoreError.notFound where command is DumpManifest:
+      action =
+        "create agents.yaml in the selected scope before running 'agents manifest dump --json'"
     case CoreError.transactionRecovered:
       action = "retry the command after other writers finish"
     case CoreError.notFound(let message) where message.hasPrefix("source is not subscribed:"):
@@ -104,7 +123,7 @@ enum Terminal {
     case CoreError.invalidSkill:
       action = "check SKILL.md and existing installations with 'agents doctor'"
     case CoreError.invalidState:
-      action = "check the scope's agents.json, agents.resolved, and recovery journal"
+      action = "check the scope's agents.yaml, agents.resolved, and recovery journal"
     case CoreError.commandFailed:
       action = "check the command arguments and filesystem permissions"
     case InstructionError.unownedTargets:
@@ -126,14 +145,18 @@ enum Terminal {
     case InstructionError.invalidLinks:
       action =
         "link only to files in the checkout being written, or name the file in text without a link"
+    case InstructionError.antigravityConflicts:
+      action = "resolve the reported rule conflicts before retrying"
     case HumanOutputError.undeclaredPrompt:
       action =
-        "declare it under instructions.chatgpt in agents.json and run 'agents instructions update --apply'"
+        "declare it under chatgpt in the instructions component of agents.yaml and run 'agents instructions update --apply'"
     case InstructionError.emptyPrompt:
       action =
-        "declare the ChatGPT prompt in agents.json and run 'agents instructions update --apply'"
+        "declare the ChatGPT prompt in agents.yaml and run 'agents instructions update --apply'"
     case is InstructionError:
       action = "check the instruction source and target Markdown with 'agents doctor'"
+    case is SourceAccessSettingsError:
+      action = "review your source access settings and retry"
     default:
       action = "check the command arguments and filesystem permissions"
     }
@@ -141,8 +164,24 @@ enum Terminal {
   }
 
   static func failureMessage(_ error: Error) -> String {
-    guard let error = error as? UpdateApplyError else { return String(describing: error) }
-    return updateFailureMessage(error.disposition, underlyingError: error.underlyingError)
+    if let cache = error as? AcquisitionCacheError { return cache.localizedDescription }
+    if let source = error as? SourceAccessError { return source.localizedDescription }
+    if let settings = error as? SourceAccessSettingsError { return settings.localizedDescription }
+    if let error = error as? UpdateApplyError {
+      return updateFailureMessage(error.disposition, underlyingError: error.underlyingError)
+    }
+    if let failure = error as? ManifestFailure {
+      return failure.diagnostics.map { diagnostic in
+        let span = diagnostic.span
+        let primary =
+          "\(span.document.rawValue):\(span.line):\(span.column): \(diagnostic.severity.rawValue) [\(diagnostic.code)]: \(diagnostic.message)"
+        let related = diagnostic.related.map {
+          "\($0.document.rawValue):\($0.line):\($0.column): related location"
+        }
+        return ([primary] + related).joined(separator: "\n")
+      }.joined(separator: "\n")
+    }
+    return String(describing: error)
   }
 
   static func updateFailureMessage(_ disposition: UpdateApplyDisposition, underlyingError: Error)
@@ -154,7 +193,7 @@ enum Terminal {
     case .committed: outcome = "Update committed, but a later step failed."
     case .recoveryRequired: outcome = "Update failed; recovery is required."
     }
-    return outcome + "\n" + String(describing: underlyingError)
+    return outcome + "\n" + failureMessage(underlyingError)
   }
 
   static func updateFailureRemedy(
@@ -308,12 +347,24 @@ enum Terminal {
   static func updateDifferences(
     _ report: CombinedUpdateReport, paths: HumanPaths
   ) {
+    let instructions = report.instructions
+    instructionNotes(instructions)
     if !report.hasChanges {
-      write("No changes.\n")
+      if instructions.conflicts.isEmpty { write("No changes.\n") }
       return
     }
+    for change in (report.marketplaceChanges ?? []).compactMap(PackagePinChange.init) {
+      write("Package \(line(change.name))\n")
+      if let before = change.before {
+        write(
+          "  - \(line(before.package))@\(line(before.version))  \(line(before.archiveDigest))\n")
+      }
+      if let after = change.after {
+        write("  + \(line(after.package))@\(line(after.version))  \(line(after.archiveDigest))\n")
+      }
+    }
+    componentChanges(report.components, paths: paths, applied: false)
     let skills = report.skills
-    let instructions = report.instructions
     missingSkillLock(report.lockMissing && !skills.isEmpty)
     let items = HumanItem.ordered(skillItems(skills) + instructionItems(instructions))
     for item in items {
@@ -329,23 +380,33 @@ enum Terminal {
         skillFileDifferences(result, paths: paths)
       }
     }
-    instructionTargets(instructions.targets, paths: paths)
+    instructionTargets(instructions, paths: paths)
     for prompt in instructions.changedPrompts { write("Changed ChatGPT prompt \(line(prompt)).\n") }
   }
 
   static func instructionDifferences(
     _ report: InstructionUpdateReport, paths: HumanPaths = HumanPaths()
   ) {
-    if !report.hasChanges { write("No instruction changes.\n") }
+    instructionNotes(report)
+    if !report.hasChanges && report.conflicts.isEmpty { write("No instruction changes.\n") }
     for item in HumanItem.ordered(instructionItems(report)) { write(item.render(paths: paths)) }
-    instructionTargets(report.targets, paths: paths)
+    instructionTargets(report, paths: paths)
     for prompt in report.changedPrompts { write("Changed ChatGPT prompt \(line(prompt)).\n") }
   }
 
-  static func instructionTargets(_ targets: [InstructionTargetChange], paths: HumanPaths) {
-    for target in targets {
+  static func instructionNotes(_ report: InstructionUpdateReport) {
+    for conflict in report.conflicts { write("Conflict: \(line(conflict))\n") }
+    for advisory in report.advisories { write("\(line(advisory))\n") }
+  }
+
+  static func instructionTargets(
+    _ report: InstructionUpdateReport, paths: HumanPaths, foreignOnly: Bool = false
+  ) {
+    for target in report.targets where !foreignOnly || target.foreign {
       let path = paths.path(target.url.path)
-      if target.foreign { write("Take over \(path), which agents did not generate\n") }
+      if target.foreign && report.conflicts.isEmpty {
+        write("Take over \(path), which agents did not generate\n")
+      }
       if target.agentsChanged {
         write(
           "Recipients of \(path): \(recipients(target.beforeAgents ?? [])) -> \(recipients(target.afterAgents))\n"
@@ -371,7 +432,18 @@ enum Terminal {
 
   static func updatedInstructions(_ report: InstructionUpdateReport, paths: HumanPaths) {
     for target in report.targets where target.changed {
-      write("Updated \(paths.path(target.url.path)).\n")
+      instructionCompletion(target, paths: paths)
+    }
+  }
+
+  static func instructionCompletion(_ target: InstructionTargetChange, paths: HumanPaths) {
+    let path = paths.path(target.url.path)
+    if target.after == nil {
+      write("Removed \(path).\n")
+    } else if target.before == nil {
+      write("Created \(path).\n")
+    } else {
+      write("Updated \(path).\n")
     }
   }
 

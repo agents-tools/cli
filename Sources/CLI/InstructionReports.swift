@@ -1,6 +1,7 @@
 import AgentsCore
 import AgentsInstructions
 import AgentsSkills
+import AgentsUpdates
 
 struct SectionItem: Encodable {
   let name: String
@@ -117,12 +118,16 @@ struct InstructionChanges: Encodable {
   let sections: [SectionChange]
   let targets: [InstructionTargetChangeItem]
   let changedPrompts: [String]
+  let advisories: [String]?
+  let conflicts: [String]?
 
   init(_ report: InstructionUpdateReport) {
     lockMissing = report.lockMissing
     sections = report.sections.map(SectionChange.init)
     targets = report.targets.map(InstructionTargetChangeItem.init)
     changedPrompts = report.changedPrompts
+    advisories = report.advisories.isEmpty ? nil : report.advisories
+    conflicts = report.conflicts.isEmpty ? nil : report.conflicts
     changed = report.hasChanges
   }
 }
@@ -246,11 +251,15 @@ struct InstallReport: Encodable {
   let scope: String
   let skills: [RestoredSkill]
   let instructions: InstructionChanges
+  let components: [ComponentChangeItem]
+  let lifecycle: PackageLifecycleReport?
 
-  init(scope: String, skills: [InstallResult], instructions: InstructionChanges) {
-    self.scope = scope
-    self.skills = skills.map(RestoredSkill.init)
-    self.instructions = instructions
+  init(_ result: UpdateApplyResult, lifecycle: PackageLifecycleReport?) {
+    self.lifecycle = lifecycle
+    scope = result.report.scope.rawValue
+    skills = result.installedSkills.map(RestoredSkill.init)
+    instructions = InstructionChanges(result.report.instructions)
+    components = result.report.components.map(ComponentChangeItem.init)
   }
 }
 

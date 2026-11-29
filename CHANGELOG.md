@@ -6,6 +6,28 @@ publication follows the [release checklist](Documentation/Reference/Release.md).
 
 ## Unreleased
 
+## [0.3.1] - 2026-11-29
+
+### Added
+
+- Inspect available components, add exported groups and import supported native
+  configuration with a preview. Review changes with `agents update` and apply
+  them with `agents update --apply`.
+- Inspect the complete declaration and its diagnostics with
+  `agents manifest dump --json`. See the [report contract](Documentation/Reference/ManifestDump.md).
+- Search the MCP registry, inspect server details and test a configured connection.
+- Export and import portable configuration bundles. Publish packages to a marketplace,
+  inspect dependencies and review locked deployments and upgrades.
+- Inspect allowed package sources and credential availability, manage the download cache,
+  audit prompt content and export local edits as patches for their producers.
+- Review package lifecycle actions and manage project trust. Install selected Antigravity
+  instruction rules at user or project scope.
+
+### Changed
+
+- Project declarations use `.agent/agents.yaml` and user declarations use
+  `~/.agents/agents.yaml`. Resolved configuration uses the version 2 JSON ledger.
+
 ## [0.2.0] - 2026-10-27
 
 Built on agents-tools/core 0.2.0.

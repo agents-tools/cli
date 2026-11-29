@@ -74,14 +74,18 @@ struct UpdateReport: Encodable {
   let skills: [UpdateItem]
   let instructions: InstructionChanges?
 
+  let marketplaceChanges: [PackagePinChange]?
   let lockMissing: Bool?
+  let components: [ComponentChangeItem]?
 
   init(scope: String, results: [UpdateResult]) {
     self.scope = scope
     changed = results.contains(where: \.changed)
     skills = results.map(UpdateItem.init)
     instructions = nil
+    marketplaceChanges = nil
     lockMissing = nil
+    components = nil
   }
 
   init(_ report: CombinedUpdateReport) {
@@ -89,7 +93,36 @@ struct UpdateReport: Encodable {
     changed = report.hasChanges
     skills = report.skills.map(UpdateItem.init)
     instructions = InstructionChanges(report.instructions)
+    marketplaceChanges = report.marketplaceChanges?.compactMap(PackagePinChange.init)
     lockMissing = report.lockMissing
+    components = report.components.map(ComponentChangeItem.init)
+  }
+}
+
+struct PackagePinChange: Encodable {
+  struct Release: Encodable {
+    let package: String
+    let version: String
+    let archiveDigest: String
+    let catalogCommit: String?
+
+    init(_ pin: MarketplacePin) {
+      package = pin.dependency.coordinate.package
+      version = pin.dependency.coordinate.version
+      archiveDigest = pin.archiveDigest
+      catalogCommit = pin.catalogCommit
+    }
+  }
+
+  let name: String
+  let before: Release?
+  let after: Release?
+
+  init?(_ change: MarketplacePackageUpdate) {
+    guard let pin = change.after ?? change.before else { return nil }
+    name = pin.dependency.name
+    before = change.before.map(Release.init)
+    after = change.after.map(Release.init)
   }
 }
 
@@ -230,13 +263,16 @@ struct DoctorRoot: Encodable {
 
   init(
     root: String, scope: String, report: DoctorReport, instructions: InstructionDoctorReport,
-    environment: RuntimeEnvironment
+    environment: RuntimeEnvironment, inventory: ScopeInspection? = nil,
+    policyChecks: [CheckItem] = [], ci: Bool = false
   ) {
     self.root = root
     self.scope = scope
     checks =
-      report.checks.map { CheckItem($0, environment: environment) }
-      + instructions.diagnostics.map { CheckItem($0, environment: environment) }
+      report.checks.map { CheckItem($0, environment: environment, ci: ci) }
+      + instructions.diagnostics.map { CheckItem($0, environment: environment, ci: ci) }
+      + (inventory.map { CheckItem.inventory($0, environment: environment) } ?? [])
+      + policyChecks
     ok = !checks.contains { $0.status == "error" }
   }
 }
@@ -248,23 +284,28 @@ struct CheckItem: Encodable {
   let message: String
   let path: String?
 
-  init(_ check: DoctorCheck, environment: RuntimeEnvironment) {
+  init(_ check: DoctorCheck, environment: RuntimeEnvironment, ci: Bool = false) {
     kind = "skills"
     id = check.id
-    status = check.id == "pending-recovery" ? "error" : check.status.rawValue
+    status =
+      (["pending-recovery", "unresolved-transaction"].contains(check.id)
+        || (ci && ["missing", "copy-drift", "broken-link"].contains(check.id)))
+      ? "error" : check.status.rawValue
     message =
       check.id == "pending-recovery"
       ? Self.pendingRecoveryMessage(path: check.path, environment: environment) : check.message
     path = check.path
   }
 
-  init(_ diagnostic: InstructionDiagnostic, environment: RuntimeEnvironment) {
+  init(_ diagnostic: InstructionDiagnostic, environment: RuntimeEnvironment, ci: Bool = false) {
     kind = "instructions"
     id = diagnostic.kind.rawValue
     switch diagnostic.kind {
     case .invalidTarget, .foreignTarget, .invalidLink, .invalidConfiguration, .stateUnavailable,
-      .pendingRecovery:
+      .pendingRecovery, .unresolvedTransaction:
       status = "error"
+    case .drift, .missingTarget, .missingLock, .ownChanged:
+      status = ci ? "error" : "warning"
     default:
       status = "warning"
     }
@@ -273,6 +314,78 @@ struct CheckItem: Encodable {
       ? Self.pendingRecoveryMessage(path: diagnostic.path?.path, environment: environment)
       : diagnostic.message
     path = diagnostic.path?.path
+  }
+
+  init(_ violation: SourcePolicyViolation) {
+    kind = "sourcePolicy"
+    id = violation.reason.rawValue
+    status = "error"
+    let reference = violation.reference.map { " (" + $0 + ")" } ?? ""
+    message =
+      "\(violation.scope.rawValue) policy: \(violation.reason.rawValue) \(violation.origin)\(reference)"
+    path = violation.policyURL.path
+  }
+
+  init(_ finding: OrganizationPolicyFinding) {
+    self.init(
+      kind: "organizationPolicy", id: finding.rule,
+      status: finding.outcome == .block ? "error" : "warning",
+      message: finding.identity + " — " + finding.message,
+      path: finding.document.map { $0.isFileURL ? $0.path : $0.absoluteString })
+  }
+
+  init(kind: String, id: String, status: String, message: String, path: String?) {
+    self.kind = kind
+    self.id = id
+    self.status = status
+    self.message = message
+    self.path = path
+  }
+
+  static func inventory(_ inspection: ScopeInspection, environment: RuntimeEnvironment)
+    -> [CheckItem]
+  {
+    if inspection.recovery.pending {
+      return [
+        .init(
+          kind: "components",
+          id: inspection.recovery.requiresOwner ? "unresolved-transaction" : "pending-recovery",
+          status: "error",
+          message: inspection.recovery.requiresOwner
+            ? (inspection.recovery.diagnostic ?? "Transaction recovery requires owner action")
+            : pendingRecoveryMessage(
+              path: StateStore(scope: inspection.scope, environment: environment).directory.path,
+              environment: environment),
+          path: StateStore(scope: inspection.scope, environment: environment).directory.path)
+      ]
+    }
+    let owners = Set(
+      inspection.components.filter { $0.kind != .skills && $0.kind != .instructions }.map(\.record))
+    let packageChecks: [CheckItem] =
+      inspection.marketplaceIssue.map {
+        [
+          .init(
+            kind: "marketplace", id: "package-lock", status: "error", message: $0.description,
+            path: StateStore(scope: inspection.scope, environment: environment).declarationURL.path)
+        ]
+      } ?? []
+    let pendingChecks: [CheckItem] =
+      inspection.pendingMarketplaceDeployment.map { pending in
+        [
+          .init(
+            kind: "marketplace", id: "pending-deployment", status: "error",
+            message: "Package lock " + pending.digest
+              + " awaits deployment. Review it with 'agents marketplace deploy'.",
+            path: nil)
+        ]
+      } ?? []
+    return packageChecks + pendingChecks
+      + inspection.deployments.filter { !owners.isDisjoint(with: $0.ownerRecords) }.map {
+        .init(
+          kind: "components", id: $0.format, status: $0.status == .current ? "ok" : "error",
+          message: $0.diagnostic ?? "Managed deployment is \($0.status.rawValue)",
+          path: $0.location.path)
+      }
   }
 
   private static func pendingRecoveryMessage(path: String?, environment: RuntimeEnvironment)

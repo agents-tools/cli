@@ -1,10 +1,141 @@
+import AgentsCore
 import AgentsInstructions
+import AgentsManifest
 import Foundation
 import Testing
 
 @testable import CLI
 
 struct InstructionExecutableTests {
+  @Test func antigravityRulesUseIndependentSectionsAndSharedLifecycleReports() throws {
+    let fixture = try CLIFixture()
+    try fixture.instruction("review", heading: "Review", body: "Review changes.")
+    try fixture.instruction("commits", heading: "Commits", body: "Write clear commit messages.")
+    try fixture.instruction("legacy", heading: "Legacy", body: "Keep the legacy instructions.")
+    try fixture.commit()
+    let scope = ["--scope", "user"]
+    try fixture.writeManifest(
+      """
+      version: 1
+      sources:
+        team: {path: \(fixture.source.path.debugDescription)}
+      components:
+        - kind: instructions
+          agents: [codex, gemini-cli]
+          sections:
+            - {source: team, name: legacy}
+      """, scope: "user")
+    try fixture.success(["instructions", "update", "--apply"] + scope)
+    let codex = fixture.home.appendingPathComponent(".codex/AGENTS.md")
+    let gemini = fixture.home.appendingPathComponent(".gemini/GEMINI.md")
+    let codexBefore = try Data(contentsOf: codex)
+    let geminiBefore = try Data(contentsOf: gemini)
+
+    let add =
+      ["instructions", "add", "team", "review", "commits", "--agent", "antigravity"]
+      + scope
+    let added = try fixture.success(add).stdout
+    let rules = fixture.home.appendingPathComponent(".gemini/config/rules")
+    let files = try FileManager.default.contentsOfDirectory(
+      at: rules, includingPropertiesForKeys: nil)
+    #expect(files.count == 2)
+    let review = try #require(
+      try files.first {
+        try String(contentsOf: $0, encoding: .utf8).contains("Review changes.")
+      })
+    let commits = try #require(files.first { $0 != review })
+    let reviewBytes = try Data(contentsOf: review)
+    let commitsBytes = try Data(contentsOf: commits)
+    #expect(String(decoding: reviewBytes, as: UTF8.self).contains("trigger: always_on"))
+    #expect(!String(decoding: reviewBytes, as: UTF8.self).contains("Write clear commit messages."))
+    #expect(String(decoding: commitsBytes, as: UTF8.self).contains("Write clear commit messages."))
+    #expect(added.contains("Added review to ~/.gemini/config/rules/\(review.lastPathComponent)"))
+    #expect(added.contains("Added commits to ~/.gemini/config/rules/\(commits.lastPathComponent)"))
+    #expect(try Data(contentsOf: codex) == codexBefore)
+    #expect(try Data(contentsOf: gemini) == geminiBefore)
+
+    let manifest = fixture.state("agents.yaml", scope: "user")
+    let declaration = try Data(contentsOf: manifest)
+    try fixture.success(add)
+    #expect(try Data(contentsOf: manifest) == declaration)
+    let preview = try fixture.success(["instructions", "update", "--json"] + scope).json()
+    let previewChanges = try #require(preview["instructions"] as? [String: Any])
+    let advisory = try #require((previewChanges["advisories"] as? [String])?.first)
+    #expect(advisory.contains("20,000-token budget"))
+    #expect(preview["changed"] as? Bool == false)
+    #expect(try fixture.success(["update"] + scope).stdout.contains(advisory))
+
+    let reviewDirectory = review.deletingLastPathComponent().resolvingSymlinksInPath().path
+    func isReviewPath(_ value: Any?) -> Bool {
+      guard let path = value as? String, path.hasPrefix("/") else { return false }
+      let file = URL(fileURLWithPath: path)
+      // The parent still exists when doctor reports the missing rule.
+      return file.lastPathComponent == review.lastPathComponent
+        && file.deletingLastPathComponent().resolvingSymlinksInPath().path == reviewDirectory
+    }
+
+    try FileManager.default.removeItem(at: review)
+    let doctor = try fixture.success(["doctor", "--json"] + scope).json()
+    let firstRoot = try #require((doctor["roots"] as? [[String: Any]])?.first)
+    let checks = try #require(firstRoot["checks"] as? [[String: Any]])
+    #expect(
+      checks.contains {
+        $0["kind"] as? String == "instructions"
+          && $0["id"] as? String == "missingTarget" && isReviewPath($0["path"])
+      })
+
+    let install = try fixture.success(["install", "--json"] + scope).json()
+    let instructions = try #require(install["instructions"] as? [String: Any])
+    let targets = try #require(instructions["targets"] as? [[String: Any]])
+    #expect(
+      targets.contains {
+        isReviewPath($0["path"])
+          && $0["target"] as? String == "~/.gemini/config/rules/\(review.lastPathComponent)"
+          && $0["afterAgents"] as? [String] == ["antigravity"] && $0["changed"] as? Bool == true
+          && $0["drift"] as? String == "missing"
+      })
+    #expect(try Data(contentsOf: review) == reviewBytes)
+    #expect(try Data(contentsOf: commits) == commitsBytes)
+
+    let unmanaged = Data("---\ntrigger: always_on\n---\n# Hand-written\n".utf8)
+    try unmanaged.write(to: review)
+    let blocked = try fixture.success(["instructions", "update", "--json"] + scope).json()
+    let blockedChanges = try #require(blocked["instructions"] as? [String: Any])
+    let conflict = try #require((blockedChanges["conflicts"] as? [String])?.first)
+    #expect(conflict.contains(review.lastPathComponent))
+    let blockedPreview = try fixture.success(["instructions", "update"] + scope).stdout
+    #expect(blockedPreview.contains(conflict))
+    #expect(!blockedPreview.contains("Run again with --apply"))
+    let apply = try fixture.run(["instructions", "update", "--apply", "--replace"] + scope)
+    #expect(apply.status == 1 && apply.stderr.contains(conflict))
+    #expect(try Data(contentsOf: review) == unmanaged)
+    try reviewBytes.write(to: review)
+
+    let removed = try fixture.success(["instructions", "remove", "review"] + scope).stdout
+    #expect(removed.contains("Removed ~/.gemini/config/rules/\(review.lastPathComponent)."))
+    #expect(!FileManager.default.fileExists(atPath: review.path))
+    #expect(try Data(contentsOf: commits) == commitsBytes)
+    #expect(try Data(contentsOf: codex) == codexBefore)
+    #expect(try Data(contentsOf: gemini) == geminiBefore)
+  }
+
+  @Test func oversizedAntigravityRuleReportsTheRuleAndLeavesStateUntouched() throws {
+    let fixture = try CLIFixture()
+    try fixture.instruction("large", heading: "Large", body: String(repeating: "界", count: 8_001))
+    try fixture.commit()
+    let result = try fixture.run([
+      "instructions", "add", fixture.source.path, "large", "--scope", "user", "--agent",
+      "antigravity",
+    ])
+    #expect(result.status == 1 && result.stdout.isEmpty)
+    #expect(result.stderr.contains("large") && result.stderr.contains("24000"))
+    #expect(result.stderr.contains("UTF-8 bytes"))
+    #expect(
+      !FileManager.default.fileExists(atPath: fixture.state("agents.yaml", scope: "user").path))
+    #expect(
+      !FileManager.default.fileExists(atPath: fixture.state("agents.resolved", scope: "user").path))
+  }
+
   @Test(arguments: ["project", "user"])
   func lifecycle(_ scope: String) throws {
     let fixture = try CLIFixture()
@@ -41,7 +172,7 @@ struct InstructionExecutableTests {
     try fixture.instruction(body: "Updated instructions")
     try fixture.commit()
     try fixture.declarePrompt(scope: scope)
-    let declaration = try Data(contentsOf: fixture.state("agents.json", scope: scope))
+    let declaration = try Data(contentsOf: fixture.state("agents.yaml", scope: scope))
     let lock = try Data(contentsOf: fixture.state("agents.resolved", scope: scope))
     let preview = try fixture.success(["instructions", "update"] + arguments)
     #expect(
@@ -57,7 +188,7 @@ struct InstructionExecutableTests {
     #expect(Data(base64Encoded: try #require(before["base64"])) == Data(drift.utf8))
     #expect(files.first?["drift"] as? String == "drifted")
     #expect(files.first?["foreign"] as? Bool == false)
-    #expect(try Data(contentsOf: fixture.state("agents.json", scope: scope)) == declaration)
+    #expect(try Data(contentsOf: fixture.state("agents.yaml", scope: scope)) == declaration)
     #expect(try Data(contentsOf: fixture.state("agents.resolved", scope: scope)) == lock)
     #expect(try Data(contentsOf: target) == Data(drift.utf8))
     let applied = try fixture.success(["instructions", "update", "--apply"] + arguments)
@@ -101,7 +232,7 @@ struct InstructionExecutableTests {
     let choices = try fixture.success(["instructions", "add"] + sourceArguments)
     #expect(choices.stdout.contains("canonical-artifacts") && choices.stdout.contains("other"))
     #expect(choices.stdout.contains("Canonical Artifacts rules."))
-    #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.json").path))
+    #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.yaml").path))
     let discovered = try fixture.success(["instructions", "list"] + sourceArguments + ["--json"])
       .json()
     #expect(discovered["kind"] as? String == "source")
@@ -131,9 +262,8 @@ struct InstructionExecutableTests {
     #expect(replaced.stdout.contains("+Original instructions"))
     try fixture.success(["instructions", "add", "source", "other"])
     let declaration = try fixture.declaration()
-    let instructions = try #require(declaration["instructions"] as? [String: Any])
     #expect(
-      instructions["sections"] as? [String] == ["source:canonical-artifacts", "source:other"])
+      try declaration.instructions?.sections == ["source:canonical-artifacts", "source:other"])
   }
 
   @Test func editedTargetsFollowTheLockAndHandWrittenOnesNeedReplace() throws {
@@ -186,12 +316,13 @@ struct InstructionExecutableTests {
     }
   }
 
-  @Test func updateApplyRewritesStateFromTheEarlierLayout() throws {
+  @Test func unchangedUpdatePreservesManifestAndLockFormatting() throws {
     let fixture = try CLIFixture()
     try fixture.instruction()
     try fixture.commit()
     try fixture.success(["instructions", "add", fixture.source.path, "--agent", "codex"])
-    let files = [fixture.state("agents.json"), fixture.state("agents.resolved")]
+    let manifest = try Data(contentsOf: fixture.state("agents.yaml"))
+    let files = [fixture.state("agents.resolved")]
     let standard = try files.map { try Data(contentsOf: $0) }
     #expect(standard.allSatisfy { !String(decoding: $0, as: UTF8.self).contains("\" : ") })
     for file in files {
@@ -201,10 +332,12 @@ struct InstructionExecutableTests {
       #expect(String(decoding: earlier, as: UTF8.self).contains("\" : "))
       try earlier.write(to: file)
     }
-    try fixture.success(["instructions", "update", "--apply"])
-    #expect(try files.map { try Data(contentsOf: $0) } == standard)
-    try fixture.success(["instructions", "update", "--apply"])
-    #expect(try files.map { try Data(contentsOf: $0) } == standard)
+    let before = try files.map { try Data(contentsOf: $0) }
+    for _ in 0..<2 {
+      try fixture.success(["instructions", "update", "--apply"])
+      #expect(try files.map { try Data(contentsOf: $0) } == before)
+      #expect(try Data(contentsOf: fixture.state("agents.yaml")) == manifest)
+    }
   }
 
   @Test func addNamesTheSectionsEachTargetReceives() throws {
@@ -275,16 +408,27 @@ struct InstructionExecutableTests {
       try String(contentsOf: target, encoding: .utf8)
         == generated(["# guide\n\nWrite the instructions here."]))
     let declaration = try fixture.declaration()
-    #expect((declaration["instructions"] as? [String: Any])?["sections"] as? [String] == ["guide"])
-    try Data(
-      "---\ndescription: Guide.\n---\n# guide\n\nEdited instructions.\n".utf8
-    ).write(to: own)
-    let install = try fixture.run(["install"])
+    #expect(try declaration.instructions?.sections == ["guide"])
+    let frozen = try Data(contentsOf: target)
+    let lock = try Data(contentsOf: fixture.state("agents.resolved"))
+    let edited = Data("---\ndescription: Guide.\n---\n# guide\n\nEdited instructions.\n".utf8)
+    try edited.write(to: own)
+    try FileManager.default.removeItem(at: target)
+    try fixture.success(["install"])
+    #expect(try Data(contentsOf: target) == frozen)
+    #expect(try Data(contentsOf: own) == edited)
+    #expect(try Data(contentsOf: fixture.state("agents.resolved")) == lock)
+    let doctor = try fixture.run(["doctor", "--json"])
+    #expect(doctor.status == 0 && doctor.stderr.isEmpty)
+    let roots = try #require(try doctor.json()["roots"] as? [[String: Any]])
+    let checks = try #require(roots.first?["checks"] as? [[String: Any]])
     #expect(
-      install.status == 1
-        && install.stderr.hasSuffix(
-          "\n  Run 'agents instructions update --apply' to regenerate targets from the edited file.\n"
-        ))
+      checks.contains {
+        $0["id"] as? String == "ownChanged" && $0["status"] as? String == "warning"
+          && $0["path"] as? String == own.path
+      })
+    #expect(try Data(contentsOf: own) == edited)
+    #expect(try Data(contentsOf: fixture.state("agents.resolved")) == lock)
     try fixture.success(["instructions", "update", "--apply"])
     #expect(try String(contentsOf: target, encoding: .utf8).contains("Edited instructions."))
     let other = fixture.root.appendingPathComponent("other")
@@ -315,7 +459,7 @@ struct InstructionExecutableTests {
     try fixture.success(["instructions", "add", fixture.source.path, "--agent", "codex"])
     let target = fixture.project.appendingPathComponent("AGENTS.md")
     let bytes = try Data(contentsOf: target)
-    let declaration = try Data(contentsOf: fixture.state("agents.json"))
+    let declaration = try Data(contentsOf: fixture.state("agents.yaml"))
     let lock = try Data(contentsOf: fixture.state("agents.resolved"))
     let arguments = ["instructions", "update", "--agent", "cursor"]
     let recipients = "Recipients of AGENTS.md: codex -> cursor\n"
@@ -341,7 +485,7 @@ struct InstructionExecutableTests {
     #expect(change["afterAgents"] as? [String] == ["cursor"])
     #expect(change["before"] as? [String: String] == change["after"] as? [String: String])
     #expect(try Data(contentsOf: target) == bytes)
-    #expect(try Data(contentsOf: fixture.state("agents.json")) == declaration)
+    #expect(try Data(contentsOf: fixture.state("agents.yaml")) == declaration)
     #expect(try Data(contentsOf: fixture.state("agents.resolved")) == lock)
     let applied = try fixture.success(arguments + ["--apply"])
     #expect(applied.stdout.contains(recipients))
@@ -373,7 +517,7 @@ struct InstructionExecutableTests {
     ])
     let forwarded = try String(contentsOf: claude, encoding: .utf8)
     #expect(forwarded.contains("@AGENTS.md") && forwarded.contains("Keep Claude custom content."))
-    let before = try Data(contentsOf: fixture.state("agents.json"))
+    let before = try Data(contentsOf: fixture.state("agents.yaml"))
     let preview = try fixture.success(["instructions", "update", "--agent", "gemini-cli", "--json"])
       .json()
     #expect(preview["changed"] as? Bool == true)
@@ -397,7 +541,7 @@ struct InstructionExecutableTests {
       let diffIndex = try #require(human.stdout.range(of: header)?.lowerBound)
       #expect(recipientsIndex < diffIndex)
     }
-    #expect(try Data(contentsOf: fixture.state("agents.json")) == before)
+    #expect(try Data(contentsOf: fixture.state("agents.yaml")) == before)
     try fixture.success(["instructions", "update", "--agent", "gemini-cli", "--apply"])
     #expect(try String(contentsOf: claude, encoding: .utf8) == custom)
     #expect(
@@ -445,7 +589,8 @@ struct InstructionExecutableTests {
       })
     let lock = try Data(contentsOf: fixture.state("agents.resolved"))
     let restored = try fixture.success(["install", "--json"]).json()
-    #expect(Set(restored.keys) == ["schemaVersion", "scope", "skills", "instructions"])
+    #expect(
+      Set(restored.keys) == ["schemaVersion", "scope", "skills", "instructions", "components"])
     #expect((restored["skills"] as? [[String: Any]])?.first?["name"] as? String == "demo")
     #expect((restored["instructions"] as? [String: Any])?["changed"] as? Bool == true)
     #expect(try Data(contentsOf: target) == originalTarget)
@@ -536,7 +681,7 @@ struct InstructionExecutableTests {
     let update = try fixture.success(["update", "--json"]).json()
     #expect(update["changed"] as? Bool == false)
     #expect((update["instructions"] as? [String: Any])?["lockMissing"] as? Bool == true)
-    #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.json").path))
+    #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.yaml").path))
     let listing = try fixture.success(["instructions", "list"])
     #expect(listing.stdout == "No managed project instructions.\n")
   }
@@ -548,12 +693,9 @@ struct InstructionExecutableTests {
         .split(whereSeparator: \.isWhitespace).joined(separator: " ")
       #expect(
         help.contains(
-          "Set recipients of the scope's section list: codex, claude-code, cursor, gemini-cli or opencode."
+          "Select recipients: codex, claude-code, cursor, gemini-cli, opencode, or antigravity."
         ))
-      #expect(
-        help.contains(
-          "Default: the recorded instruction agents, else the declaration's agents, else codex and claude-code."
-        ))
+      #expect(help.contains("Omit to use the configured default recipients."))
     }
     for command in [["add"], ["list"], ["remove"], ["update"], ["render", "chatgpt"]] {
       let help = try fixture.success(["instructions"] + command + ["--help"]).stdout
@@ -625,20 +767,21 @@ extension CLIFixture {
       to: directory.appendingPathComponent(name + ".md"))
   }
 
-  func declaration(scope: String = "project") throws -> [String: Any] {
-    try #require(
-      JSONSerialization.jsonObject(with: Data(contentsOf: state("agents.json", scope: scope)))
-        as? [String: Any])
-  }
-
   func declarePrompt(scope: String = "project") throws {
-    var declaration = try declaration(scope: scope)
-    var instructions = try #require(declaration["instructions"] as? [String: Any])
-    let sections = try #require(instructions["sections"] as? [String])
-    instructions["chatgpt"] = ["weekly": ["sections": sections, "append": "prompt-custom.md"]]
-    declaration["instructions"] = instructions
-    try JSONSerialization.data(withJSONObject: declaration, options: [.sortedKeys]).write(
-      to: state("agents.json", scope: scope))
+    let url = state("agents.yaml", scope: scope)
+    let document = try DeclarationDocument(
+      bytes: Array(Data(contentsOf: url)), identity: DocumentIdentity(url.path))
+    let index = try declaration(scope: scope).skills?.isEmpty == false ? 1 : 0
+    let node = try #require(document.node(at: "/components/\(index)"))
+    let change = try document.preparing([
+      .upsertPrompt(
+        node,
+        NamedPromptDeclaration(
+          name: "weekly",
+          prompt: PromptDeclaration(
+            sections: ["source:canonical-artifacts"], append: "prompt-custom.md")))
+    ])
+    try Data(change.bytes).write(to: url)
     try Data("Custom prompt content.\n".utf8).write(
       to: (scope == "project" ? project : home).appendingPathComponent("prompt-custom.md"))
   }
