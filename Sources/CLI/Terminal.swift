@@ -93,20 +93,8 @@ enum Terminal {
     case CoreError.recoveryPending:
       action =
         "run 'agents install' in the same scope (add --scope user for user state) to finish recovery"
-    case CoreError.missingDeclaration(let path)
-    where path == StateStore(scope: .user).declarationURL.path
-      && (try? ExistingGlobalConfiguration.isAvailable(environment: RuntimeEnvironment())) == true:
-      action = "run 'agents manifest migrate' to preview the user configuration migration"
     case CoreError.missingDeclaration:
       action = "restore agents.yaml from version control before retrying"
-    case ExistingGlobalConfigurationError.unavailable:
-      action = "check that the original user configuration and its version 1 lock are in ~/.agents"
-    case ExistingGlobalConfigurationError.stalePreview:
-      action = "run 'agents manifest migrate' for a fresh preview"
-    case ExistingGlobalConfigurationError.conflict:
-      action = "resolve the reported configuration conflict before trying again"
-    case ExistingGlobalConfigurationError.recovery:
-      action = "follow the recovery directions before trying again"
     case CoreError.notFound where command is DumpManifest:
       action =
         "create agents.yaml in the selected scope before running 'agents manifest dump --json'"
@@ -179,9 +167,6 @@ enum Terminal {
     if let cache = error as? AcquisitionCacheError { return cache.localizedDescription }
     if let source = error as? SourceAccessError { return source.localizedDescription }
     if let settings = error as? SourceAccessSettingsError { return settings.localizedDescription }
-    if let migration = error as? ExistingGlobalConfigurationError {
-      return migration.localizedDescription
-    }
     if let error = error as? UpdateApplyError {
       return updateFailureMessage(error.disposition, underlyingError: error.underlyingError)
     }

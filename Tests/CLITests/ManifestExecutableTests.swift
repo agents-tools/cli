@@ -4,86 +4,6 @@ import Foundation
 import Testing
 
 struct ManifestExecutableTests {
-  @Test func migratePreviewsAndConvertsLegacyUserState() throws {
-    let fixture = try CLIFixture()
-    let legacyManifest = fixture.state("agents.json", scope: "user")
-    let ledger = fixture.state("agents.resolved", scope: "user")
-    let watch = fixture.state("agents.watch", scope: "user")
-    let yaml = fixture.state("agents.yaml", scope: "user")
-    let original = fixture.state("agents.resolved.original", scope: "user")
-    try FileManager.default.createDirectory(
-      at: fixture.state("", scope: "user"), withIntermediateDirectories: true)
-    let declarationBytes = Data(
-      """
-      {"agents":["codex"],"sources":{"remote":{"git":"https://example.invalid/repo"}},
-       "watch":["remote"]}
-      """.utf8)
-    let ledgerBytes = Data(
-      """
-      {"version":1,"sources":{},"skills":{},"instructions":{"sections":[],"targets":{},"chatgpt":{}}}
-      """.utf8)
-    let watchBytes = Data(#"{"version":1,"sources":{}}"#.utf8)
-    try declarationBytes.write(to: legacyManifest)
-    try ledgerBytes.write(to: ledger)
-    try watchBytes.write(to: watch)
-
-    let read = try fixture.run(["manifest", "dump", "--scope", "user", "--json"])
-    #expect(read.status == 1)
-    #expect(read.stderr.contains("Run 'agents manifest migrate'"))
-
-    let preview = try fixture.success(["manifest", "migrate"])
-    #expect(preview.stdout.contains("Source aliases: 1"))
-    #expect(preview.stdout.contains("Create ~/.agents/agents.yaml"))
-    #expect(preview.stdout.contains("Replace ~/.agents/agents.resolved"))
-    #expect(
-      preview.stdout.contains("Save the original ledger as ~/.agents/agents.resolved.original"))
-    #expect(preview.stdout.contains("Run again with --apply"))
-    #expect(
-      try Set(
-        FileManager.default.contentsOfDirectory(atPath: fixture.state("", scope: "user").path))
-        == ["agents.json", "agents.resolved", "agents.watch"])
-    #expect(try Data(contentsOf: ledger) == ledgerBytes)
-
-    let application = try fixture.success(["manifest", "migrate", "--apply"])
-    #expect(application.stdout.hasSuffix("Migrated the user configuration.\n"))
-    #expect(try Data(contentsOf: legacyManifest) == declarationBytes)
-    #expect(try Data(contentsOf: watch) == watchBytes)
-    #expect(try Data(contentsOf: original) == ledgerBytes)
-    let activeLedger = try Data(contentsOf: ledger)
-    let decoded = try JSONDecoder().decode(ResolvedLedger.self, from: activeLedger)
-    #expect(decoded.version == 2)
-    let activeManifest = try Data(contentsOf: yaml)
-    #expect(
-      String(decoding: activeManifest, as: UTF8.self).contains("https://example.invalid/repo"))
-    try fixture.success(["manifest", "dump", "--scope", "user", "--json"])
-    #expect(!FileManager.default.fileExists(atPath: fixture.state("").path))
-
-    let repeated = try fixture.run(["manifest", "migrate", "--apply"])
-    #expect(repeated.status == 1 && repeated.stdout.isEmpty)
-    #expect(repeated.stderr.contains("requires agents.json and its associated agents.resolved"))
-    #expect(try Data(contentsOf: yaml) == activeManifest)
-    #expect(try Data(contentsOf: ledger) == activeLedger)
-    #expect(try Data(contentsOf: original) == ledgerBytes)
-  }
-
-  @Test func migrateDoesNotProcessProjectState() throws {
-    let fixture = try CLIFixture()
-    let projectJSON = fixture.state("agents.json")
-    let projectLedger = fixture.state("agents.resolved")
-    let declarationBytes = Data("{}".utf8)
-    let ledgerBytes = Data(#"{"version":1}"#.utf8)
-    try FileManager.default.createDirectory(
-      at: fixture.state(""), withIntermediateDirectories: true)
-    try declarationBytes.write(to: projectJSON)
-    try ledgerBytes.write(to: projectLedger)
-    let result = try fixture.run(["manifest", "migrate", "--apply"])
-    #expect(result.status == 1 && result.stdout.isEmpty)
-    #expect(try Data(contentsOf: projectJSON) == declarationBytes)
-    #expect(try Data(contentsOf: projectLedger) == ledgerBytes)
-    #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.yaml").path))
-    #expect(!FileManager.default.fileExists(atPath: fixture.state("", scope: "user").path))
-  }
-
   @Test(arguments: ["project", "user"])
   func dumpPrintsProducerBytesAndSymbolicValues(_ scope: String) throws {
     let fixture = try CLIFixture()
@@ -206,7 +126,6 @@ struct ManifestExecutableTests {
     ["manifest", "dump"], ["manifest", "dump", "--scope", "global", "--json"],
     ["manifest", "dump", "--json", "--path", "other"], ["manifest", "dump", "other", "--json"],
     ["manifest", "dump", "--json", "--apply"], ["manifest", "unknown", "--help"],
-    ["manifest", "migrate", "--scope", "project"],
   ])
   func usageErrors(_ arguments: [String]) throws {
     let fixture = try CLIFixture()
