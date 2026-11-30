@@ -6,6 +6,22 @@ publication follows the [release checklist](Documentation/Reference/Release.md).
 
 ## Unreleased
 
+## [0.4.0] - 2026-11-30
+
+Built on agents-tools/core 0.4.0.
+
+### Added
+
+- List declared and observed host plugins with `agents plugins list`. Preview
+  changes with `agents plugins sync` and synchronize with `--apply`.
+- Doctor reports advisory host plugin drift, skill collisions, legacy Codex
+  shared skill links, and skill listing budgets.
+
+### Changed
+
+- New user-scope Codex skill installations use `~/.codex/skills`. Use
+  `agents doctor --scope user --agent codex` to identify legacy shared links.
+
 ## [0.3.1] - 2026-11-29
 
 ### Added

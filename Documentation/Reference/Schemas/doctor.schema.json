@@ -55,7 +55,8 @@
                     "components",
                     "sourcePolicy",
                     "organizationPolicy",
-                    "marketplace"
+                    "marketplace",
+                    "governance"
                   ]
                 }
               },
@@ -63,6 +64,41 @@
                 "id",
                 "status",
                 "message"
+              ]
+            }
+          },
+          "skillBudgets": {
+            "type": "array",
+            "description": "Per-agent skill listing estimates. Omitted if no estimates are available or recovery is pending.",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "agent": {
+                  "type": "string"
+                },
+                "skills": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "utf8Bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "advisoryThreshold": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "estimate": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "agent",
+                "skills",
+                "utf8Bytes",
+                "advisoryThreshold",
+                "estimate"
               ]
             }
           }

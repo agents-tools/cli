@@ -139,7 +139,7 @@ struct Doctor: ParsableCommand {
     commandName: "doctor",
     abstract: "Compare all managed components with the lock and report problems.",
     discussion:
-      "The --agent filter limits skill installation checks. Instructions are audited across the scope's physical targets."
+      "The --agent filter limits skill installation and governance checks. Instructions are audited across the scope's physical targets."
   )
   @OptionGroup var location: ScopeOptions
   @OptionGroup var agents: AgentOptions
@@ -181,10 +181,14 @@ struct Doctor: ParsableCommand {
       let instructions = try InstructionOperations.doctor(
         scope: location.scope, environment: runtime)
       let inventory = try UpdateOperations.inspect(scope: location.scope, environment: runtime)
+      let governance: SkillGovernanceReport?
       let policyChecks: [CheckItem]
       if inventory.recovery.pending {
+        governance = nil
         policyChecks = []
       } else {
+        governance = try SkillGovernance.inspect(
+          scope: location.scope, agents: agents.recipients, environment: runtime)
         do {
           let hasSelection =
             runtime.userOrganizationPolicy != nil
@@ -232,7 +236,8 @@ struct Doctor: ParsableCommand {
         DoctorRoot(
           root: location.scope == .user ? environment.homeDirectory.path : project.path,
           scope: location.scope.rawValue, report: report, instructions: instructions,
-          environment: runtime, inventory: inventory, policyChecks: policyChecks, ci: ci))
+          environment: runtime, inventory: inventory, policyChecks: policyChecks,
+          governance: governance, ci: ci))
     }
     let report = DoctorOutput(roots: reports)
     if json {
