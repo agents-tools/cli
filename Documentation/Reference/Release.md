@@ -74,7 +74,12 @@ unset checked_commit checked_version verified_tag &&
   checked_commit=$release_commit
 ```
 
-Lint must produce zero findings. Set the intended version explicitly. `agents`
+Lint must produce zero findings. Before tagging, also run a read-only smoke
+check of the built release binary against realistic user host configuration
+(such as `.build/release-validation/release/agents plugins list --scope user --json`
+and `.build/release-validation/release/agents doctor --scope user --json`) to
+verify real-scale configuration parsing without mutating host state. Set the
+intended version explicitly. `agents`
 uses unprefixed `X.Y.Z` tags, matching agents-tools/core.
 
 Before using the intended version, run the guard below once with a deliberately
