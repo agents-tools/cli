@@ -6,9 +6,9 @@ publication follows the [release checklist](Documentation/Reference/Release.md).
 
 ## Unreleased
 
-## [0.4.0] - 2026-11-30
+## [0.3.2] - 2026-11-30
 
-Built on agents-tools/core 0.4.0.
+Built on agents-tools/core 0.3.2.
 
 ### Added
 
