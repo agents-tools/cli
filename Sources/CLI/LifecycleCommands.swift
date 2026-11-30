@@ -181,14 +181,37 @@ struct Doctor: ParsableCommand {
       let instructions = try InstructionOperations.doctor(
         scope: location.scope, environment: runtime)
       let inventory = try UpdateOperations.inspect(scope: location.scope, environment: runtime)
+      let pendingRecovery =
+        inventory.recovery.pending
+        || report.checks.contains {
+          ["pending-recovery", "unresolved-transaction"].contains($0.id)
+        }
+        || instructions.diagnostics.contains {
+          $0.kind == .pendingRecovery || $0.kind == .unresolvedTransaction
+        }
       let governance: SkillGovernanceReport?
+      let governanceChecks: [CheckItem]
+      if pendingRecovery {
+        governance = nil
+        governanceChecks = []
+      } else {
+        do {
+          governance = try SkillGovernance.inspect(
+            scope: location.scope, agents: agents.recipients, environment: runtime)
+          governanceChecks = []
+        } catch {
+          governance = nil
+          governanceChecks = [
+            CheckItem(
+              kind: "governance", id: "governance-unavailable", status: "warning",
+              message: String(describing: error), path: nil)
+          ]
+        }
+      }
       let policyChecks: [CheckItem]
       if inventory.recovery.pending {
-        governance = nil
         policyChecks = []
       } else {
-        governance = try SkillGovernance.inspect(
-          scope: location.scope, agents: agents.recipients, environment: runtime)
         do {
           let hasSelection =
             runtime.userOrganizationPolicy != nil
@@ -237,7 +260,7 @@ struct Doctor: ParsableCommand {
           root: location.scope == .user ? environment.homeDirectory.path : project.path,
           scope: location.scope.rawValue, report: report, instructions: instructions,
           environment: runtime, inventory: inventory, policyChecks: policyChecks,
-          governance: governance, ci: ci))
+          governance: governance, governanceChecks: governanceChecks, ci: ci))
     }
     let report = DoctorOutput(roots: reports)
     if json {

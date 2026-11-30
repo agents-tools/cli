@@ -265,7 +265,8 @@ struct DoctorRoot: Encodable {
   init(
     root: String, scope: String, report: DoctorReport, instructions: InstructionDoctorReport,
     environment: RuntimeEnvironment, inventory: ScopeInspection? = nil,
-    policyChecks: [CheckItem] = [], governance: SkillGovernanceReport? = nil, ci: Bool = false
+    policyChecks: [CheckItem] = [], governance: SkillGovernanceReport? = nil,
+    governanceChecks: [CheckItem] = [], ci: Bool = false
   ) {
     self.root = root
     self.scope = scope
@@ -275,6 +276,7 @@ struct DoctorRoot: Encodable {
       + (inventory.map { CheckItem.inventory($0, environment: environment) } ?? [])
       + policyChecks
       + (governance?.checks.map(CheckItem.init) ?? [])
+      + governanceChecks
     ok = !checks.contains { $0.status == "error" }
     if let budgets = governance?.skillBudgets, !budgets.isEmpty {
       skillBudgets = budgets.map(SkillBudgetItem.init)

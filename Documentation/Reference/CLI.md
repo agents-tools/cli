@@ -426,8 +426,9 @@ Completion lines identify the component and target after a successful apply.
 ## Host Plugins
 
 Add a `kind: hostPlugin` component to the selected scope's `agents.yaml` with a
-name, explicit recipients, and either a `pluginId` or one bundle selected by
-`source` and `path`. Set `enabled: false` to request disabled state. The default
+name and either a `pluginId` (with exactly one explicit recipient in `agents`)
+or one bundle selected by `source` and `path` (with one or more explicit
+recipients in `agents`). Set `enabled: false` to request disabled state. The default
 is enabled. Core supports Codex, Claude Code, and Antigravity. Claude Code
 defaults to the selected agents scope, with an optional `claudeScope` of
 `user`, `project`, or `local`.

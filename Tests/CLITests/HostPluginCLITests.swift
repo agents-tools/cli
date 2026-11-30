@@ -397,6 +397,30 @@ struct HostPluginCLITests {
     #expect(filteredRoot["skillBudgets"] == nil)
   }
 
+  @Test func doctorContinuesPolicyAuditWhenGovernanceDiscoveryFails() throws {
+    let fixture = try CLIFixture()
+    let result = try fixture.run(
+      ["doctor", "--ci", "--json", "--require-organization-policy", "--agent", "codex"],
+      environment: ["CODEX_HOME": "/dev/null"])
+    #expect(result.status == 1 && result.stderr.isEmpty)
+    let report = try result.json()
+    #expect(report["ok"] as? Bool == false)
+    let root = try doctorRoot(report)
+    #expect(root["ok"] as? Bool == false && root["skillBudgets"] == nil)
+    let checks = try #require(root["checks"] as? [[String: Any]])
+    let policy = try #require(
+      checks.first {
+        $0["kind"] as? String == "sourcePolicy"
+          && $0["id"] as? String == "missingOrganizationPolicy"
+      })
+    #expect(policy["status"] as? String == "error")
+    let governance = try #require(
+      checks.first {
+        $0["kind"] as? String == "governance" && $0["id"] as? String == "governance-unavailable"
+      })
+    #expect(governance["status"] as? String == "warning")
+  }
+
   private func doctorRoot(_ report: [String: Any]) throws -> [String: Any] {
     try #require((report["roots"] as? [[String: Any]])?.first)
   }
