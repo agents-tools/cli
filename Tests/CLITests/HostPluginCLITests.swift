@@ -399,9 +399,14 @@ struct HostPluginCLITests {
 
   @Test func doctorContinuesPolicyAuditWhenGovernanceDiscoveryFails() throws {
     let fixture = try CLIFixture()
+    let skills = fixture.home.appendingPathComponent(".codex/skills")
+    try FileManager.default.createDirectory(at: skills, withIntermediateDirectories: true)
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: skills.path)
+    defer {
+      try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: skills.path)
+    }
     let result = try fixture.run(
-      ["doctor", "--ci", "--json", "--require-organization-policy", "--agent", "codex"],
-      environment: ["CODEX_HOME": "/dev/null"])
+      ["doctor", "--ci", "--json", "--require-organization-policy", "--agent", "codex"])
     #expect(result.status == 1 && result.stderr.isEmpty)
     let report = try result.json()
     #expect(report["ok"] as? Bool == false)
