@@ -260,11 +260,13 @@ struct DoctorRoot: Encodable {
   let scope: String
   let ok: Bool
   let checks: [CheckItem]
+  let skillBudgets: [SkillBudgetItem]?
 
   init(
     root: String, scope: String, report: DoctorReport, instructions: InstructionDoctorReport,
     environment: RuntimeEnvironment, inventory: ScopeInspection? = nil,
-    policyChecks: [CheckItem] = [], ci: Bool = false
+    policyChecks: [CheckItem] = [], governance: SkillGovernanceReport? = nil,
+    governanceChecks: [CheckItem] = [], ci: Bool = false
   ) {
     self.root = root
     self.scope = scope
@@ -273,7 +275,30 @@ struct DoctorRoot: Encodable {
       + instructions.diagnostics.map { CheckItem($0, environment: environment, ci: ci) }
       + (inventory.map { CheckItem.inventory($0, environment: environment) } ?? [])
       + policyChecks
+      + (governance?.checks.map(CheckItem.init) ?? [])
+      + governanceChecks
     ok = !checks.contains { $0.status == "error" }
+    if let budgets = governance?.skillBudgets, !budgets.isEmpty {
+      skillBudgets = budgets.map(SkillBudgetItem.init)
+    } else {
+      skillBudgets = nil
+    }
+  }
+}
+
+struct SkillBudgetItem: Encodable {
+  let agent: String
+  let skills: Int
+  let utf8Bytes: Int
+  let advisoryThreshold: Int
+  let estimate: String
+
+  init(_ budget: SkillListingBudget) {
+    agent = budget.agent.rawValue
+    skills = budget.skills
+    utf8Bytes = budget.utf8Bytes
+    advisoryThreshold = budget.advisoryThreshold
+    estimate = budget.estimate
   }
 }
 
@@ -332,6 +357,12 @@ struct CheckItem: Encodable {
       status: finding.outcome == .block ? "error" : "warning",
       message: finding.identity + " — " + finding.message,
       path: finding.document.map { $0.isFileURL ? $0.path : $0.absoluteString })
+  }
+
+  init(_ check: SkillGovernanceCheck) {
+    self.init(
+      kind: "governance", id: check.id, status: check.status.rawValue, message: check.message,
+      path: check.path)
   }
 
   init(kind: String, id: String, status: String, message: String, path: String?) {

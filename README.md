@@ -115,10 +115,13 @@ agents components remove review --kind command
 agents import review.md --root /path/to/source --format claudeCommandV1
 agents import review.md --root /path/to/source --format claudeCommandV1 --apply
 agents mcp test local-tools --binding token=TOOLS_TOKEN --json
+agents plugins list --scope user --json
+agents plugins sync --scope user
+agents plugins sync --scope user --apply
 ```
 
 Declarations live in `.agent/agents.yaml` for project scope or
-`~/.agents/agents.yaml` for user scope. The [manifest format](https://github.com/agents-tools/core/blob/0.3.1/Documentation/Reference/Manifest.md)
+`~/.agents/agents.yaml` for user scope. The [manifest format](https://github.com/agents-tools/core/blob/0.3.2/Documentation/Reference/Manifest.md)
 uses a versioned YAML mapping. `agents manifest dump --json` prints the
 local declaration as a JSON object with source locations without resolving sources.
 
@@ -156,7 +159,10 @@ producer document and applies its canonical intent only with `--apply`.
 `mcp test` explicitly starts or contacts one selected managed MCP server and
 discovers its tools. Runtime bindings use repeated `--binding NAME=ENV_VAR`
 mappings on apply or test commands. Values are read only when Core requests that
-symbolic binding and are not included in reports. See the [CLI reference](Documentation/Reference/CLI.md)
+symbolic binding and are not included in reports. `plugins list` compares
+declared `kind: hostPlugin` entries against observed Codex, Claude Code, and
+Antigravity plugin state without running host commands; `plugins sync` previews
+reconciliation and applies changes only with `--apply`. See the [CLI reference](Documentation/Reference/CLI.md)
 for supported profiles, selection options and report schemas.
 
 ## Requirements

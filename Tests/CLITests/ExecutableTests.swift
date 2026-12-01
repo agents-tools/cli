@@ -28,7 +28,7 @@ struct ExecutableTests {
     let installed = URL(fileURLWithPath: try #require(item["path"] as? String))
     #expect(installed.path.hasPrefix(fixture.root.path))
     let humanList = try fixture.success(["skills", "list"] + scopeArguments).stdout
-    let displayPath = scope == "user" ? "~/.agents/skills/demo" : ".agents/skills/demo"
+    let displayPath = scope == "user" ? "~/.codex/skills/demo" : ".agents/skills/demo"
     #expect(humanList.contains(displayPath))
     #expect(!humanList.contains(installed.path))
     let lock = try Data(contentsOf: fixture.state("agents.resolved", scope: scope))
@@ -257,6 +257,11 @@ struct ExecutableTests {
     try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
     let journal = fixture.state("transaction.new", scope: "user")
     try Data("partial journal".utf8).write(to: journal)
+    let skill = fixture.home.appendingPathComponent(".codex/skills/demo/SKILL.md")
+    try FileManager.default.createDirectory(
+      at: skill.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data("---\nname: demo\ndescription: Discoverable skill\n---\n\nBody\n".utf8)
+      .write(to: skill)
     let message =
       "Transaction recovery is pending; run 'agents install --scope user' to finish recovery."
     let human = try fixture.run(["doctor", "--root", fixture.source.path])
@@ -270,6 +275,7 @@ struct ExecutableTests {
     #expect(report["ok"] as? Bool == false)
     let roots = try #require(report["roots"] as? [[String: Any]])
     let checks = try #require(roots.first?["checks"] as? [[String: String]])
+    #expect(roots.first?["skillBudgets"] == nil)
     #expect(
       checks == [
         [
@@ -394,7 +400,7 @@ struct ExecutableTests {
     ])
     #expect(
       FileManager.default.fileExists(
-        atPath: fixture.home.appendingPathComponent(".agents/skills/unknown/SKILL.md").path))
+        atPath: fixture.home.appendingPathComponent(".codex/skills/unknown/SKILL.md").path))
   }
 
   @Test func rootHelpExamples() throws {

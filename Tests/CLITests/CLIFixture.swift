@@ -44,7 +44,9 @@ final class CLIFixture {
 
   deinit { try? FileManager.default.removeItem(at: root) }
 
-  func run(_ arguments: [String], directory: URL? = nil) throws -> CLIResult {
+  func run(
+    _ arguments: [String], directory: URL? = nil, environment overrides: [String: String] = [:]
+  ) throws -> CLIResult {
     let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
       .deletingLastPathComponent().deletingLastPathComponent()
     // SwiftPM builds the executable dependency for the active test configuration.
@@ -60,12 +62,15 @@ final class CLIFixture {
     ]
     let executable = try #require(
       candidates.first { FileManager.default.isExecutableFile(atPath: $0.path) })
-    return try process(executable, arguments, directory: directory ?? project)
+    return try process(
+      executable, arguments, directory: directory ?? project, overrides: overrides)
   }
 
   @discardableResult
-  func success(_ arguments: [String], directory: URL? = nil) throws -> CLIResult {
-    let result = try run(arguments, directory: directory)
+  func success(
+    _ arguments: [String], directory: URL? = nil, environment overrides: [String: String] = [:]
+  ) throws -> CLIResult {
+    let result = try run(arguments, directory: directory, environment: overrides)
     try #require(result.status == 0, "\(arguments): \(result.stderr)")
     #expect(result.stderr.isEmpty)
     return result
@@ -141,8 +146,9 @@ final class CLIFixture {
       """)
   }
 
-  private func process(_ executable: URL, _ arguments: [String], directory: URL) throws -> CLIResult
-  {
+  private func process(
+    _ executable: URL, _ arguments: [String], directory: URL, overrides: [String: String] = [:]
+  ) throws -> CLIResult {
     let stdout = root.appendingPathComponent("stdout")
     let stderr = root.appendingPathComponent("stderr")
     try Data().write(to: stdout)
@@ -157,7 +163,7 @@ final class CLIFixture {
     process.executableURL = executable
     process.arguments = arguments
     process.currentDirectoryURL = directory
-    process.environment = environment
+    process.environment = environment.merging(overrides) { _, override in override }
     process.standardInput = FileHandle.nullDevice
     process.standardOutput = output
     process.standardError = errors
