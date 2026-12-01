@@ -6,6 +6,22 @@ publication follows the [release checklist](Documentation/Reference/Release.md).
 
 ## Unreleased
 
+## [0.3.3] - 2026-12-01
+
+Built on agents-tools/core 0.3.3.
+
+### Fixed
+
+- Materialize only the Git files required by the resolved ledger and retire
+  oversized or expired pins atomically during combined updates.
+- Preserve live-edit skill paths during filtered updates such as
+  `agents instructions update --scope user` without deadlocking on unrelated
+  root skills.
+- Store exact Git instruction and include coordinates for Antigravity rules
+  while keeping offline restore support for existing self-contained locks.
+- Verify locked instruction bodies, includes, and prompt inputs independently
+  of deployed files during `agents doctor` audits.
+
 ## [0.3.2] - 2026-11-30
 
 Built on agents-tools/core 0.3.2.
