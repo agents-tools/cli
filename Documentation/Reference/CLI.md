@@ -213,8 +213,20 @@ is a usage error.
 Both require a Git repository for local sources and read committed content.
 `edit` links live local directories and accepts no requirement.
 
-New Codex skill installations use `.agents/skills` in project scope and
-`~/.codex/skills` in user scope by default. User scope honors `CODEX_HOME`.
+User-scope skills install in each host's private directory, recorded under
+`skills-<agent>` in the lock.
+
+| Agent | Default user directory | Override |
+| --- | --- | --- |
+| `codex` | `~/.codex/skills` | `$CODEX_HOME/skills` |
+| `claude-code` | `~/.claude/skills` | `$CLAUDE_CONFIG_DIR/skills` |
+| `cursor` | `~/.cursor/skills` | |
+| `gemini-cli` | `~/.gemini/skills` | |
+| `opencode` | `~/.config/opencode/skills` | `$XDG_CONFIG_HOME/opencode/skills` |
+| `antigravity` | `~/.gemini/config/skills` | |
+
+User-scope skill commands never write to `~/.agents/skills`. Project-scope skills
+install in `.claude/skills` for Claude Code and `.agents/skills` for the other hosts.
 
 Requirement options on add populate a source's `requirement` mapping in
 `agents.yaml`:
@@ -968,11 +980,14 @@ Each root is an explicit project directory; `--root` cannot combine with user
 scope. A nonexistent root is an error. Without roots, project scope uses the
 current directory and user scope uses HOME.
 
-Doctor also inspects declared host plugin drift, legacy Codex shared skill
-links, and collisions between standalone and effectively enabled plugin
-skills. It estimates each selected agent's listing size from deduplicated
-skill names and descriptions in UTF-8 bytes. The advisory threshold is
-8,000 bytes by default. Claude Code accepts a nonnegative integer override
+Doctor also inspects declared host plugin drift and collisions between standalone
+and effectively enabled plugin skills. In user scope, it reports
+`shared-user-skill` advisory warnings for skill directories and symlinks in
+`~/.agents/skills`, including hidden entries and dangling links. It estimates
+each selected agent's listing size from deduplicated skill names and descriptions
+in UTF-8 bytes, including skills in the private and shared directories the agent
+scans. The advisory threshold is 8,000 bytes by default. Claude Code accepts a
+nonnegative integer override
 through `SLASH_COMMAND_TOOL_CHAR_BUDGET`. Governance warnings remain advisory
 under `--ci`. Doctor skips governance when transaction recovery is pending.
 
@@ -982,7 +997,7 @@ under `--ci`. Doctor skips governance when transaction recovery is pending.
 | User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
 
 A project commits its declaration and lock; the cache stays local. `agents.yaml`
-uses the [manifest format](https://github.com/agents-tools/core/blob/0.3.2/Documentation/Reference/Manifest.md),
+uses the [manifest format](https://github.com/agents-tools/core/blob/0.3.4/Documentation/Reference/Manifest.md),
 a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle

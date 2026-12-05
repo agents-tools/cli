@@ -6,6 +6,29 @@ publication follows the [release checklist](Documentation/Reference/Release.md).
 
 ## Unreleased
 
+## [0.3.4] - 2026-12-05
+
+Built on agents-tools/core 0.3.4.
+
+### Changed
+
+- Install user-scope skills in the private directories for Codex, Claude Code,
+  Cursor, Gemini CLI, OpenCode, and Antigravity. User-scope skill commands
+  never write to `~/.agents/skills`. Project-scope placement stays the same.
+- `agents doctor --scope user` replaces `codex-legacy-skill-link` with
+  `shared-user-skill` advisory warnings for skill directories and symlinks in
+  `~/.agents/skills`, including hidden entries and dangling links. Doctor still
+  checks host plugin drift, skill collisions, and per-agent listing budgets
+  across the host-private directories and the shared directories each host scans.
+
+### Upgrading from 0.3.2 or 0.3.3
+
+Finish pending user transactions with your prior version. Set aside the old
+`~/.agents/agents.resolved` and move previously managed skill entries out of
+their private install directories before running
+`agents update --apply --scope user`. Skills left in `~/.agents/skills` remain
+discoverable as read-only, unmanaged entries.
+
 ## [0.3.3] - 2026-12-01
 
 Built on agents-tools/core 0.3.3.

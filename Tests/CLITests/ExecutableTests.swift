@@ -87,6 +87,65 @@ struct ExecutableTests {
     #expect((empty["skills"] as? [Any])?.isEmpty == true)
   }
 
+  @Test(arguments: [false, true])
+  func userSkillsInstallInPrivateHostDirectories(useXDGConfigHome: Bool) throws {
+    let fixture = try CLIFixture()
+    try fixture.skill()
+    try fixture.commit()
+
+    let xdgConfigHome = fixture.root.appendingPathComponent("config")
+    let environment = useXDGConfigHome ? ["XDG_CONFIG_HOME": xdgConfigHome.path] : [:]
+    let targets = [
+      ("cursor", "~/.cursor/skills/demo"),
+      ("gemini-cli", "~/.gemini/skills/demo"),
+      (
+        "opencode",
+        useXDGConfigHome
+          ? xdgConfigHome.appendingPathComponent("opencode/skills/demo").path
+          : "~/.config/opencode/skills/demo"
+      ),
+    ]
+    let scope = ["--scope", "user"]
+    let recipients = targets.flatMap { agent, _ in ["--agent", agent] }
+    try fixture.success(
+      ["skills", "add", fixture.source.path, "demo", "--mode", "copy"] + scope + recipients,
+      environment: environment)
+    let shared = fixture.home.appendingPathComponent(".agents/skills")
+    #expect(!FileManager.default.fileExists(atPath: shared.path))
+
+    let list = try fixture.success(["skills", "list"] + scope, environment: environment).stdout
+    let installed = try fixture.success(
+      ["skills", "list", "--json"] + scope, environment: environment
+    ).json()
+    let rows = try #require(installed["skills"] as? [[String: Any]])
+    #expect(rows.count == targets.count)
+    let directories = try targets.map { agent, displayPath in
+      let directory =
+        displayPath.hasPrefix("~/")
+        ? fixture.home.appendingPathComponent(String(displayPath.dropFirst(2)))
+        : URL(fileURLWithPath: displayPath)
+      let row = try #require(rows.first { $0["agent"] as? String == agent })
+      #expect(row["path"] as? String == directory.path)
+      #expect(row["installed"] as? Bool == true)
+      #expect(list.contains(displayPath))
+      #expect(
+        try Data(contentsOf: directory.appendingPathComponent("SKILL.md"))
+          == Data(contentsOf: fixture.source.appendingPathComponent("skills/demo/SKILL.md")))
+      return directory
+    }
+
+    try fixture.success(
+      ["skills", "remove", "demo"] + scope + recipients, environment: environment)
+    for directory in directories {
+      #expect(!FileManager.default.fileExists(atPath: directory.path))
+    }
+    #expect(!FileManager.default.fileExists(atPath: shared.path))
+    let empty = try fixture.success(
+      ["skills", "list", "--json"] + scope, environment: environment
+    ).json()
+    #expect((empty["skills"] as? [Any])?.isEmpty == true)
+  }
+
   @Test func sourceDiscoveryAndAllMembership() throws {
     let fixture = try CLIFixture()
     try fixture.skill("one")

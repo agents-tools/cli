@@ -297,7 +297,7 @@ struct HostPluginCLITests {
     #expect(try fixture.success(["doctor"]).stdout == ". (project)\n  No problems found.\n")
   }
 
-  @Test func doctorReportsLegacyCodexLinkInUserScope() throws {
+  @Test func doctorReportsSharedUserSkillsForScanningHosts() throws {
     let fixture = try CLIFixture()
     try fixture.skill()
     try fixture.commit()
@@ -305,22 +305,73 @@ struct HostPluginCLITests {
       "skills", "add", fixture.source.path, "demo", "--scope", "user", "--agent", "codex",
       "--mode", "copy",
     ])
-    let privateSkill = fixture.home.appendingPathComponent(".codex/skills/demo")
-    let legacy = fixture.home.appendingPathComponent(".agents/skills/demo")
-    try FileManager.default.createDirectory(
-      at: legacy.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try FileManager.default.createSymbolicLink(at: legacy, withDestinationURL: privateSkill)
-    let report = try fixture.success([
-      "doctor", "--scope", "user", "--agent", "codex", "--ci", "--json",
-    ]).json()
-    let root = try doctorRoot(report)
-    let checks = try #require(root["checks"] as? [[String: Any]])
-    let warning = try #require(checks.first { $0["id"] as? String == "codex-legacy-skill-link" })
-    #expect(warning["kind"] as? String == "governance" && warning["status"] as? String == "warning")
-    #expect(warning["path"] as? String == legacy.path)
-    #expect(report["ok"] as? Bool == true && root["ok"] as? Bool == true)
+    let shared = fixture.home.appendingPathComponent(".agents/skills")
+    let link = shared.appendingPathComponent("demo")
+    let copy = shared.appendingPathComponent("copied")
+    let dangling = shared.appendingPathComponent(".dangling")
+    let codexSkill = fixture.home.appendingPathComponent(".codex/skills/demo")
+    let configHome = fixture.root.appendingPathComponent("config")
+    let openCodeSkills = configHome.appendingPathComponent("opencode/skills")
+    let missingSkill = openCodeSkills.appendingPathComponent("missing")
+    let environment = ["XDG_CONFIG_HOME": configHome.path]
+    let copiedBody = "---\nname: copied\ndescription: Shared copy\n---\n\nBody\n"
+    try write(copiedBody, to: copy.appendingPathComponent("SKILL.md"))
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: codexSkill)
+    try FileManager.default.createSymbolicLink(at: dangling, withDestinationURL: missingSkill)
+
+    let privateSkills = [
+      fixture.home.appendingPathComponent(".cursor/skills"),
+      fixture.home.appendingPathComponent(".gemini/skills"),
+      openCodeSkills,
+    ]
+    for directory in privateSkills {
+      try write(
+        "---\nname: private\ndescription: Private skill\n---\n\nBody\n",
+        to: directory.appendingPathComponent("private/SKILL.md"))
+    }
+
+    let args = ["doctor", "--scope", "user", "--ci", "--json"]
+    let expectedPaths = Set([link.path, copy.path, dangling.path])
+    let sharedBytes = "demoFixture skill".utf8.count + "copiedShared copy".utf8.count
+    for (agent, hasPrivateFixture) in [
+      ("codex", false), ("cursor", true), ("gemini-cli", true), ("opencode", true),
+      ("antigravity", false),
+    ] {
+      let report = try fixture.success(args + ["--agent", agent], environment: environment).json()
+      let root = try doctorRoot(report)
+      #expect(report["ok"] as? Bool == true && root["ok"] as? Bool == true)
+      let checks = try #require(root["checks"] as? [[String: Any]])
+      let warnings = checks.filter { $0["id"] as? String == "shared-user-skill" }
+      #expect(warnings.count == expectedPaths.count)
+      #expect(Set(warnings.compactMap { $0["path"] as? String }) == expectedPaths)
+      #expect(
+        warnings.allSatisfy {
+          $0["kind"] as? String == "governance" && $0["status"] as? String == "warning"
+        })
+      let budgets = try #require(root["skillBudgets"] as? [[String: Any]])
+      #expect(budgets.count == 1)
+      let budget = try #require(budgets.first)
+      #expect(budget["agent"] as? String == agent)
+      #expect(budget["skills"] as? Int == (hasPrivateFixture ? 3 : 2))
+      #expect(
+        budget["utf8Bytes"] as? Int
+          == sharedBytes + (hasPrivateFixture ? "privatePrivate skill".utf8.count : 0))
+    }
+
+    let filtered = try fixture.success(args + ["--agent", "claude-code"], environment: environment)
+      .json()
+    let filteredRoot = try doctorRoot(filtered)
+    #expect(filtered["ok"] as? Bool == true && filteredRoot["ok"] as? Bool == true)
+    let filteredChecks = try #require(filteredRoot["checks"] as? [[String: Any]])
+    #expect(!filteredChecks.contains { $0["id"] as? String == "shared-user-skill" })
+    #expect(filteredRoot["skillBudgets"] == nil)
     #expect(
-      try FileManager.default.destinationOfSymbolicLink(atPath: legacy.path) == privateSkill.path)
+      try FileManager.default.destinationOfSymbolicLink(atPath: link.path) == codexSkill.path)
+    #expect(
+      try FileManager.default.destinationOfSymbolicLink(atPath: dangling.path)
+        == missingSkill.path)
+    let copyFile = copy.appendingPathComponent("SKILL.md")
+    #expect(try String(contentsOf: copyFile, encoding: .utf8) == copiedBody)
   }
 
   @Test func doctorFiltersSkillCollisionsAndBudgetWarningsByAgent() throws {
