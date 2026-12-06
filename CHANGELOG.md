@@ -6,6 +6,26 @@ publication follows the [release checklist](Documentation/Reference/Release.md).
 
 ## Unreleased
 
+## [0.3.5] - 2026-12-07
+
+Built on agents-tools/core 0.3.6.
+
+### Changed
+
+- Reuse verified Git exports during skill and instruction discovery and
+  application, and group APFS directory flushes in state transactions while
+  preserving recovery after interruption.
+
+### Fixed
+
+- Materialize external Antigravity project plugin bundles into
+  `.agents/local-plugins/<id>` and register them via workspace-relative
+  `.agents/plugins.json` entries so project-scoped plugins stay within the
+  active project root.
+- Clear POSIX write bits (`0o222`) on materialized Antigravity project plugin
+  regular files while keeping directories owner-writable (`0o700`), and detect
+  POSIX mode drift during `agents plugins sync`.
+
 ## [0.3.4] - 2026-12-05
 
 Built on agents-tools/core 0.3.4.
