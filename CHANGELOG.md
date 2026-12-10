@@ -6,6 +6,22 @@ publication follows the [release checklist](Documentation/Reference/Release.md).
 
 ## Unreleased
 
+### Added
+
+- Synchronize Cursor user-scope local plugins and project-scope plugin settings.
+- Generate native Cursor rules for user instructions and for project sections
+  not shared through `AGENTS.md`.
+
+### Changed
+
+- Show outdated host plugins in list and sync output, report successful
+  refreshes as `updated`, and include planned file copies and removals in
+  human and JSON sync previews.
+- Bump `plugins list --json` (`hostPlugins`) and `plugins sync --json`
+  (`hostPluginSync`) to `schemaVersion: 2` for `drift: "content"`,
+  `outcome: "updated"`, `preview.fileChanges`, and string/`null` configuration
+  values. JSON consumers must accept `schemaVersion: 2` and these new values.
+
 ## [0.3.5] - 2026-12-07
 
 Built on agents-tools/core 0.3.6.

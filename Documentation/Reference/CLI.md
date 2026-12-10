@@ -124,13 +124,12 @@ Examples:
 | `--json` | Emit a versioned JSON report on stdout | Both kinds' `list`, `install`, `doctor`, all update previews, `plugins list`, `plugins sync`, `instructions export`, `watch status`, `watch diff`, `auth check`. `manifest dump` requires it. |
 
 Skill and instruction recipients are `codex`, `claude-code`, `cursor`,
-`gemini-cli`, `opencode`, and `antigravity`. Cursor instructions use
-project scope. ChatGPT is a named render target. Core also accepts `claude` and
-`gemini` as input aliases. Output uses canonical IDs. On skill add, omitted
-recipients use the agents already recorded for the skill or source, then
-declaration defaults (initially Codex and Claude Code). On skill list, skill
-remove, and doctor, omission covers all recipients. Source listing shows
-available content regardless of recipients.
+`gemini-cli`, `opencode`, and `antigravity`. ChatGPT is a named render target.
+Core also accepts `claude` and `gemini` as input aliases. Output uses canonical
+IDs. On skill add, omitted recipients use the agents already recorded for
+the skill or source, then declaration defaults (initially Codex and Claude
+Code). On skill list, skill remove, and doctor, omission covers all recipients.
+Source listing shows available content regardless of recipients.
 Doctor's agent filter limits skill installation and governance checks. Skill source checks and
 instruction diagnostics cover the scope. Instruction targets can be shared by
 several agents, and are audited as physical files.
@@ -305,14 +304,23 @@ physical targets and named prompts, including missing targets. Doctor reports
 their disk status.
 
 Core generates each legacy target in full with a notice line followed by the
-sections in declared order. Project Codex, Claude Code, Cursor, and OpenCode
-share `AGENTS.md`; Gemini CLI uses `GEMINI.md`. User targets are the
+sections in declared order. Project Codex, Claude Code, and OpenCode share
+`AGENTS.md`; Gemini CLI uses `GEMINI.md`. User targets are the
 corresponding agent files under their configuration directories. A section
 with `paths` gets an `Applies when working on files matching …` line after its
 first heading; in project scope it goes to the target in the directory its
 patterns share, which must exist. When a project Claude file exists, core adds
 a managed import of `AGENTS.md` where needed. A local link must resolve to a
 file in the project being written. User targets accept no local links.
+
+Cursor user-scope instructions write one always-on rule per selected section
+to `~/.cursor/rules/agents-*.mdc`. Cursor finds this directory by traversing
+project ancestors, so these rules apply to projects under `$HOME`. In project
+scope, Cursor uses shared `AGENTS.md` for sections also assigned to Codex,
+Claude Code, or OpenCode. Other Cursor sections go to
+`.cursor/rules/agents-*.mdc`. Project rules with `paths` set
+`alwaysApply: false` and render the patterns as a YAML block list under
+`globs:`; unscoped project rules are always on.
 
 Antigravity and `agy` read one managed Markdown file per selected section.
 Project rules live in `.agents/rules/` and user rules in `~/.gemini/config/rules/`.
@@ -440,49 +448,60 @@ Completion lines identify the component and target after a successful apply.
 Add a `kind: hostPlugin` component to the selected scope's `agents.yaml` with a
 name and either a `pluginId` (with exactly one explicit recipient in `agents`)
 or one bundle selected by `source` and `path` (with one or more explicit
-recipients in `agents`). Set `enabled: false` to request disabled state. The default
-is enabled. Core supports Codex, Claude Code, and Antigravity. Claude Code
-defaults to the selected agents scope, with an optional `claudeScope` of
-`user`, `project`, or `local`.
+recipients in `agents`). Set `enabled: false` to request disabled state; the
+default is enabled. Core supports Codex, Claude Code, Antigravity, and Cursor.
+Claude Code defaults to the selected agents scope, with an optional
+`claudeScope` of `user`, `project`, or `local`.
 
 `plugins list` reads local host records for the selected scope and reports
 declared desired state, observed installation and enablement, locations and
 drift. It includes unmanaged host entries by default. Use `--declared-only`
 to show only declared entries.
 
-`plugins sync` previews commands and settings changes for the declarations in
-the selected scope. Listing and previewing run zero subprocesses. Use
-`--apply` to execute the planned vendor commands or settings edits and read
-back the resulting host state. Antigravity project registration can use a
-local bundle through workspace discovery settings. The ordinary `agents
-install` and `agents update` lifecycle continues to manage `kind: plugin`
-components separately.
+`plugins sync` previews host commands, settings edits, and file copies or
+removals for the selected scope. Listing and previewing run no host commands.
+Use `--apply` to execute the plan and read back the resulting state.
+Antigravity project registration can use local bundles through workspace
+discovery settings. Cursor user scope copies or removes managed local bundles;
+project scope edits `.cursor/settings.json` for catalog IDs or remote Git
+bundles. A catalog ID such as `plugin@marketplace` is written as
+`marketplace/plugin`. The ordinary `agents install` and `agents update`
+lifecycle manages `kind: plugin` components separately.
 
 Completed previews exit 0. Applied sync exits 0 when every result is
-`installed`, `enabled`, `disabled`, or `unchanged`. It reports all results
+`installed`, `updated`, `enabled`, `disabled`, or `unchanged`. When several
+changes occur, the reported outcome follows this precedence: `installed` >
+`updated` > `enabled` or `disabled` > `unchanged`. Sync reports all results
 and exits 1 if any outcome is `unsupported`, `cliUnavailable`,
 `authRequired`, `timeout`, or `failed`.
 
 ### Host Plugin JSON
 
-`plugins list --json` emits `schemaVersion: 1`, `kind: "hostPlugins"`,
+`plugins list --json` emits `schemaVersion: 2`, `kind: "hostPlugins"`,
 `scope`, and `plugins`. Each plugin has `agent`, `scope`, `name`,
 `locations` (absolute filesystem paths), and `drift` (`current`, `missing`,
-`enablement`, `unsupported`, or `unverified`). It includes `claudeScope`,
+`enablement`, `content`, `unsupported`, or `unverified`). Human output displays
+`content` as `outdated`. Each plugin includes `claudeScope`,
 `pluginId`, `desiredEnabled`, `installed`, `explicitEnabled`,
 `effectiveEnabled`, and `diagnostic` where available. Unmanaged entries omit
 `desiredEnabled`.
 
-`plugins sync --json` emits `schemaVersion: 1`, `kind: "hostPluginSync"`,
+`plugins sync --json` emits `schemaVersion: 2`, `kind: "hostPluginSync"`,
 `scope`, `applied`, `ok`, and `results`. Each result has `preview`, current
 `status` in the same shape as a list entry, `commandsRun`, and optional
-`outcome` and `diagnostic`. The preview contains the initial `status`,
-`commands`, and `configurationChanges`. Commands are arrays of arguments with
-the executable first. `commandsRun` contains attempts, including commands
-that failed. Each configuration change contains an absolute `file` path,
-a `key` array of settings path segments, optional `before`, and `after`.
+`outcome` and `diagnostic`. The outcome is one of the applied outcomes above,
+including `updated` for a refresh. The preview contains the initial `status`,
+`commands`, `configurationChanges`, and `fileChanges`. Each command is an
+array of arguments with the executable first. `commandsRun` contains
+attempts, including commands that failed. Each configuration change contains
+an absolute `file` path, a `key` array of settings path segments, optional
+`before`, and `after`.
 Configuration values use a boolean for enablement, a string array for
-replacement lists, and a string for a path to append.
+replacement lists, a string for a scalar setting or a path to append, and
+`null` for a setting to remove. Each file change has an `action` (`copy` or
+`remove`), a `source` for copies, and a `destination`. These are absolute
+filesystem paths. Schema version 2 adds `drift: "content"`, `outcome: "updated"`,
+`preview.fileChanges`, and string or `null` configuration values.
 
 A dry run sets `applied: false` and `ok: true`, leaves `commandsRun` empty,
 and omits `outcome`. An applied report sets `applied: true` and uses `ok`
@@ -1156,7 +1175,8 @@ byte-for-byte, with no CLI wrapper or scope field. The remaining schemas are
 CLI-owned reports, independent of core's state encodings.
 
 Every report has an integer `schemaVersion`: 2 for the manifest dump, update,
-instruction update and install reports, 1 for the others. Object keys are sorted. Arrays
+instruction update, install, host plugin list and host plugin sync reports, 1
+for the others. Object keys are sorted. Arrays
 follow core's deterministic ordering; instruction section lists preserve
 selection order, targets and prompt names are sorted, and doctor roots retain
 input order.

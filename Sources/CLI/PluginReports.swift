@@ -2,7 +2,7 @@ import AgentsCore
 import AgentsUpdates
 
 struct HostPluginListReport: Encodable {
-  let schemaVersion = 1
+  let schemaVersion = 2
   let kind = "hostPlugins"
   let scope: String
   let plugins: [HostPluginItem]
@@ -14,7 +14,7 @@ struct HostPluginListReport: Encodable {
 }
 
 struct HostPluginSyncReport: Encodable {
-  let schemaVersion = 1
+  let schemaVersion = 2
   let kind = "hostPluginSync"
   let scope: String
   let applied: Bool
@@ -29,7 +29,7 @@ struct HostPluginSyncReport: Encodable {
       !applied
       || results.allSatisfy { result in
         switch result.outcome {
-        case .installed, .enabled, .disabled, .unchanged: true
+        case .installed, .updated, .enabled, .disabled, .unchanged: true
         case .unsupported, .cliUnavailable, .authRequired, .timeout, .failed, nil: false
         }
       }
@@ -55,11 +55,33 @@ struct HostPluginSyncReport: Encodable {
     let status: HostPluginItem
     let commands: [[String]]
     let configurationChanges: [ConfigurationChange]
+    let fileChanges: [FileChange]
 
     init(_ preview: HostPluginPreview) {
       status = HostPluginItem(preview.status)
       commands = preview.commands
       configurationChanges = preview.configurationChanges.map(ConfigurationChange.init)
+      fileChanges = preview.fileChanges.map(FileChange.init)
+    }
+  }
+
+  struct FileChange: Encodable {
+    enum Action: String, Encodable {
+      case copy, remove
+    }
+
+    let action: Action
+    let source: String?
+    let destination: String
+
+    init(_ change: HostPluginFileChange) {
+      action =
+        switch change.action {
+        case .copy: .copy
+        case .remove: .remove
+        }
+      source = change.source?.path
+      destination = change.destination.path
     }
   }
 
@@ -79,12 +101,16 @@ struct HostPluginSyncReport: Encodable {
 
   enum Value: Encodable {
     case boolean(Bool)
+    case string(String)
+    case remove
     case strings([String])
     case appendPath(String)
 
     init(_ value: HostPluginConfigurationValue) {
       switch value {
       case .boolean(let enabled): self = .boolean(enabled)
+      case .string(let value): self = .string(value)
+      case .remove: self = .remove
       case .strings(let values): self = .strings(values)
       case .appendPath(let path): self = .appendPath(path)
       }
@@ -94,8 +120,9 @@ struct HostPluginSyncReport: Encodable {
       var container = encoder.singleValueContainer()
       switch self {
       case .boolean(let value): try container.encode(value)
+      case .string(let value), .appendPath(let value): try container.encode(value)
+      case .remove: try container.encodeNil()
       case .strings(let values): try container.encode(values)
-      case .appendPath(let path): try container.encode(path)
       }
     }
   }

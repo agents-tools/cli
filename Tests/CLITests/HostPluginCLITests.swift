@@ -6,7 +6,7 @@ struct HostPluginCLITests {
     let fixture = try CLIFixture()
     let report = try fixture.success(["plugins", "list", "--json"]).json()
     #expect(Set(report.keys) == ["schemaVersion", "kind", "scope", "plugins"])
-    #expect(report["schemaVersion"] as? Int == 1)
+    #expect(report["schemaVersion"] as? Int == 2)
     #expect(report["kind"] as? String == "hostPlugins")
     #expect(report["scope"] as? String == "project")
     #expect((report["plugins"] as? [Any])?.isEmpty == true)
@@ -89,7 +89,7 @@ struct HostPluginCLITests {
     let args = ["plugins", "sync", "--agent", "codex", "--agent", "antigravity"]
     let report = try fixture.success(args + ["--json"], environment: environment).json()
     #expect(Set(report.keys) == ["schemaVersion", "kind", "scope", "applied", "ok", "results"])
-    #expect(report["schemaVersion"] as? Int == 1)
+    #expect(report["schemaVersion"] as? Int == 2)
     #expect(report["kind"] as? String == "hostPluginSync")
     #expect(report["scope"] as? String == "project")
     #expect(report["applied"] as? Bool == false && report["ok"] as? Bool == true)
@@ -287,6 +287,328 @@ struct HostPluginCLITests {
       #expect(rows.map { $0["outcome"] as? String } == [outcome])
     }
   }
+
+  @Test func antigravityUserBundleRefreshesAndClearsDoctorDrift() throws {
+    let fixture = try CLIFixture()
+    try fixture.writeManifest(
+      """
+      version: 1
+      sources: {pack: {path: ./pack}}
+      components:
+        - {kind: hostPlugin, name: review, source: pack, path: review, agents: [antigravity]}
+      """, scope: "user")
+    let bundle = fixture.project.appendingPathComponent("pack/review")
+    try write(#"{"name":"review"}"#, to: bundle.appendingPathComponent("plugin.json"))
+    let source = bundle.appendingPathComponent("helper")
+    let installed = fixture.home.appendingPathComponent(".gemini/config/plugins/review/helper")
+    try write("original", to: source)
+    try shim(
+      "agy",
+      body: #"""
+        test "$1" = plugin && test -f "$3/plugin.json" || exit 2
+        case "$2" in
+          validate) ;;
+          install)
+            destination="$HOME/.gemini/config/plugins/review"
+            /bin/mkdir -p "$destination"
+            /bin/cp -R "$3/." "$destination/"
+            ;;
+          *) exit 2 ;;
+        esac
+        """#, fixture: fixture)
+    let environment = ["PATH": fixture.root.path]
+    let args = ["plugins", "sync", "--scope", "user"]
+    let apply = args + ["--apply"]
+    #expect(
+      try fixture.success(apply, environment: environment).stdout
+        .contains("antigravity review [user]: installed (current)"))
+    #expect(try String(contentsOf: installed, encoding: .utf8) == "original")
+
+    try write("revised", to: source)
+    let list = ["plugins", "list", "--scope", "user", "--declared-only"]
+    #expect(
+      try fixture.success(list).stdout
+        .contains("antigravity review [user]: outdated, installed, enabled"))
+    let listed = try #require(
+      try fixture.success(list + ["--json"]).json()["plugins"] as? [[String: Any]])
+    #expect(listed.first?["drift"] as? String == "content")
+
+    func doctorIDs() throws -> [String] {
+      let audit = try fixture.run(["doctor", "--scope", "user", "--agent", "antigravity", "--json"])
+      let checks = try #require(doctorRoot(audit.json())["checks"] as? [[String: Any]])
+      return checks.compactMap { $0["id"] as? String }
+    }
+    #expect(try doctorIDs().contains("host-plugin-content"))
+    let preview = try fixture.success(args, environment: environment).stdout
+    #expect(preview.contains("antigravity review [user]: outdated"))
+    #expect(preview.contains("  Command agy plugin validate "))
+    #expect(preview.contains("  Command agy plugin install "))
+    #expect(preview.contains(previewFooter))
+    #expect(try String(contentsOf: installed, encoding: .utf8) == "original")
+    #expect(
+      try fixture.success(apply, environment: environment).stdout
+        .contains("antigravity review [user]: updated (current)"))
+    #expect(try String(contentsOf: installed, encoding: .utf8) == "revised")
+    #expect(try !doctorIDs().contains("host-plugin-content"))
+
+    try write("third revision", to: source)
+    let refreshed = try fixture.success(apply + ["--json"], environment: environment).json()
+    #expect(refreshed["ok"] as? Bool == true)
+    let results = try #require(refreshed["results"] as? [[String: Any]])
+    #expect(results.first?["outcome"] as? String == "updated")
+    #expect(
+      try fixture.success(apply, environment: environment).stdout
+        .contains("antigravity review [user]: unchanged (current)"))
+
+    try write("fourth revision", to: source)
+    try shim("agy", body: #"test "$2" = validate"#, fixture: fixture)
+    let failure = try fixture.run(apply, environment: environment)
+    #expect(failure.status == 1)
+    #expect(failure.stdout.contains("antigravity review [user]: failed (outdated)"))
+  }
+
+  @Test(arguments: ["antigravity", "cursor"])
+  func localBundlesPreviewAndApplyFilesWithoutHostCommands(_ agent: String) throws {
+    let fixture = try CLIFixture()
+    let cursor = agent == "cursor"
+    let scope = cursor ? "user" : "project"
+    let bundle =
+      cursor
+      ? fixture.home.appendingPathComponent(".agents/bundle")
+      : fixture.source.appendingPathComponent("review")
+    let destination =
+      cursor
+      ? fixture.home.appendingPathComponent(".cursor/plugins/local/review")
+      : fixture.project.appendingPathComponent(".agents/local-plugins/review")
+    let manifest = """
+      version: 1
+      sources: {pack: {path: ../source}}
+      components:
+        - {kind: hostPlugin, name: review, source: \(cursor ? "." : "pack"), path: \(cursor ? "bundle" : "review"), agents: [\(agent)], enabled: true}
+      """
+    try fixture.writeManifest(manifest, scope: scope)
+    try write(
+      #"{"name":"review"}"#,
+      to: bundle.appendingPathComponent(cursor ? ".cursor-plugin/plugin.json" : "plugin.json"))
+    let helper = bundle.appendingPathComponent("helper")
+    let deployed = destination.appendingPathComponent("helper")
+    try write("original", to: helper)
+    let args = ["plugins", "sync", "--scope", scope]
+    let environment = ["PATH": fixture.root.path]
+    let label = "\(agent) review [\(scope)]"
+    let destinationLabel =
+      cursor ? "~/.cursor/plugins/local/review" : ".agents/local-plugins/review"
+    func checkPreview(action: String) throws {
+      let report = try fixture.success(args + ["--json"], environment: environment).json()
+      let results = try #require(report["results"] as? [[String: Any]])
+      let preview = try #require(results.first?["preview"] as? [String: Any])
+      #expect(preview["commands"] as? [[String]] == [])
+      if cursor {
+        #expect((preview["configurationChanges"] as? [[String: Any]])?.isEmpty == true)
+      }
+      let files = try #require(preview["fileChanges"] as? [[String: String]])
+      let output = try fixture.success(args, environment: environment).stdout
+      #expect(output.contains(previewFooter))
+      var expected = ["action": action, "destination": destination.path]
+      if action == "copy" {
+        #expect(files.count == 1)
+        let file = try #require(files.first)
+        let source = try #require(file["source"])
+        #expect(
+          URL(fileURLWithPath: source).resolvingSymlinksInPath() == bundle.resolvingSymlinksInPath()
+        )
+        expected["source"] = source
+        let sourceLabel = cursor ? "~/.agents/bundle" : bundle.standardizedFileURL.path
+        #expect(output.contains("  Copy \(sourceLabel) → \(destinationLabel)\n"))
+      } else {
+        #expect(output.contains("  Remove \(destinationLabel)\n"))
+      }
+      #expect(files == [expected])
+    }
+
+    try checkPreview(action: "copy")
+    #expect(!FileManager.default.fileExists(atPath: destination.path))
+    let apply = args + ["--apply"]
+    #expect(
+      try fixture.success(apply, environment: environment).stdout
+        .contains("\(label): installed (current)"))
+    #expect(try String(contentsOf: deployed, encoding: .utf8) == "original")
+    try write("revised", to: helper)
+    try checkPreview(action: "copy")
+    #expect(try String(contentsOf: deployed, encoding: .utf8) == "original")
+    #expect(
+      try fixture.success(apply, environment: environment).stdout
+        .contains("\(label): updated (current)"))
+    #expect(try String(contentsOf: deployed, encoding: .utf8) == "revised")
+
+    try fixture.writeManifest(
+      manifest.replacingOccurrences(of: "enabled: true", with: "enabled: false"), scope: scope)
+    if cursor { try checkPreview(action: "remove") }
+    #expect(FileManager.default.fileExists(atPath: destination.path))
+    #expect(
+      try fixture.success(apply, environment: environment).stdout
+        .contains("\(label): disabled (current)"))
+    #expect(FileManager.default.fileExists(atPath: destination.path) != cursor)
+    #expect(
+      try fixture.success(apply, environment: environment).stdout
+        .contains("\(label): unchanged (current)"))
+    #expect(try !fixture.success(args, environment: environment).stdout.contains(previewFooter))
+  }
+
+  @Test func codexRefreshesLocalBundlesAndClaudeRefreshesOnlyVersionChanges() throws {
+    let fixture = try CLIFixture()
+    try fixture.writeManifest(
+      """
+      version: 1
+      sources: {pack: {path: ./pack}}
+      components:
+        - {kind: hostPlugin, name: review, source: pack, path: review, agents: [codex, claude-code]}
+      """, scope: "user")
+    let pack = fixture.project.appendingPathComponent("pack")
+    let bundle = pack.appendingPathComponent("review")
+    let claude = ".claude-plugin/plugin.json"
+    let codex = ".codex-plugin/plugin.json"
+    let catalog = #"{"name":"work","plugins":[{"name":"review","source":"./review"}]}"#
+    try write(catalog, to: pack.appendingPathComponent(".agents/plugins/marketplace.json"))
+    try write(catalog, to: pack.appendingPathComponent(".claude-plugin/marketplace.json"))
+    try write(
+      """
+      [marketplaces.work]
+      source_type = "local"
+      source = "\(pack.path)"
+      [plugins."review@work"]
+      enabled = true
+      """, to: fixture.home.appendingPathComponent(".codex/config.toml"))
+    try write(
+      #"{"work":{"source":{"source":"directory","path":"\#(pack.path)"}}}"#,
+      to: fixture.home.appendingPathComponent(".claude/plugins/known_marketplaces.json"))
+    let claudeCache = fixture.home.appendingPathComponent(".claude/plugins/cache/work/review/1")
+    let codexCache = fixture.home.appendingPathComponent(".codex/plugins/cache/work/review/1")
+    try write(
+      #"{"plugins":{"review@work":[{"scope":"user","installPath":"\#(claudeCache.path)"}]}}"#,
+      to: fixture.home.appendingPathComponent(".claude/plugins/installed_plugins.json"))
+    for file in [
+      bundle.appendingPathComponent(claude), bundle.appendingPathComponent(codex),
+      claudeCache.appendingPathComponent(claude), codexCache.appendingPathComponent(codex),
+    ] {
+      try write(#"{"name":"review","version":"1"}"#, to: file)
+    }
+    try shim(
+      "codex",
+      body: #"""
+        test "$*" = "plugin add review@work --json" || exit 2
+        /bin/cp -R "\#(bundle.path)/." "$HOME/.codex/plugins/cache/work/review/1/"
+        """#, fixture: fixture)
+    try shim(
+      "claude",
+      body: #"""
+        test "$*" = "plugin update review@work --scope user" || exit 2
+        /bin/cp "\#(bundle.path)/.claude-plugin/plugin.json" "$HOME/.claude/plugins/cache/work/review/1/.claude-plugin/"
+        """#, fixture: fixture)
+    let environment = ["PATH": fixture.root.path]
+    let args = ["plugins", "sync", "--scope", "user"]
+    let apply = args + ["--apply"]
+    try write("same-version edit", to: bundle.appendingPathComponent("helper"))
+    let preview = try fixture.success(args, environment: environment).stdout
+    #expect(preview.contains("codex review (review@work) [user]: outdated"))
+    #expect(preview.contains("claude-code review (review@work) [user]: current"))
+    #expect(preview.contains("Command codex plugin add review@work --json"))
+    #expect(!preview.contains("Command claude"))
+    let first = try fixture.success(apply, environment: environment).stdout
+    #expect(first.contains("codex review (review@work) [user]: updated (current)"))
+    #expect(first.contains("claude-code review (review@work) [user]: unchanged (current)"))
+    #expect(
+      try String(contentsOf: codexCache.appendingPathComponent("helper"), encoding: .utf8)
+        == "same-version edit")
+
+    try write(#"{"name":"review","version":"2"}"#, to: bundle.appendingPathComponent(claude))
+    let claudeOnly = args + ["--agent", "claude-code"]
+    let outdated = try fixture.success(claudeOnly, environment: environment).stdout
+    #expect(outdated.contains("claude-code review (review@work) [user]: outdated"))
+    #expect(outdated.contains("Command claude plugin update review@work --scope user"))
+    let second = try fixture.success(claudeOnly + ["--apply"], environment: environment).stdout
+    #expect(second.contains("claude-code review (review@work) [user]: updated (current)"))
+    let calls = try String(
+      contentsOf: fixture.home.appendingPathComponent("calls"), encoding: .utf8)
+    #expect(
+      calls
+        == "codex plugin add review@work --json\nclaude plugin update review@work --scope user\n")
+  }
+
+  @Test func cursorProjectCatalogPreservesJSONCAndTranslatesPluginID() throws {
+    let fixture = try CLIFixture()
+    let settings = fixture.project.appendingPathComponent(".cursor/settings.json")
+    let original = #"""
+      {
+        // Keep the project heading.
+        "plugins": {
+          "curated/review": {
+            "enabled": true, // Keep the toggle note.
+          },
+        },
+        "unrelated": ["keep",],
+      }
+      """# + "\n"
+    try write(original, to: settings)
+    try fixture.writeManifest(
+      """
+      version: 1
+      components:
+        - {kind: hostPlugin, name: review, pluginId: review@curated, agents: [cursor], enabled: false}
+      """)
+    let args = ["plugins", "sync"]
+    let preview = try fixture.success(args).stdout
+    #expect(preview.contains(".cursor/settings.json plugins.curated/review.enabled true → false"))
+    #expect(preview.contains(previewFooter))
+    #expect(try String(contentsOf: settings, encoding: .utf8) == original)
+    #expect(try fixture.success(args + ["--apply"]).stdout.contains("disabled (current)"))
+    #expect(
+      try String(contentsOf: settings, encoding: .utf8)
+        == original.replacingOccurrences(of: "true", with: "false"))
+    #expect(try fixture.success(args + ["--apply"]).stdout.contains("unchanged (current)"))
+  }
+
+  @Test func cursorProjectGitSettingsReportStringAndRemovalEdits() throws {
+    let fixture = try CLIFixture()
+    let settings = fixture.project.appendingPathComponent(".cursor/settings.json")
+    try write(
+      #"{"plugins":{"review":{"enabled":true,"gitUrl":"https://github.com/team/old","gitRef":"release","gitPath":"nested"}}}"#,
+      to: settings)
+    try fixture.writeManifest(
+      """
+      version: 1
+      sources: {remote: {url: https://github.com/team/plugins.git, requirement: {from: 1.2.3}}}
+      components:
+        - {kind: hostPlugin, name: review, source: remote, path: ".", agents: [cursor]}
+      """)
+    let args = ["plugins", "sync"]
+    let report = try fixture.success(args + ["--json"]).json()
+    let results = try #require(report["results"] as? [[String: Any]])
+    let preview = try #require(results.first?["preview"] as? [String: Any])
+    let changes = try #require(preview["configurationChanges"] as? [[String: Any]])
+    let byKey = Dictionary(grouping: changes) { ($0["key"] as? [String])?.last }
+    #expect(byKey["gitUrl"]?.first?["before"] as? String == "https://github.com/team/old")
+    #expect(byKey["gitUrl"]?.first?["after"] as? String == "https://github.com/team/plugins.git")
+    #expect(byKey["gitRef"]?.first?["before"] as? String == "release")
+    #expect(byKey["gitRef"]?.first?["after"] is NSNull)
+    #expect(byKey["gitPath"]?.first?["after"] is NSNull)
+    let human = try fixture.success(args).stdout
+    #expect(human.contains(#"plugins.review.gitRef "release" → (unset)"#))
+    #expect(
+      human.contains(
+        #"plugins.review.gitUrl "https://github.com/team/old" → "https://github.com/team/plugins.git""#
+      ))
+    #expect(human.contains(previewFooter))
+    #expect(try fixture.success(args + ["--apply"]).stdout.contains("enabled (current)"))
+    let document = try #require(
+      JSONSerialization.jsonObject(with: Data(contentsOf: settings))
+        as? [String: Any])
+    let plugins = try #require(document["plugins"] as? [String: [String: Any]])
+    #expect(plugins["review"]?["gitUrl"] as? String == "https://github.com/team/plugins.git")
+    #expect(plugins["review"]?["gitRef"] == nil && plugins["review"]?["gitPath"] == nil)
+  }
+
+  private let previewFooter = "Preview only. Run again with --apply to synchronize host plugins.\n"
 
   @Test func doctorOmitsSkillBudgetsForEmptyRoot() throws {
     let fixture = try CLIFixture()
