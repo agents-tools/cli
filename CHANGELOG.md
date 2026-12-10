@@ -6,6 +6,10 @@ publication follows the [release checklist](Documentation/Reference/Release.md).
 
 ## Unreleased
 
+## [0.3.6] - 2026-12-11
+
+Built on agents-tools/core 0.3.7.
+
 ### Added
 
 - Synchronize Cursor user-scope local plugins and project-scope plugin settings.
