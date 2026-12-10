@@ -119,6 +119,95 @@ struct InstructionExecutableTests {
     #expect(try Data(contentsOf: gemini) == geminiBefore)
   }
 
+  @Test(arguments: ["user", "project"])
+  func cursorRulesUseNativeTargetsAndKeepSharedInstructionsSeparate(_ scope: String) throws {
+    let fixture = try CLIFixture()
+    let directory = fixture.source.appendingPathComponent("instructions")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    try Data(
+      """
+      ---
+      description: Review Swift files.
+      paths: ["Sources/**/*.swift", "Tests/**/*.swift"]
+      ---
+      # Review
+
+      Cursor-specific instructions.
+      """.utf8
+    ).write(to: directory.appendingPathComponent("review.md"))
+    try fixture.instruction("shared", heading: "Shared", body: "Shared instructions.")
+    let user = scope == "user"
+    let shared =
+      user
+      ? ""
+      : """
+
+        - kind: instructions
+          agents: [cursor, codex]
+          sections:
+            - {source: team, name: shared}
+      """
+    try fixture.writeManifest(
+      """
+      version: 1
+      sources:
+        team: {path: \(fixture.source.path.debugDescription)}
+      components:
+        - kind: instructions
+          agents: [cursor]
+          sections:
+            - {source: team, name: review}\(shared)
+      """, scope: scope)
+    let args = ["--scope", scope]
+    let rules = (user ? fixture.home : fixture.project).appendingPathComponent(".cursor/rules")
+    let targetPrefix = user ? "~/.cursor/rules/" : ".cursor/rules/"
+    let preview = try fixture.success(["update"] + args)
+    #expect(preview.stdout.contains(targetPrefix + "agents-"))
+    #expect(!FileManager.default.fileExists(atPath: rules.path))
+    try fixture.success(["update", "--apply"] + args)
+    let files = try FileManager.default.contentsOfDirectory(
+      at: rules, includingPropertiesForKeys: nil)
+    #expect(files.count == 1)
+    let rule = try #require(files.first)
+    #expect(rule.lastPathComponent.hasPrefix("agents-review-") && rule.pathExtension == "mdc")
+    let bytes = try Data(contentsOf: rule)
+    let text = String(decoding: bytes, as: UTF8.self)
+    #expect(text.contains("Cursor-specific instructions."))
+    #expect(!text.contains("Shared instructions."))
+    if user {
+      #expect(text.contains("alwaysApply: true"))
+      #expect(!text.contains("globs:"))
+      #expect(
+        !FileManager.default.fileExists(
+          atPath: fixture.home.appendingPathComponent(".cursor/AGENTS.md").path))
+    } else {
+      #expect(text.contains("alwaysApply: false"))
+      #expect(text.contains("globs:\n  - \"Sources/**/*.swift\"\n  - \"Tests/**/*.swift\""))
+      let agents = try String(
+        contentsOf: fixture.project.appendingPathComponent("AGENTS.md"), encoding: .utf8)
+      #expect(agents.contains("Shared instructions."))
+      #expect(!agents.contains("Cursor-specific instructions."))
+    }
+
+    try FileManager.default.removeItem(at: rule)
+    func missingRules() throws -> [String] {
+      let audit = try fixture.success(["doctor", "--json"] + args).json()
+      let root = try #require((audit["roots"] as? [[String: Any]])?.first)
+      let checks = try #require(root["checks"] as? [[String: Any]])
+      return checks.filter {
+        $0["kind"] as? String == "instructions" && $0["id"] as? String == "missingTarget"
+      }
+      .compactMap { $0["path"] as? String }
+    }
+    #expect(
+      try missingRules().map { URL(fileURLWithPath: $0).lastPathComponent } == [
+        rule.lastPathComponent
+      ])
+    try fixture.success(["update", "--apply"] + args)
+    #expect(try Data(contentsOf: rule) == bytes)
+    #expect(try missingRules().isEmpty)
+  }
+
   @Test func oversizedAntigravityRuleReportsTheRuleAndLeavesStateUntouched() throws {
     let fixture = try CLIFixture()
     try fixture.instruction("large", heading: "Large", body: String(repeating: "界", count: 8_001))
@@ -461,8 +550,8 @@ struct InstructionExecutableTests {
     let bytes = try Data(contentsOf: target)
     let declaration = try Data(contentsOf: fixture.state("agents.yaml"))
     let lock = try Data(contentsOf: fixture.state("agents.resolved"))
-    let arguments = ["instructions", "update", "--agent", "cursor"]
-    let recipients = "Recipients of AGENTS.md: codex -> cursor\n"
+    let arguments = ["instructions", "update", "--agent", "opencode"]
+    let recipients = "Recipients of AGENTS.md: codex -> opencode\n"
     let preview = try fixture.success(arguments)
     #expect(preview.stdout.contains(recipients))
     #expect(preview.stdout.contains("Preview only."))
@@ -482,7 +571,7 @@ struct InstructionExecutableTests {
       ])
     #expect(change["changed"] as? Bool == false && change["agentsChanged"] as? Bool == true)
     #expect(change["beforeAgents"] as? [String] == ["codex"])
-    #expect(change["afterAgents"] as? [String] == ["cursor"])
+    #expect(change["afterAgents"] as? [String] == ["opencode"])
     #expect(change["before"] as? [String: String] == change["after"] as? [String: String])
     #expect(try Data(contentsOf: target) == bytes)
     #expect(try Data(contentsOf: fixture.state("agents.yaml")) == declaration)
@@ -496,8 +585,8 @@ struct InstructionExecutableTests {
     let cleanChanges = try #require(clean["instructions"] as? [String: Any])
     #expect(cleanChanges["changed"] as? Bool == false)
     let cleanTargets = try #require(cleanChanges["targets"] as? [[String: Any]])
-    #expect(cleanTargets.first?["beforeAgents"] as? [String] == ["cursor"])
-    #expect(cleanTargets.first?["afterAgents"] as? [String] == ["cursor"])
+    #expect(cleanTargets.first?["beforeAgents"] as? [String] == ["opencode"])
+    #expect(cleanTargets.first?["afterAgents"] as? [String] == ["opencode"])
     #expect(cleanTargets.first?["agentsChanged"] as? Bool == false)
     let unchanged = try fixture.success(arguments)
     #expect(unchanged.stdout == "No instruction changes.\n")
