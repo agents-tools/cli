@@ -415,8 +415,8 @@ struct HostPluginCLITests {
         let file = try #require(files.first)
         let source = try #require(file["source"])
         #expect(
-          URL(fileURLWithPath: source).resolvingSymlinksInPath() == bundle.resolvingSymlinksInPath()
-        )
+          URL(fileURLWithPath: source).resolvingSymlinksInPath().path
+            == bundle.resolvingSymlinksInPath().path)
         expected["source"] = source
         let sourceLabel = cursor ? "~/.agents/bundle" : bundle.standardizedFileURL.path
         #expect(output.contains("  Copy \(sourceLabel) → \(destinationLabel)\n"))
