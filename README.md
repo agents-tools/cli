@@ -134,11 +134,14 @@ subscription with `watch remove` keeps installed skills and instructions.
 
 Instructions are Markdown files with front matter, discovered in a source's
 `instructions/` or `.agents/instructions/` directory, or in the project's own
-`.agent/instructions/` as source `.`. Each agent file is generated from its
-sections, a section with `paths` goes to the nested file of the directory its
-patterns share, and Claude is forwarded where needed. A file that agents did not
-generate is taken over only with `--replace`. Use `--agent antigravity` on `instructions add` to install one Markdown rule
-per selected section in `.agents/rules/` (project) or `~/.gemini/config/rules/` (user).
+`.agent/instructions/` as source `.`. For shared Markdown targets, a section
+with `paths` goes to the nested file of the directory its patterns share, and
+Claude is forwarded where needed. A file that agents did not generate is
+taken over only with `--replace`. Use `--agent antigravity` on `instructions add`
+to install one Markdown rule per selected section in `.agents/rules/` (project)
+or `~/.gemini/config/rules/` (user). Cursor uses `~/.cursor/rules/` for user
+instructions and `.cursor/rules/` for project rules that aren't shared through
+`AGENTS.md`.
 `agents instructions init <name>` creates `.agent/instructions/<name>.md`, and
 `agents instructions export` maps locked targets to their sections.
 
@@ -160,9 +163,10 @@ producer document and applies its canonical intent only with `--apply`.
 discovers its tools. Runtime bindings use repeated `--binding NAME=ENV_VAR`
 mappings on apply or test commands. Values are read only when Core requests that
 symbolic binding and are not included in reports. `plugins list` compares
-declared `kind: hostPlugin` entries against observed Codex, Claude Code, and
-Antigravity plugin state without running host commands; `plugins sync` previews
-reconciliation and applies changes only with `--apply`. See the [CLI reference](Documentation/Reference/CLI.md)
+declared `kind: hostPlugin` entries against observed Codex, Claude Code,
+Antigravity, and Cursor plugin state without running host commands.
+`plugins sync` previews installs, refreshes, and enablement changes and applies
+them only with `--apply`. See the [CLI reference](Documentation/Reference/CLI.md)
 for supported profiles, selection options and report schemas.
 
 ## Requirements

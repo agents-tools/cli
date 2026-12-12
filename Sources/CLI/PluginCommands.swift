@@ -32,7 +32,7 @@ struct ListHostPlugins: ParsableCommand {
     } else {
       let paths = HumanPaths(scope: scope, environment: runtime)
       for plugin in report.plugins {
-        var state = [plugin.drift]
+        var state = [plugin.humanDrift]
         if let installed = plugin.installed {
           state.append(installed ? "installed" : "not installed")
         }
@@ -85,7 +85,7 @@ struct SyncHostPlugins: AsyncParsableCommand {
     var hasChanges = false
     for result in report.results {
       let status = result.status
-      let summary = result.outcome.map { "\($0) (\(status.drift))" } ?? status.drift
+      let summary = result.outcome.map { "\($0) (\(status.humanDrift))" } ?? status.humanDrift
       Terminal.write("\(status.label): \(summary)\n")
       if let diagnostic = result.diagnostic ?? status.diagnostic {
         Terminal.write("  \(Terminal.line(diagnostic))\n")
@@ -103,9 +103,19 @@ struct SyncHostPlugins: AsyncParsableCommand {
         let file = paths.path(change.file)
         Terminal.write("  \(file) \(key) \(change.summary(paths: paths))\n")
       }
+      for change in result.preview.fileChanges {
+        switch change.action {
+        case .copy:
+          if let source = change.source {
+            Terminal.write("  Copy \(paths.path(source)) → \(paths.path(change.destination))\n")
+          }
+        case .remove:
+          Terminal.write("  Remove \(paths.path(change.destination))\n")
+        }
+      }
       hasChanges =
         hasChanges || !result.preview.commands.isEmpty
-        || !result.preview.configurationChanges.isEmpty
+        || !result.preview.configurationChanges.isEmpty || !result.preview.fileChanges.isEmpty
     }
     if hasChanges {
       Terminal.write("Preview only. Run again with --apply to synchronize host plugins.\n")
@@ -114,6 +124,8 @@ struct SyncHostPlugins: AsyncParsableCommand {
 }
 
 extension HostPluginItem {
+  fileprivate var humanDrift: String { drift == "content" ? "outdated" : drift }
+
   fileprivate var label: String {
     let id = pluginId.flatMap { $0 == name ? nil : " (\(Terminal.line($0)))" } ?? ""
     return "\(agent) \(Terminal.line(name))\(id) [\(claudeScope ?? scope)]"
@@ -123,7 +135,8 @@ extension HostPluginItem {
 extension HostPluginSyncReport.ConfigurationChange {
   fileprivate func summary(paths: HumanPaths) -> String {
     if case .appendPath(let path) = after { return "append \(paths.path(path))" }
-    return "\(before?.description ?? "(unset)") → \(after.description)"
+    return
+      "\((before ?? .remove).description) → \(after.description)"
   }
 }
 
@@ -132,7 +145,8 @@ extension HostPluginSyncReport.Value {
     switch self {
     case .boolean(let value): String(value)
     case .strings(let values): values.debugDescription
-    case .appendPath(let path): path.debugDescription
+    case .string(let value), .appendPath(let value): value.debugDescription
+    case .remove: "(unset)"
     }
   }
 }

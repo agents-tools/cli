@@ -9,7 +9,7 @@ import Foundation
 #endif
 
 enum BuildInfo {
-  static let version = "0.3.5"
+  static let version = "0.3.6"
 }
 
 struct Agents: ParsableCommand {
