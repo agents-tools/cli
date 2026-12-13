@@ -60,6 +60,10 @@ struct AppAccountTests {
     let cli: @Sendable () throws -> CredentialOperations = { operations }
     try AppAccounts.$backend.withValue(backend) {
       try CLIAccounts.$operations.withValue(cli) {
+        var unconfirmed = try Agents.parseAsRoot(["credentials", "app", "remove", "agy", "work"])
+        #expect(throws: AccountFailure.self) { try unconfirmed.run() }
+        #expect(app.calls.withLock { $0.isEmpty })
+        #expect(try Data(contentsOf: state) == before)
         for args in [
           ["save", "agy", "work", "--force", "--hint", "private-sentinel"],
           ["use", "agy", "work", "--reload"], ["rollback", "agy", "--reload"],

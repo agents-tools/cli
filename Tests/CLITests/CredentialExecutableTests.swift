@@ -200,6 +200,77 @@ struct CredentialExecutableTests {
     #expect(!FileManager.default.fileExists(atPath: fixture.credentials.path))
   }
 
+  @Test func earlyCommandPathErrorsRedactArguments() throws {
+    let fixture = try CLIFixture()
+    let secret = "secret-argument-sentinel"
+    for path in [
+      ["credentials", secret], ["credentials", "cli", secret],
+      ["credentials", "app", secret], ["usage", secret],
+      ["credentials", "cli", "shim", secret],
+    ] {
+      for suffix in [[], ["--json"]] {
+        let result = try fixture.run(path + suffix)
+        #expect(result.status == 64)
+        #expect(!result.stdout.contains(secret) && !result.stderr.contains(secret))
+        if !suffix.isEmpty {
+          let object = try #require(
+            JSONSerialization.jsonObject(with: Data(result.stderr.utf8)) as? [String: Any])
+          #expect(object["kind"] as? String == "accountError")
+        }
+      }
+    }
+  }
+
+  @Test(arguments: ["codex", "claude", "agy"])
+  func shimPropagatesExitAndSignal(provider: String) throws {
+    let fixture = try CLIFixture()
+    let login: String
+    let directory: String
+    switch provider {
+    case "codex":
+      login = #"-c cli_auth_credentials_store="file" login"#
+      directory = "CODEX_HOME"
+    case "claude":
+      login = ""
+      directory = "CLAUDE_CONFIG_DIR"
+    default:
+      login = "acp --login"
+      directory = "GEMINI_HOME"
+    }
+    try fixture.provider(
+      provider,
+      script: """
+        if test "$*" = '\(login)'; then echo auth > "$\(directory)/auth"; exit 0; fi
+        for arg; do
+          case "$arg" in
+            exit) exit 37 ;;
+            signal) kill -TERM $$ ;;
+          esac
+        done
+        """)
+    try #require(try fixture.cli(["login", provider, "work"]).status == 0)
+    for name in [provider + "-work", provider + "-auto"] {
+      let shim = fixture.credentials.appendingPathComponent("bin/" + name)
+      for (argument, code) in [("exit", Int32(37)), ("signal", Int32(143))] {
+        let result = try fixture.process(
+          shim, [argument], directory: fixture.project, overrides: fixture.providerEnvironment)
+        #expect(result.status == code)
+      }
+    }
+  }
+
+  @Test func removedOptionsAndMigrationAreRejected() throws {
+    let fixture = try CLIFixture()
+    for option in ["--sandbox", "--runtime", "--image", "--mount", "--host-tool"] {
+      for command in [["credentials", "cli", "exec", "codex", "work"], ["usage", "show"]] {
+        let result = try fixture.run(command + [option, "sentinel", "--json"])
+        #expect(result.status == 64)
+        #expect(!result.stdout.contains("sentinel") && !result.stderr.contains("sentinel"))
+      }
+    }
+    #expect(try fixture.run(["credentials", "migrate"]).status == 64)
+  }
+
   @Test func shellInitialization() throws {
     let fixture = try CLIFixture()
     for shell in ["bash", "zsh"] {
