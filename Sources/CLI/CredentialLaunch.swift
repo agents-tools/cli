@@ -10,7 +10,10 @@ enum CredentialLaunch {
     do {
       if let plan = try CLIAccounts.operations().exec(
         provider: provider, requested: requested, workdir: workdir, printEnvOnly: preview,
-        command: command, stderrWriter: { FileHandle.standardError.write(Data($0.utf8)) })
+        command: command,
+        stderrWriter: { notice in
+          if !json { FileHandle.standardError.write(Data(notice.utf8)) }
+        })
       {
         try CredentialLaunchReport(plan, requested: requested, shim: shim).render(json: json)
       }
@@ -96,15 +99,17 @@ extension CLIAccounts {
     func run() {
       print(
         #"""
-        case "${AGENTS_CREDENTIALS_DIR:-$HOME/.agents/credentials/cli}/bin" in
-          *:*) printf '%s\n' 'agents: the shim directory cannot contain a colon.' >&2; false ;;
-          /*)
-            case ":${PATH-}:" in
-              *:"${AGENTS_CREDENTIALS_DIR:-$HOME/.agents/credentials/cli}/bin":*) ;;
-              *) export PATH="${AGENTS_CREDENTIALS_DIR:-$HOME/.agents/credentials/cli}/bin${PATH:+:$PATH}" ;;
-            esac ;;
-          *) printf '%s\n' 'agents: the shim directory must be absolute.' >&2; false ;;
-        esac
+        if [ -n "${AGENTS_CREDENTIALS_DIR-}" ] || [ -n "${HOME-}" ]; then
+          case "${AGENTS_CREDENTIALS_DIR:-$HOME/.agents/credentials/cli}/bin" in
+            *:*) printf '%s\n' 'agents: the shim directory cannot contain a colon.' >&2; false ;;
+            /*)
+              case ":${PATH-}:" in
+                *:"${AGENTS_CREDENTIALS_DIR:-$HOME/.agents/credentials/cli}/bin":*) ;;
+                *) export PATH="${AGENTS_CREDENTIALS_DIR:-$HOME/.agents/credentials/cli}/bin${PATH:+:$PATH}" ;;
+              esac ;;
+            *) printf '%s\n' 'agents: the shim directory must be absolute.' >&2; false ;;
+          esac
+        fi
         """#)
     }
   }

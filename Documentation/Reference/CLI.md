@@ -642,8 +642,9 @@ still reach the command. Run only trusted commands.
 directory, working directory, set variables and variable names to unset.
 Omitting the preview command selects the provider executable. Previewing
 leaves last use unchanged. Live execution and shims pass through raw child
-stdout, including ACP traffic, even with `--json`. Selection notices use stderr.
-The child controls its own output.
+stdout, including ACP traffic. Shims and human-mode launches send selection
+notices to stderr. With `exec --json`, agents suppresses the notice so a
+launch failure writes a single JSON error. The child controls its own output.
 
 ```sh
 agents credentials cli login codex work
@@ -654,7 +655,9 @@ agents credentials cli exec codex --auto -- codex
 ```
 
 `init bash` and `init zsh` print shell code that adds the shim directory to
-PATH once. `shim sync` installs `<provider>-auto` and registered
+PATH once. If both `AGENTS_CREDENTIALS_DIR` and `HOME` are unset or empty,
+the shell code leaves PATH unchanged, including under `set -u`.
+`shim sync` installs `<provider>-auto` and registered
 `<provider>-<profile>` links pointing to the real agents executable. Bare
 provider names continue to use the native login. `resolve` previews a shim
 name without running the provider.
@@ -1323,7 +1326,8 @@ final newline behavior; only diagnostics go to stderr.
 | Child status or `128 + signal` | Live credential execution and suffixed shims |
 | `64` | Invalid usage, including unknown commands, options, or invalid option combinations |
 
-The credentials and usage groups sanitize errors and omit supplied arguments.
+The credentials and usage groups sanitize errors and omit supplied arguments,
+even when a misplaced `--` precedes the group name.
 Elsewhere, unknown commands and subcommands report `Unknown command '<name>'` and exit
 64 even when `--help` or `-h` comes before or after the unknown name. Both
 `agents unknown --help` and `agents skills --help unknown` are usage errors.

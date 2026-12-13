@@ -116,13 +116,29 @@ struct CredentialExecutableTests {
     }
     let exec = ["exec", provider, "work", "--json", "--workdir", fixture.source.path, "--"]
     let live = try fixture.cli(exec + ["./" + provider, "--version", "--", payload])
-    #expect(live.status == 0 && live.stdout == payload)
+    #expect(live.status == 0 && live.stdout == payload && live.stderr.isEmpty)
+    let forwarded = try fixture.cli(["exec", provider, "work", "--", provider, "--json"])
+    #expect(forwarded.status == 0 && forwarded.stdout == "--json")
+    #expect(forwarded.stderr == "[agents] selected provider=\(provider) profile=work\n")
     #expect(try fixture.cli(exec + ["/bin/sh", "-c", "exit 37"]).status == 37)
     #expect(try fixture.cli(exec + ["/bin/sh", "-c", "kill -TERM $$"]).status == 143)
     #expect(try fixture.cli(["remove", provider, "work"]).status == 64)
     #expect(try fixture.cli(["remove", provider, "work", "--yes"]).status == 0)
     #expect(!FileManager.default.fileExists(atPath: account.path))
     #expect(!FileManager.default.fileExists(atPath: bin.appendingPathComponent(shim).path))
+  }
+
+  @Test func unsafeProviderDirectoryProducesOneJSONError() throws {
+    let fixture = try CLIFixture()
+    try fixture.provider("claude", script: #"echo auth > "$CLAUDE_CONFIG_DIR/auth""#)
+    try #require(try fixture.cli(["login", "claude", "work"]).status == 0)
+    let directory = fixture.credentials.appendingPathComponent("profiles/claude/work/.claude")
+    try #require(chmod(directory.path, 0o770) == 0)
+    let result = try fixture.cli(["exec", "claude", "work", "--json", "--", "true"])
+    #expect(result.status == 1 && result.stdout.isEmpty)
+    let error = try #require(
+      JSONSerialization.jsonObject(with: Data(result.stderr.utf8)) as? [String: Any])
+    #expect(error["kind"] as? String == "accountError" && error["code"] as? Int == 1)
   }
 
   @Test func cooldownAndExhaustion() throws {
@@ -170,6 +186,8 @@ struct CredentialExecutableTests {
     let fixture = try CLIFixture()
     let token = "private-sentinel"
     for args in [
+      ["--", "credentials", "app", "save", "agy", "work", "--hint", token],
+      ["--", "usage", "ingest", "agy", token],
       ["credentials", token], ["help", "credentials", "cli", token],
       ["credentials", "status", token], ["credentials", "cli", "list", "--" + token],
       ["credentials", "app", "save", "agy", "bad/name", "--hint", token],
@@ -281,9 +299,17 @@ struct CredentialExecutableTests {
       let script = #"""
         set -eu
         original=$PATH
+        unset HOME
         eval "$1"
         eval "$1"
         test "$PATH" = "$AGENTS_CREDENTIALS_DIR/bin:$original"
+        PATH=$original
+        unset AGENTS_CREDENTIALS_DIR
+        eval "$1"
+        test "$PATH" = "$original"
+        HOME=
+        eval "$1"
+        test "$PATH" = "$original"
         AGENTS_CREDENTIALS_DIR=/bad:path
         if eval "$1"; then exit 1; fi
         """#

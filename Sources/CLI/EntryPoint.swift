@@ -72,8 +72,11 @@ enum EntryPoint {
     }
 
     let options = arguments.prefix { $0 != "--" }
-    let group = options.first { !$0.hasPrefix("-") && $0 != "help" }
-    let sensitive = group == "credentials" || group == "usage"
+    // A misplaced root terminator can leave sensitive arguments in a parser diagnostic.
+    // Only a terminator after the group starts the child's argument list.
+    let path = arguments.drop { $0.hasPrefix("-") || $0 == "help" }
+    let sensitive = path.first == "credentials" || path.first == "usage"
+    let accountJSON = options.contains("--json") || path.prefix { $0 != "--" }.contains("--json")
     var command: any ParsableCommand
     do {
       try validateCommandPath(arguments)
@@ -88,7 +91,7 @@ enum EntryPoint {
         return
       }
       if sensitive {
-        exit(AccountFailure.invalidArguments.report(json: options.contains("--json")))
+        exit(AccountFailure.invalidArguments.report(json: accountJSON))
       }
       Terminal.error(
         Agents.message(for: error), remedy: "Run 'agents --help' for usage.")
@@ -110,7 +113,7 @@ enum EntryPoint {
         exit(code.rawValue)
       }
       if sensitive {
-        exit(AccountFailure(error).report(json: options.contains("--json")))
+        exit(AccountFailure(error).report(json: accountJSON))
       }
       Terminal.error(
         Terminal.failureMessage(error), remedy: Terminal.failureRemedy(error, command: command))
