@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Provider usage, version 1",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "usage"
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "enum": [
+              "cli",
+              "app"
+            ]
+          },
+          "provider": {
+            "enum": [
+              "agy",
+              "claude",
+              "codex"
+            ]
+          },
+          "profile": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "not": {
+              "enum": [
+                "auto",
+                "default",
+                "all",
+                "help"
+              ]
+            }
+          },
+          "capabilities": {
+            "type": "object",
+            "properties": {
+              "localSessions": {
+                "type": "boolean"
+              },
+              "statusLineIngest": {
+                "type": "boolean"
+              },
+              "officialRefresh": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "localSessions",
+              "statusLineIngest",
+              "officialRefresh"
+            ]
+          },
+          "planTier": {
+            "type": "string"
+          },
+          "cooldown": {
+            "type": "object",
+            "properties": {
+              "until": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "remainingSeconds": {
+                "type": "integer"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "until",
+              "remainingSeconds"
+            ]
+          },
+          "localUsage": {
+            "type": "object",
+            "properties": {
+              "inputTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              },
+              "cachedInputTokens": {
+                "type": "integer"
+              },
+              "cacheCreationInputTokens": {
+                "type": "integer"
+              },
+              "reasoningTokens": {
+                "type": "integer"
+              },
+              "totalTokens": {
+                "type": "integer"
+              },
+              "estimatedCostUSD": {
+                "type": "number"
+              },
+              "contextWindowSize": {
+                "type": "integer"
+              },
+              "contextRemainingPercent": {
+                "type": "number"
+              },
+              "sessionCount": {
+                "type": "integer"
+              },
+              "lastActivityAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "measurement": {
+                "enum": [
+                  "serverSnapshot",
+                  "localCount",
+                  "estimated"
+                ]
+              },
+              "source": {
+                "enum": [
+                  "codexSession",
+                  "claudeSession",
+                  "statusLine",
+                  "agyUsage",
+                  "codexAppServer"
+                ]
+              }
+            },
+            "required": [
+              "measurement",
+              "source"
+            ]
+          },
+          "quota": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "bucketID": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "windowMinutes": {
+                  "type": "integer"
+                },
+                "remainingPercent": {
+                  "type": "number"
+                },
+                "remainingAmount": {
+                  "type": "number"
+                },
+                "remainingUnit": {
+                  "type": "string"
+                },
+                "resetsAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "disabled": {
+                  "type": "boolean"
+                },
+                "observedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "freshness": {
+                  "enum": [
+                    "fresh",
+                    "cached",
+                    "stale",
+                    "expired",
+                    "unknown"
+                  ]
+                },
+                "measurement": {
+                  "enum": [
+                    "serverSnapshot",
+                    "localCount",
+                    "estimated"
+                  ]
+                },
+                "source": {
+                  "enum": [
+                    "codexSession",
+                    "claudeSession",
+                    "statusLine",
+                    "agyUsage",
+                    "codexAppServer"
+                  ]
+                }
+              },
+              "required": [
+                "bucketID",
+                "label",
+                "freshness",
+                "source",
+                "measurement"
+              ]
+            }
+          }
+        },
+        "required": [
+          "domain",
+          "provider",
+          "profile",
+          "capabilities",
+          "quota"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "kind",
+    "profiles"
+  ]
+}

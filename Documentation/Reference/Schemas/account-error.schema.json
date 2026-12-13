@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Account diagnostic, version 1",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "accountError"
+    },
+    "code": {
+      "enum": [
+        1,
+        2,
+        64
+      ]
+    },
+    "message": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "busyCount": {
+      "type": "integer"
+    },
+    "coolingCount": {
+      "type": "integer"
+    },
+    "earliestRecovery": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "kind",
+    "code",
+    "message"
+  ]
+}

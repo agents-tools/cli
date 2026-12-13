@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Credential or usage action, version 1",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "kind": {
+      "enum": [
+        "credentialAction",
+        "usageAction"
+      ]
+    },
+    "domain": {
+      "enum": [
+        "cli",
+        "app"
+      ]
+    },
+    "provider": {
+      "enum": [
+        "agy",
+        "claude",
+        "codex"
+      ]
+    },
+    "profile": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+      "not": {
+        "enum": [
+          "auto",
+          "default",
+          "all",
+          "help"
+        ]
+      }
+    },
+    "action": {
+      "type": "string"
+    },
+    "outcome": {
+      "const": "success"
+    },
+    "cooldownUntil": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "shims": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "kind",
+    "action",
+    "outcome"
+  ],
+  "oneOf": [
+    {
+      "properties": {
+        "kind": {
+          "const": "credentialAction"
+        },
+        "action": {
+          "enum": [
+            "login",
+            "clear-cooldown",
+            "remove",
+            "save",
+            "use"
+          ]
+        }
+      },
+      "required": [
+        "domain",
+        "provider",
+        "profile"
+      ]
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "credentialAction"
+        },
+        "action": {
+          "enum": [
+            "cooldown"
+          ]
+        }
+      },
+      "required": [
+        "domain",
+        "provider",
+        "profile",
+        "cooldownUntil"
+      ]
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "credentialAction"
+        },
+        "action": {
+          "enum": [
+            "rollback",
+            "restore"
+          ]
+        }
+      },
+      "required": [
+        "domain",
+        "provider"
+      ]
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "credentialAction"
+        },
+        "action": {
+          "enum": [
+            "shim sync"
+          ]
+        }
+      },
+      "required": [
+        "domain",
+        "shims"
+      ]
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "usageAction"
+        },
+        "action": {
+          "enum": [
+            "refresh"
+          ]
+        }
+      },
+      "required": [
+        "domain",
+        "provider",
+        "profile"
+      ]
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "usageAction"
+        },
+        "action": {
+          "enum": [
+            "ingest"
+          ]
+        }
+      },
+      "required": [
+        "provider",
+        "profile"
+      ]
+    }
+  ]
+}

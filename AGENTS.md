@@ -6,8 +6,9 @@
 
 - Keep command parsing, terminal output, exit codes and JSON schemas here, and
   keep CLI schema types independent of core's encoded representations.
-- Keep source resolution, declarations, locks, recovery, discovery and skill
-  lifecycle behavior in agents-tools/core; use its public APIs.
+- Keep source resolution, declarations, locks, recovery, discovery, skill
+  lifecycle, provider credentials and usage in agents-tools/agents-core.
+  Use its public APIs.
 - Update `Documentation/Reference/CLI.md`, the shipped command contract, with
   every command change. The executable version lives in
   `Sources/CLI/EntryPoint.swift`.

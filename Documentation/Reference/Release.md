@@ -1,8 +1,8 @@
 # Releasing agents
 
-Release in dependency order: **agents-tools/core → agents and skill → their
+Release in dependency order: **agents-tools/agents-core → agents and skill → their
 Homebrew taps**. This checklist owns the `agents` executable release. Core owns
-its [release policy](https://github.com/agents-tools/core/blob/master/Documentation/Reference/Release.md);
+its [release policy](https://github.com/agents-tools/agents-core/blob/master/Documentation/Reference/Release.md);
 the [agents tap](https://github.com/agents-tools/homebrew-tap#readme) owns formula
 maintenance and publication. Tagging, releases, and tap publication require
 maintainer authorization.
@@ -21,7 +21,7 @@ changelog entry in the requirement's final delivery candidate.
    minor-bounded range while core is `0.x`, for example:
 
    ```swift
-   .package(url: "https://github.com/agents-tools/core.git", "0.2.3"..<"0.3.0")
+   .package(url: "https://github.com/agents-tools/agents-core.git", "0.3.8"..<"0.4.0")
    ```
 
    Use the actual released version and the next minor version with patch zero.
@@ -80,7 +80,7 @@ check of the built release binary against realistic user host configuration
 and `.build/release-validation/release/agents doctor --scope user --json`) to
 verify real-scale configuration parsing without mutating host state. Set the
 intended version explicitly. `agents`
-uses unprefixed `X.Y.Z` tags, matching agents-tools/core.
+uses unprefixed `X.Y.Z` tags, matching agents-tools/agents-core.
 
 Before using the intended version, run the guard below once with a deliberately
 different proposed version. Immediately confirm that

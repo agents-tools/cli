@@ -45,7 +45,8 @@ final class CLIFixture {
   deinit { try? FileManager.default.removeItem(at: root) }
 
   func run(
-    _ arguments: [String], directory: URL? = nil, environment overrides: [String: String] = [:]
+    _ arguments: [String], directory: URL? = nil, environment overrides: [String: String] = [:],
+    input: FileHandle = .nullDevice
   ) throws -> CLIResult {
     let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
       .deletingLastPathComponent().deletingLastPathComponent()
@@ -63,7 +64,7 @@ final class CLIFixture {
     let executable = try #require(
       candidates.first { FileManager.default.isExecutableFile(atPath: $0.path) })
     return try process(
-      executable, arguments, directory: directory ?? project, overrides: overrides)
+      executable, arguments, directory: directory ?? project, overrides: overrides, input: input)
   }
 
   @discardableResult
@@ -146,8 +147,9 @@ final class CLIFixture {
       """)
   }
 
-  private func process(
-    _ executable: URL, _ arguments: [String], directory: URL, overrides: [String: String] = [:]
+  func process(
+    _ executable: URL, _ arguments: [String], directory: URL, overrides: [String: String] = [:],
+    input: FileHandle = .nullDevice
   ) throws -> CLIResult {
     let stdout = root.appendingPathComponent("stdout")
     let stderr = root.appendingPathComponent("stderr")
@@ -164,7 +166,7 @@ final class CLIFixture {
     process.arguments = arguments
     process.currentDirectoryURL = directory
     process.environment = environment.merging(overrides) { _, override in override }
-    process.standardInput = FileHandle.nullDevice
+    process.standardInput = input
     process.standardOutput = output
     process.standardError = errors
     try process.run()

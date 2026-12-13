@@ -44,6 +44,30 @@ agents bundle import <file> --agent <agent>… [--component <entry-id>] [--scope
 agents auth check --source <selector> [--scope project|user] [--validate] [--json]
 agents auth check --host <host[:port]> [--json]
 agents auth export --source <selector> [--scope project|user]
+agents credentials list [provider] [--json]
+agents credentials status [provider] [--json]
+agents credentials doctor [provider] [--json]
+agents credentials cli login <provider> <profile> [--json]
+agents credentials cli exec <provider> [profile] [--auto] [--workdir <dir>] [--print-env|--dry-run] [--json] -- <command...>
+agents credentials cli list [provider] [--json]
+agents credentials cli status [provider] [--json]
+agents credentials cli cooldown <provider> <profile> --for <duration> [--reason <text>] [--json]
+agents credentials cli clear-cooldown <provider> <profile> [--json]
+agents credentials cli remove <provider> <profile> --yes [--json]
+agents credentials cli shim sync [--json]
+agents credentials cli init <bash|zsh>
+agents credentials cli resolve <shim> [--json]
+agents credentials app save <provider> <profile> [--force] [--hint <text>] [--json]
+agents credentials app use <provider> <profile> [--reload] [--json]
+agents credentials app rollback <provider> [--reload] [--json]
+agents credentials app restore <provider> [--reload] [--json]
+agents credentials app remove <provider> <profile> --yes [--json]
+agents credentials app list [provider] [--json]
+agents credentials app status [provider] [--json]
+agents usage [--profile <name>] [--domain <cli|app>] [--cached] [--json]
+agents usage show [provider] [--profile <name>] [--domain <cli|app>] [--cached] [--json]
+agents usage refresh <provider> <profile> [--json]
+agents usage ingest <provider> <profile> [--domain <cli|app>] [--json]
 agents cache info [--json]
 agents cache clean [--apply] [--json]
 agents cache prune [--days <nonnegative-days>] [--apply] [--json]
@@ -87,8 +111,9 @@ agents audit --file <path> --strip [--scope project|user] [--apply]
 `agents --help`, `agents skills --help`, `agents instructions --help`,
 `agents watch --help`, `agents plugins --help`, `agents manifest --help`, `agents auth --help`, and each
 command's `--help` describe their options.
-Running a group without a subcommand prints help, except `agents watch`, which
-runs `watch status` and accepts its options. `agents --version`
+Groups print help by default, with two exceptions. `agents watch` runs
+`watch status`, and `agents usage` runs `usage show`. Both accept the default
+subcommand's options. `agents --version`
 prints `agents X.Y.Z` and is available only on the root command; the version
 constant lives in `Sources/CLI/EntryPoint.swift`.
 
@@ -557,6 +582,152 @@ the same scoped selector and source policy. Core refuses ambiguous or opaque
 bindings, terminals, and file redirection. Export has no JSON mode and stores
 nothing. The pipe recipient is responsible for how it handles the value.
 
+## Provider credentials
+
+`AgentsCredentials` manages provider logins separately from package source
+authentication (`agents auth`). Providers are `agy`, `claude` and `codex`. Profile
+names contain 1–64 lowercase ASCII letters, digits or hyphens, beginning with
+a letter or digit. The names `auto`, `default`, `all` and `help` are reserved.
+
+`credentials list` and `credentials status` show profiles grouped by `app` and
+`cli`. Insert the domain before the verb to read just that section. The
+optional provider filters both domains. App status includes native login
+availability, observed active profile, last applied profile and any pending
+switch. Claude Desktop login remains unverified. CLI availability combines
+account directory readiness, lease state and cooldown. These reads and
+`credentials doctor` never create directories, reconcile shims, run a provider
+or recover transactions. App reads inspect credential metadata without
+prompting. On Linux the overview marks the app section unsupported and
+explicit app operations fail with status `unsupported` and exit 1.
+
+`credentials doctor` checks CLI storage, account files, leases and shims,
+and on macOS checks the app index, pending switches and credential metadata.
+Each section has checks with `item`, `status` (`ok`, `warning` or `error`) and
+`message`. An uninitialized CLI root is an error. A completed report with
+errors has `ok: false` and exits 1. Root `agents doctor` remains scoped to
+managed components.
+
+### CLI profiles
+
+The default root is `$HOME/.agents/credentials/cli`, falling back to the
+OS user's home when HOME is absent or empty. An absolute
+`AGENTS_CREDENTIALS_DIR` overrides the CLI root. It must be physically disjoint
+from the app root. The private root contains `profiles/<provider>/<profile>/`,
+`leases/`, `bin/`, `state.json`, `.cli.lock` and `usage-snapshots.json`.
+Private directories use mode 0700 and state files use 0600. Neither domain
+stores credentials or quota in project declarations or locks.
+
+`login` runs the native provider interactively and registers a profile after
+it writes account files. With `--json`, provider stdout goes to stderr so the
+action report has stdout to itself. Login and confirmed removal reconcile
+shims. If reconciliation fails after the profile changed, fix the directory
+and run `agents credentials cli shim sync`. CLI removal deletes the isolated
+account and registration and preserves all saved app logins.
+
+`exec` requires exactly one profile name or `--auto`. Automatic selection skips
+busy and cooling profiles and prefers the least recently used, breaking ties
+by name. An explicit name can bypass cooldown but still needs a free lease
+for a live launch. `cooldown --for` accepts a positive duration such as `90s`,
+`1h30m` or `2d`. Its optional non-secret reason tag allows 1–64 ASCII letters,
+digits, periods, underscores or hyphens. `clear-cooldown` clears both fields.
+
+Supply a command after `--` for live execution. All following arguments belong
+to the child, including `--help`, `--version` and `--json`. `--workdir` selects
+its working directory. Codex uses a private `CODEX_HOME` and file credential
+storage, Claude uses `CLAUDE_CONFIG_DIR`, and Antigravity uses a private HOME
+and `GEMINI_HOME` with file token storage. Other inherited variables can
+still reach the command. Run only trusted commands.
+
+`--print-env` and its alias `--dry-run` preview the executable, account
+directory, working directory, set variables and variable names to unset.
+Omitting the preview command selects the provider executable. Previewing
+leaves last use unchanged. Live execution and shims pass through raw child
+stdout, including ACP traffic. Shims and human-mode launches send selection
+notices to stderr. With `exec --json`, agents suppresses the notice so a
+launch failure writes a single JSON error. The child controls its own output.
+
+```sh
+agents credentials cli login codex work
+eval "$(agents credentials cli init zsh)"
+agents credentials cli resolve codex-work --json
+codex-work --help
+agents credentials cli exec codex --auto -- codex
+```
+
+`init bash` and `init zsh` print shell code that adds the shim directory to
+PATH once. If both `AGENTS_CREDENTIALS_DIR` and `HOME` are unset or empty,
+the shell code leaves PATH unchanged, including under `set -u`.
+`shim sync` installs `<provider>-auto` and registered
+`<provider>-<profile>` links pointing to the real agents executable. Bare
+provider names continue to use the native login. `resolve` previews a shim
+name without running the provider.
+
+### App logins on macOS
+
+**Switching the active macOS login also affects the default bare CLI.**
+`save` snapshots the current native login in the local Keychain. Use
+`--force` to replace an existing snapshot and `--hint` for a non-secret masked
+label. `use` applies a saved login, `rollback` recovers an interrupted switch
+or undoes the last switch, and `restore` returns to the original login.
+Close independent provider sessions first. With `--reload`, agents can quit
+and reopen a running desktop app. A pending switch requires `rollback`.
+App removal deletes only the named snapshot, preserving the active native
+login and CLI profiles. Both removal commands require `--yes`.
+
+App state, `.app.lock` and usage snapshots live in `.agents/credentials/app`
+under the OS user's canonical home on macOS. Neither HOME,
+`AGENTS_CREDENTIALS_DIR` nor XDG settings redirect that location.
+
+## Usage
+
+`agents usage` defaults to `show`. Use `agents usage show <provider>` for a
+positional provider filter. `--profile`, `--domain`, `--cached` and `--json`
+also work directly after `usage`. Read operations are offline. Normal reads
+combine persisted observations with eligible Codex and Claude CLI session
+logs. `--cached` calls the persisted-only reader and never scans JSONL.
+Rows are ordered by domain (CLI then app), provider and profile. Join on
+all three fields. Same-name profiles have independent registration-bound
+observations. A new registration cannot inherit a removed account's usage.
+
+`refresh` explicitly requests quota from the native agy or codex client for
+a CLI profile. `ingest` reads one agy or claude status line JSON object from
+stdin, limited to 256 KiB. When both domains have the name, ingestion fails
+with exit 64 until `--domain cli` or `--domain app` selects one. Each domain
+owns its own `usage-snapshots.json`.
+
+```sh
+agents usage show claude --domain cli --profile work
+agents usage ingest claude work --domain cli < status.json
+agents usage refresh codex work
+agents usage --cached --json
+```
+
+The [SwiftBar example](../../Examples/swiftbar-agents.10s.sh) requires `jq`.
+It polls status and cached usage every ten seconds. Refresh, clear cooldown
+and switch login run only when selected in the menu.
+
+### Account JSON reports
+
+All account reports have `schemaVersion: 1` and a `kind`. Times are ISO 8601
+UTC strings. Missing values are omitted. Reports exclude credential bytes,
+registration IDs, fingerprints, recovery handles and the inherited environment.
+
+| Schema | Kinds and fields |
+| --- | --- |
+| [Profiles](Schemas/credentials.schema.json) | `credentialList`, `credentialStatus` contain the selected `app` and/or `cli` sections with `profiles`. App also contains `supported` and `providers`. |
+| [Credential checks](Schemas/credential-doctor.schema.json) | `credentialDoctor` contains `ok` and both sections with `supported` and `checks`. |
+| [Launch plan](Schemas/credential-launch.schema.json) | `credentialLaunch` contains `provider`, `profile`, `source` (fixed or auto), optional `shim`, `executablePath`, `accountDirectory`, `workdir`, `env` and `unsetEnv`. |
+| [Usage](Schemas/usage.schema.json) | `usage` contains `profiles` with domain, provider, profile, capabilities, quota buckets and optional plan, local metrics and cooldown. Buckets are ordered by ID and distinguish measurement, source and freshness. |
+| [Action](Schemas/account-action.schema.json) | `credentialAction`, `usageAction` contain the action, success outcome and applicable provider, profile, domain, cooldown deadline or shim names. Ingest omits domain when inferred. |
+| [Failure](Schemas/account-error.schema.json) | `accountError` on stderr contains exit `code`, sanitized `message` and optional `status`. Exit 2 includes busy and cooling counts and the earliest recovery time when known. |
+
+With `--json`, parser and operation failures use the failure schema. A
+completed doctor report remains on stdout. Child failures retain the child
+status and streams. App transaction statuses include `conflict`, `rolled-back`,
+`recovery-required`, `uncertain-persistence`, `cleanup-failed` and
+`applied-relaunch-failed`. The latter means the login changed and the app
+needs reopening. `shim-sync-failed` indicates a committed CLI profile change.
+
 ## Download Cache
 
 Use `agents cache info` to see the cache location, store sizes and entry counts.
@@ -1016,7 +1187,7 @@ under `--ci`. Doctor skips governance when transaction recovery is pending.
 | User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
 
 A project commits its declaration and lock; the cache stays local. `agents.yaml`
-uses the [manifest format](https://github.com/agents-tools/core/blob/0.3.6/Documentation/Reference/Manifest.md),
+uses the [manifest format](https://github.com/agents-tools/agents-core/blob/0.3.8/Documentation/Reference/Manifest.md),
 a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle
@@ -1103,8 +1274,9 @@ the deployment as needed.
 
 ## Output and Exit Status
 
-Human-readable stdout is the default. Commands are non-interactive and never
-prompt; add, remove, init, and install perform their named actions immediately.
+Human-readable stdout is the default. Agents never prompts for confirmation.
+Provider login and launched commands can be interactive. Credential removal
+requires explicit confirmation with `--yes`.
 Only `update --apply` writes an update. Diagnostics and recovery notices go to
 stderr. Human paths are project-relative inside the project in project scope,
 `~/…` under HOME, and absolute otherwise. Local source IDs abbreviate HOME,
@@ -1150,9 +1322,13 @@ final newline behavior; only diagnostics go to stderr.
 | --- | --- |
 | `0` | Success, including help/version, completed plugin previews, unchanged update previews, and doctor warnings |
 | `1` | Operation failure, an applied plugin sync with a failed result, or a completed doctor report containing an error check |
+| `2` | Automatic profile selection exhausted |
+| Child status or `128 + signal` | Live credential execution and suffixed shims |
 | `64` | Invalid usage, including unknown commands, options, or invalid option combinations |
 
-Unknown commands and subcommands report `Unknown command '<name>'` and exit
+The credentials and usage groups sanitize errors and omit supplied arguments,
+even when a misplaced `--` precedes the group name.
+Elsewhere, unknown commands and subcommands report `Unknown command '<name>'` and exit
 64 even when `--help` or `-h` comes before or after the unknown name. Both
 `agents unknown --help` and `agents skills --help unknown` are usage errors.
 Command-path validation stops at `--`; leaf command positionals remain arguments.

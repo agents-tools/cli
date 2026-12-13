@@ -6,6 +6,24 @@ publication follows the [release checklist](Documentation/Reference/Release.md).
 
 ## Unreleased
 
+## 0.3.7
+
+### Added
+
+- Manage isolated CLI profiles for Antigravity, Claude Code and Codex. Launch
+  commands with a named profile or automatic selection, preview the environment,
+  set cooldowns and install suffixed shims.
+- Save and switch macOS app logins, roll back a switch or restore the original
+  login. Inspect both account domains with `credentials status` and
+  `credentials doctor`.
+- Read offline usage, poll saved observations with `--cached`, refresh supported
+  CLI quotas and ingest status lines. Includes versioned JSON reports and a
+  SwiftBar example.
+
+### Changed
+
+- Use the renamed `agents-tools/agents-core` package for shared behavior.
+
 ## [0.3.6] - 2026-12-11
 
 Built on agents-tools/core 0.3.7.

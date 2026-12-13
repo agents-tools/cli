@@ -16,13 +16,16 @@ can disagree with each other and with any CLI.
 
 - **Core owns behavior.** The `agents` CLI, the macOS GUI and the `skill` CLI
   are front ends over core and one shared state. Every GUI operation has a CLI
-  command. The GUI links core directly, and the GUI and CLI release together
-  at the same version.
+  command. The GUI links core directly. Each front end
+  has its own version and release schedule. Publish the affected core version
+  before its consumers under the
+  [family versioning policy](https://github.com/agents-tools/.github/blob/master/VERSIONING.md).
 - **No GUI-private state.** Business facts live in `agents.yaml`, the lock and
   core-managed state; the GUI keeps only interface preferences. Presets and
   collections are named groups in the manifest. Moving a setup to another
   machine means syncing `agents.yaml` and the lock and running
-  `agents install`.
+  `agents install`. Provider logins and usage stay local in separate app and
+  CLI stores managed by core.
 - **Configuration application.** The GUI shows the concrete configuration
   changes and targets; one confirmation applies them through core. Explicit
   modifying CLI commands express the same intent. External automation invokes
@@ -44,7 +47,7 @@ can disagree with each other and with any CLI.
   summarize an update and explain configuration changes. These
   features are hidden when the model is unavailable and can be turned off.
 - **The `skill` CLI** remains the skills-only entry point over the same core
-  and state, released on the same core version.
+  and state.
 - **The GUI** lives in its own repository in the agents-tools organization and
   ships as a notarized Homebrew cask.
 - **Usage guidance.** A skill published by the agents-tools organization
@@ -79,5 +82,5 @@ can disagree with each other and with any CLI.
 - Accepted by the repository owner (showxu) on 2026-10-28.
 - Product scope: [Product Scope](ProductScope.md)
 - Configuration application clarified by the owner on 2026-11-06:
-  [Configuration Application](https://github.com/agents-tools/core/blob/19be46f3c38efbd32bb95ae33649d1b141b7efe6/Documentation/Decisions/ConfigurationApplication.md)
+  [Configuration Application](https://github.com/agents-tools/agents-core/blob/19be46f3c38efbd32bb95ae33649d1b141b7efe6/Documentation/Decisions/ConfigurationApplication.md)
 - Current architecture: [Architecture](../Architecture/README.md)
