@@ -209,11 +209,11 @@ enum Terminal {
     }
   }
 
-  static func json(_ value: some Encodable) throws {
+  static func json(_ value: some Encodable, to stream: FileHandle = .standardOutput) throws {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
     let data = try encoder.encode(value)
-    FileHandle.standardOutput.write(data + Data("\n".utf8))
+    stream.write(data + Data("\n".utf8))
   }
 
   static func available(_ skills: [Skill]) {

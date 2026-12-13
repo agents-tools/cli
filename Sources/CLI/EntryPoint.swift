@@ -1,15 +1,17 @@
 import AgentsCore
+import AgentsCredentials
 import ArgumentParser
 import Foundation
 
 #if canImport(Darwin)
   import Darwin
+  import MachO
 #else
   import Glibc
 #endif
 
 enum BuildInfo {
-  static let version = "0.3.6"
+  static let version = "0.3.7"
 }
 
 struct Agents: ParsableCommand {
@@ -30,6 +32,7 @@ struct Agents: ParsableCommand {
       Skills.self, InstructionsCommand.self, Watch.self, Manifest.self, Install.self, Update.self,
       Doctor.self, ComponentsCommand.self, ImportCommand.self, MCPCommand.self, BundleCommand.self,
       MarketplaceCommand.self, AuthCommand.self, CacheCommand.self, PolicyCommand.self,
+      CredentialsCommand.self, UsageCommand.self,
       AuditCommand.self, ExportPatchCommand.self, LifecycleCommand.self, PluginsCommand.self,
     ]
   )
@@ -54,11 +57,26 @@ struct Skills: ParsableCommand {
 enum EntryPoint {
   static func main() async {
     ProcessLimits.raiseOpenFileLimit()
+    let arguments = Array(CommandLine.arguments.dropFirst())
+    if let shim = ShimManager.parseInvocationName(CommandLine.arguments[0]) {
+      do {
+        try CredentialLaunch.run(
+          provider: shim.provider, requested: shim.request,
+          command: [shim.provider.rawValue] + arguments)
+      } catch let code as ExitCode {
+        exit(code.rawValue)
+      } catch {
+        exit(AccountFailure(error).report(json: false))
+      }
+      return
+    }
+
+    let options = arguments.prefix { $0 != "--" }
+    let group = options.first { !$0.hasPrefix("-") && $0 != "help" }
+    let sensitive = group == "credentials" || group == "usage"
     var command: any ParsableCommand
     do {
-      let arguments = Array(CommandLine.arguments.dropFirst())
       try validateCommandPath(arguments)
-      let options = arguments.prefix { $0 != "--" }
       if options.contains("--version"), options.contains(where: { !$0.hasPrefix("-") }) {
         throw ValidationError("--version is only available on 'agents'")
       }
@@ -68,6 +86,9 @@ enum EntryPoint {
       if code == .success {
         print(Agents.fullMessage(for: error))
         return
+      }
+      if sensitive {
+        exit(AccountFailure.invalidArguments.report(json: options.contains("--json")))
       }
       Terminal.error(
         Agents.message(for: error), remedy: "Run 'agents --help' for usage.")
@@ -88,10 +109,28 @@ enum EntryPoint {
       if let code = error as? ExitCode {
         exit(code.rawValue)
       }
+      if sensitive {
+        exit(AccountFailure(error).report(json: options.contains("--json")))
+      }
       Terminal.error(
         Terminal.failureMessage(error), remedy: Terminal.failureRemedy(error, command: command))
       exit(1)
     }
+  }
+
+  static func executablePath() throws -> String {
+    #if os(macOS)
+      var count: UInt32 = 0
+      _ = _NSGetExecutablePath(nil, &count)
+      var bytes = [CChar](repeating: 0, count: Int(count))
+      guard _NSGetExecutablePath(&bytes, &count) == 0 else {
+        throw CredentialError.nativeExecutableUnavailable
+      }
+      let path = bytes.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
+    #else
+      let path = try FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe")
+    #endif
+    return URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
   }
 
   private static func validateCommandPath(_ arguments: [String]) throws {

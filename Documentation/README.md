@@ -16,7 +16,10 @@ This directory indexes repository-native documentation for `agents-tools/cli`.
   exposed by `agents manifest dump --json`.
 - [JSON schemas](Reference/Schemas/): machine-readable schemas for component,
   skill and instruction lists, update previews, watch status and diffs,
-  installation, doctor, import previews and explicit MCP tests.
+  installation, doctor, import previews, explicit MCP tests, provider credentials
+  and usage.
+- [SwiftBar example](../Examples/swiftbar-agents.10s.sh) for cached usage and
+  provider status.
 - [Release checklist](Reference/Release.md): prepare and verify release commits,
   publish signed tags, and validate the Homebrew formula.
 - [Terminal demo maintenance](Reference/TerminalDemo.md): review CI recording
@@ -35,7 +38,7 @@ fonts and catalog.
 
 The package manifest owns target and dependency configuration. Shared lifecycle
 architecture is documented in
-[core](https://github.com/agents-tools/core/tree/master/Documentation/Architecture).
-Its [command proposal](https://github.com/agents-tools/core/blob/master/Documentation/Proposals/AgentInstructions.md)
+[agents-core](https://github.com/agents-tools/agents-core/tree/master/Documentation/Architecture).
+Its [command proposal](https://github.com/agents-tools/agents-core/blob/master/Documentation/Proposals/AgentInstructions.md)
 describes the broader command design; the CLI reference describes the implemented
 surface in this repository.
