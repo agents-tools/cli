@@ -48,6 +48,8 @@ struct AccountFailure: Encodable, Error {
       case .invalidProfileName, .invalidDuration, .invalidCooldownReason:
         self.init(issue.localizedDescription, code: 64)
       case .profileBusy: self.init("The profile is in use.")
+      case .registrationChanged:
+        self.init("The profile registration changed. Refresh the list and retry.")
       case .unknownProfile: self.init("The profile is not registered.")
       case .invalidCommand: self.init("Check the executable and working directory.", code: 64)
       case .filesystem: self.init("Could not access credential files or start the command.")

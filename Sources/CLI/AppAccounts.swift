@@ -11,6 +11,14 @@ protocol AppAccountBackend: Sendable {
 }
 
 extension AppCredentialOperations: AppAccountBackend {
+  func change(_ provider: ProviderID, _ change: AppChange, reload: Bool) throws {
+    try self.change(provider, change, reload: reload, expectedRegistrationID: nil)
+  }
+
+  func remove(_ provider: ProviderID, profile: String) throws {
+    try remove(provider, profile: profile, expectedRegistrationID: nil)
+  }
+
   func overview(_ provider: ProviderID?) throws -> CredentialReport.AppSection {
     let report = try status(provider: provider)
     return .init(
