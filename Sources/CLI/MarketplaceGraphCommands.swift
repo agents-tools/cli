@@ -90,6 +90,15 @@ struct ResolveMarketPackages: ParsableCommand {
   @OptionGroup var location: ScopeOptions
   @Flag(help: "Print the versioned JSON resolution.") var json = false
 
+  func validate() throws {
+    let requirement = try version.requirement()
+    if package != nil {
+      try source.validateSelection()
+    } else if source.specified || requirement != nil || alias != nil {
+      throw ValidationError("Catalog, release requirement and alias options need a package name")
+    }
+  }
+
   func run() throws {
     let scope = location.scope
     let requirement = try version.requirement()
@@ -112,9 +121,6 @@ struct ResolveMarketPackages: ParsableCommand {
           name: alias ?? package, catalog: registration.origin, package: package,
           requirement: constraint))
     } else {
-      guard !source.specified, requirement == nil, alias == nil else {
-        throw ValidationError("Catalog, release requirement and alias options need a package name")
-      }
       request = .reconcile
     }
     let result = try MarketplaceOperations.resolve(request, scope: scope, hostedAccess: access)
@@ -157,7 +163,7 @@ struct MarketplaceDependencies: ParsableCommand {
 struct MarketplaceWhy: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "why", abstract: "Show which roots and packages require a locked package.")
-  @Argument(help: "Package name as shown by marketplace deps.") var package: String
+  @Argument(help: "Package name as shown by package deps.") var package: String
   @OptionGroup var location: ScopeOptions
 
   func run() throws {

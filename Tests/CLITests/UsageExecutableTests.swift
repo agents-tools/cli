@@ -7,6 +7,18 @@ import Testing
 @testable import CLI
 
 struct UsageExecutableTests {
+  @Test func appRefreshIsUnavailableBeforeReadingCredentialStorage() throws {
+    let fixture = try CLIFixture()
+    let result = try fixture.run(
+      ["usage", "--domain", "app", "--latest", "--json"],
+      environment: ["AGENTS_CREDENTIALS_DIR": "invalid-relative-root"])
+    #expect(result.status == 1 && result.stdout.isEmpty)
+    let error = try #require(
+      JSONSerialization.jsonObject(with: Data(result.stderr.utf8)) as? [String: Any])
+    #expect(error["kind"] as? String == "accountError" && error["code"] as? Int == 1)
+    #expect(error["message"] as? String == "Live refresh is unavailable for app credentials.")
+  }
+
   @Test func cachedReportSkipsSessions() throws {
     let fixture = try CLIFixture()
     try fixture.provider("claude", script: providerAuthenticationScript(.claude))

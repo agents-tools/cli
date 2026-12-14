@@ -135,7 +135,9 @@ struct CredentialExecutableTests {
     let exec = ["exec", provider, "work", "--json", "--workdir", fixture.source.path, "--"]
     let live = try fixture.cli(exec + ["./" + provider, "--version", "--", payload])
     #expect(live.status == 0 && live.stdout == payload && live.stderr.isEmpty)
-    let forwarded = try fixture.cli(["exec", provider, "work", "--", provider, "--json"])
+    let forwarded = try fixture.cli([
+      "exec", provider, "work", "--", provider, "doctor", "--source", "child", "--json",
+    ])
     #expect(forwarded.status == 0 && forwarded.stdout == "--json")
     #expect(forwarded.stderr == "[agents] selected provider=\(provider) profile=work\n")
     #expect(try fixture.cli(exec + ["/bin/sh", "-c", "exit 37"]).status == 37)
@@ -266,6 +268,7 @@ struct CredentialExecutableTests {
       ["--", "credentials", "app", "save", "agy", "work", "--hint", token],
       ["--", "usage", "ingest", "agy", token],
       ["--hint", token, "credentials", "app", "save", "agy", "work"],
+      ["--profile", "install", "--hint", token, "credentials", "app", "save", "agy", "work"],
       ["--profile", token, "usage", "--cached"],
       ["credentials", token], ["help", "credentials", "cli", token],
       ["credentials", "status", token], ["credentials", "cli", "list", "--" + token],
@@ -288,7 +291,10 @@ struct CredentialExecutableTests {
           let object = try #require(
             JSONSerialization.jsonObject(with: Data(result.stderr.utf8)) as? [String: Any])
           #expect(
-            object["schemaVersion"] as? Int == 1 && object["kind"] as? String == "accountError")
+            object["schemaVersion"] as? Int == 1 && object["kind"] as? String == "accountError"
+              && object["code"] as? Int == 64)
+        } else {
+          #expect(result.stderr.hasPrefix("Error: "))
         }
       }
     }

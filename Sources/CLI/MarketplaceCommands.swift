@@ -53,7 +53,6 @@ struct CatalogOriginOptions: ParsableArguments {
     }
     return origin
   }
-
 }
 
 struct CatalogOptions: ParsableArguments {
@@ -62,9 +61,13 @@ struct CatalogOptions: ParsableArguments {
 
   var specified: Bool { catalog != nil || explicit.specified }
 
-  func validate() throws {
-    if catalog != nil && explicit.specified {
-      throw ValidationError("--catalog cannot be combined with an explicit catalog address")
+  func validateSelection() throws {
+    if catalog != nil {
+      if explicit.specified {
+        throw ValidationError("--catalog cannot be combined with an explicit catalog address")
+      }
+    } else {
+      _ = try explicit.origin()
     }
   }
 
@@ -120,6 +123,9 @@ struct RegisterMarketplace: ParsableCommand {
   @Argument var name: String
   @OptionGroup var source: CatalogOriginOptions
   @OptionGroup var location: ScopeOptions
+
+  func validate() throws { _ = try source.origin() }
+
   func run() throws {
     try MarketplaceDirectory.register(
       MarketplaceRegistration(name: name, origin: source.origin()), scope: location.scope)
@@ -158,6 +164,8 @@ struct SearchMarketplace: ParsableCommand {
   @Argument(help: "Optional package name or summary text.") var query: String?
   @OptionGroup var source: CatalogOptions
 
+  func validate() throws { try source.validateSelection() }
+
   func run() throws {
     let catalog = try MarketplaceOperations.browse(
       source.registration(in: location.scope), scope: location.scope, hostedAccess: hosted.access())
@@ -177,6 +185,8 @@ struct VerifyMarketplace: ParsableCommand {
   @OptionGroup var hosted: HostedAccessOptions
   @OptionGroup var location: ScopeOptions
   @OptionGroup var source: CatalogOptions
+
+  func validate() throws { try source.validateSelection() }
 
   func run() throws {
     let catalog = try MarketplaceOperations.verifyCatalog(
@@ -203,6 +213,7 @@ struct PublishPackage: ParsableCommand {
     guard (directory != nil) != (catalog != nil) else {
       throw ValidationError("Choose either --directory or --catalog")
     }
+    if let directory { _ = try MarketplaceOrigin(kind: .directory, location: directory) }
   }
 
   func run() throws {
@@ -413,6 +424,7 @@ struct InstallMarketPackage: AsyncParsableCommand {
   @OptionGroup var bindings: BindingOptions
 
   func validate() throws {
+    try source.validateSelection()
     try bindings.validateDeployment(lockOnly: lockOnly)
     if lockOnly && replace { throw ValidationError("--replace applies during deployment") }
     if metadataOnly {

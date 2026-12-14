@@ -476,12 +476,28 @@ private struct MarketplaceFixture {
 }
 
 extension MarketplaceExecutableTests {
+  @Test func reconciliationDoesNotRequireACatalog() throws {
+    let fixture = try CLIFixture()
+    let report = try fixture.success(["package", "resolve", "--json"]).json()
+    #expect((report["roots"] as? [Any])?.isEmpty == true)
+    #expect(!FileManager.default.fileExists(atPath: fixture.state("").path))
+  }
+
   @Test(arguments: [
     ["package", "catalog", "add", "team", "--directory", ".", "--ref", "main"],
     [
       "package", "catalog", "add", "team", "--index", "https://example.invalid/index.json",
       "--subpath", "catalog",
     ],
+    ["package", "catalog", "add", "team"],
+    ["package", "catalog", "verify", "--git", "x", "--directory", "x"],
+    ["package", "catalog", "verify", "--index", "http://example.invalid/index.json"],
+    ["package", "catalog", "search", "--ref", "main", "--directory", "."],
+    ["package", "catalog", "search", "--directory", "https://example.invalid/catalog"],
+    ["package", "catalog", "search"],
+    ["package", "install", "tools", "--metadata-only"],
+    ["package", "resolve", "tools"],
+    ["package", "resolve", "--directory", "."],
     ["package", "catalog", "search", "--catalog", "team", "--directory", "."],
     ["package", "catalog", "publish", "team.bundle", "--git", "example.invalid/team"],
     ["package", "bundle", "pack", "--publish-to", "."],
@@ -499,7 +515,7 @@ extension MarketplaceExecutableTests {
   func incompatiblePackageOptionsFailBeforeWriting(arguments: [String]) throws {
     let fixture = try CLIFixture()
     let result = try fixture.run(arguments)
-    #expect(result.status != 0 && result.stdout.isEmpty, "\(arguments)")
+    #expect(result.status == 64 && result.stdout.isEmpty, "\(arguments): \(result.stderr)")
     #expect(!FileManager.default.fileExists(atPath: fixture.state("").path))
   }
 }

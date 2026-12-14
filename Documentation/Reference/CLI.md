@@ -690,9 +690,11 @@ profile. Join on all three fields. Same-name profiles have independent
 registration-bound observations. A new registration starts with its own data.
 
 `--latest` requests official quota for matching Antigravity and Codex CLI
-profiles with refresh support. A specific filter with no eligible profiles
-exits 1. An unfiltered report includes offline data for profiles without
-refresh support, even when there are no eligible profiles. Each attempted refresh saves its successful result independently.
+profiles with refresh support. An explicit `--domain app` request reports
+that live refresh is unavailable and exits 1. Other specific filters with
+no eligible profiles also exit 1. An unfiltered report includes offline data
+for profiles without refresh support, even when there are no eligible
+profiles. Each successful refresh saves its result independently.
 The command then reports all matching rows and exits 1 if any attempt failed.
 An older quota observation can remain visible after a failed attempt.
 `--cached` and `--latest` are mutually exclusive.
@@ -1287,9 +1289,9 @@ the deployment as needed.
 
 ## Output and Exit Status
 
-Human-readable stdout is the default. Agents never prompts for confirmation.
-Provider login and launched commands can be interactive. Credential removal
-requires explicit confirmation with `--yes`.
+Human-readable stdout is the default. Interactive `lifecycle trust --apply`
+prompts for confirmation. Provider login and launched commands can also be
+interactive. Credential removal requires explicit confirmation with `--yes`.
 Only `update --apply` writes an update. Diagnostics and recovery notices go to
 stderr. Human paths are project-relative inside the project in project scope,
 `~/…` under HOME, and absolute otherwise. Local source IDs abbreviate HOME,

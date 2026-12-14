@@ -144,7 +144,8 @@ uses a versioned YAML mapping. `agents manifest` summarizes local declarations.
 Add `--json` for the manifest object and source locations.
 
 Project scope is the default and uses the current directory. User scope is
-selected with `--scope user`. Agents never prompts for confirmation. Provider login can be interactive.
+selected with `--scope user`. Interactive `agents lifecycle trust --apply`
+prompts for confirmation. Provider login can also be interactive.
 
 `watch` subscribes to sources without installing content, reports upstream
 changes since the last `watch seen`, and previews file differences. Removing a

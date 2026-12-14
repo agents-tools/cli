@@ -93,22 +93,13 @@ enum EntryPoint {
     let options = arguments.prefix { $0 != "--" }
     let path = arguments.drop { $0.hasPrefix("-") || $0 == "help" }
     let commandOptions = path.prefix { $0 != "--" }
-    // A misplaced root option can put its value before the sensitive command.
-    let knownCommand = Agents.configuration.subcommands.contains {
-      $0.configuration.commandName == path.first
+    let accountCommand = path.first == "credentials" || path.first == "usage"
+    let hasSourceOptions = arguments.contains { option in
+      let name = option.prefix { $0 != "=" }
+      return name == "--source" || name == "--host"
     }
-    let candidates = knownCommand ? path.prefix(1) : path
-    let sourceDiagnostic =
-      candidates.contains("doctor")
-      && arguments.contains { option in
-        let name = option.prefix { $0 != "=" }
-        return name == "--source" || name == "--host"
-      }
-    let sensitive =
-      candidates.contains("credentials") || candidates.contains("usage") || sourceDiagnostic
     let diagnosticJSON = options.contains("--json") || commandOptions.contains("--json")
-    let remedy =
-      sourceDiagnostic ? "Run 'agents doctor --help' for source credential diagnostics." : nil
+    let sourceRemedy = "Run 'agents doctor --help' for source credential diagnostics."
     var command: any ParsableCommand
     do {
       try validateCommandPath(arguments)
@@ -122,12 +113,14 @@ enum EntryPoint {
         print(Agents.fullMessage(for: error))
         return
       }
-      if sensitive {
-        let failure =
-          sourceDiagnostic
-          ? AccountFailure("Invalid source credential arguments.", code: 64)
-          : .invalidArguments
-        exit(failure.report(json: diagnosticJSON, remedy: remedy))
+      // On a parse failure, a command-like token can be the value of a misplaced option.
+      let sourceDiagnostic = !accountCommand && hasSourceOptions && arguments.contains("doctor")
+      if sourceDiagnostic {
+        let failure = AccountFailure("Invalid source credential arguments.", code: 64)
+        exit(failure.report(json: diagnosticJSON, remedy: sourceRemedy))
+      }
+      if arguments.contains("credentials") || arguments.contains("usage") {
+        exit(AccountFailure.invalidArguments.report(json: diagnosticJSON))
       }
       Terminal.error(
         Agents.message(for: error), remedy: "Run 'agents --help' for usage.")
@@ -148,12 +141,12 @@ enum EntryPoint {
       if let code = error as? ExitCode {
         exit(code.rawValue)
       }
-      if sensitive {
-        let failure =
-          sourceDiagnostic
-          ? AccountFailure("Could not inspect source credentials.")
-          : AccountFailure(error)
-        exit(failure.report(json: diagnosticJSON, remedy: remedy))
+      if let doctor = command as? Doctor, doctor.source != nil || doctor.host != nil {
+        let failure = AccountFailure("Could not inspect source credentials.")
+        exit(failure.report(json: doctor.json, remedy: sourceRemedy))
+      }
+      if accountCommand {
+        exit(AccountFailure(error).report(json: diagnosticJSON))
       }
       Terminal.error(
         Terminal.failureMessage(error), remedy: Terminal.failureRemedy(error, command: command))

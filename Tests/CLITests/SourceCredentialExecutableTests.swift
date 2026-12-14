@@ -77,6 +77,25 @@ struct SourceCredentialExecutableTests {
     }
   }
 
+  @Test(arguments: [false, true])
+  func misplacedRootValueDoesNotExposeSourceSelector(json: Bool) throws {
+    let fixture = try CLIFixture()
+    let secret = "private-sentinel"
+    let result = try fixture.run(
+      ["--root", "install", "--source", "https://\(secret)@example.invalid/team.git", "doctor"]
+        + (json ? ["--json"] : []))
+
+    #expect(result.status == 64 && result.stdout.isEmpty)
+    #expect(!result.stderr.contains(secret))
+    if json {
+      let error = try #require(
+        JSONSerialization.jsonObject(with: Data(result.stderr.utf8)) as? [String: Any])
+      #expect(error["kind"] as? String == "accountError" && error["code"] as? Int == 64)
+    } else {
+      #expect(result.stderr.contains("Invalid source credential arguments."))
+    }
+  }
+
   @Test func secretBearingSelectorsAndAuthoritiesAreRedacted() throws {
     let fixture = try CLIFixture()
     let secret = "private-sentinel"

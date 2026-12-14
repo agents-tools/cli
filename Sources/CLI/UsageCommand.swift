@@ -29,9 +29,12 @@ struct UsageCommand: ParsableCommand {
     }
 
     func run() throws {
-      let usage = try UsageOperations(credentials: CLIAccounts.operations())
       let provider = provider?.id
       let domain = domain?.value
+      if latest && domain == .app {
+        throw AccountFailure("Live refresh is unavailable for app credentials.")
+      }
+      let usage = try UsageOperations(credentials: CLIAccounts.operations())
       if cached {
         let rows = try usage.cachedReport(provider: provider, profile: profile, domain: domain)
         return try UsageReport(rows).render(json: output.json)
