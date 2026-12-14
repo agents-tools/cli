@@ -406,7 +406,7 @@ struct CheckItem: Encodable {
           .init(
             kind: "marketplace", id: "pending-deployment", status: "error",
             message: "Package lock " + pending.digest
-              + " awaits deployment. Review it with 'agents marketplace deploy'.",
+              + " awaits deployment. Review it with 'agents package deploy'.",
             path: nil)
         ]
       } ?? []

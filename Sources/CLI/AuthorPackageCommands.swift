@@ -31,7 +31,8 @@ struct PackAuthorProject: ParsableCommand {
       throw ValidationError("Choose --output or --publish-to")
     }
     if publishTo != nil && reviewedDigest == nil {
-      throw ValidationError("Run bundle pack, then supply its digest with --reviewed-digest")
+      throw ValidationError(
+        "Run agents package bundle pack, then supply its digest with --reviewed-digest")
     }
   }
 
@@ -63,7 +64,8 @@ struct PackAuthorProject: ParsableCommand {
 
 struct ExportNativePlugin: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "plugin", abstract: "Preview or export a native plugin from the author project.")
+    commandName: "export-plugin",
+    abstract: "Preview or export a native plugin from the author project.")
   @Option(help: "Native client format.") var target: String
   @Option(help: "Generate a one-plugin marketplace with this name.") var marketplace: String?
   @Option(help: "Category for a Codex marketplace listing.") var category: String?

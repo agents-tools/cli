@@ -6,7 +6,8 @@ struct MarketplaceExecutableTests {
     let fixture = try CLIFixture()
     let project = fixture.root.appendingPathComponent("author")
     try fixture.success([
-      "bundle", "init", project.path, "--name", "team-tools", "--package-version", "1.0.0",
+      "package", "bundle", "init", project.path, "--name", "team-tools", "--package-version",
+      "1.0.0",
     ])
     let spec = project.appendingPathComponent("author-package.json")
     var document = try #require(
@@ -18,7 +19,9 @@ struct MarketplaceExecutableTests {
     try JSONSerialization.data(withJSONObject: document).write(to: spec)
 
     let output = fixture.root.appendingPathComponent("distribution")
-    let command = ["bundle", "plugin", "--target", "codex", "--marketplace", "team"]
+    let command = [
+      "package", "bundle", "export-plugin", "--target", "codex", "--marketplace", "team",
+    ]
     let missing = try fixture.run(command + ["--output", output.path], directory: project)
     #expect(missing.status != 0 && missing.stderr.contains("--category"))
     #expect(!FileManager.default.fileExists(atPath: output.path))
@@ -35,17 +38,17 @@ struct MarketplaceExecutableTests {
     let fixture = try CLIFixture()
     let author = fixture.root.appendingPathComponent("author")
     try fixture.success([
-      "bundle", "init", author.path, "--name", "team-kit", "--package-version", "1.0.0",
+      "package", "bundle", "init", author.path, "--name", "team-kit", "--package-version", "1.0.0",
     ])
     let archive = fixture.root.appendingPathComponent("team.agentsbundle")
-    try fixture.success(["bundle", "pack", "--output", archive.path], directory: author)
+    try fixture.success(["package", "bundle", "pack", "--output", archive.path], directory: author)
     let catalog = fixture.root.appendingPathComponent("catalog")
     try FileManager.default.createDirectory(at: catalog, withIntermediateDirectories: false)
 
     let rule = fixture.root.appendingPathComponent("source-policy.yaml")
     try Data("version: 1\nallow: [inline]\n".utf8).write(to: rule)
-    try fixture.success(["policy", "set", rule.path, "--scope", "project", "--apply"])
-    let publish = ["marketplace", "publish", archive.path, "--directory", catalog.path]
+    try fixture.success(["policy", "source", "set", rule.path, "--scope", "project", "--apply"])
+    let publish = ["package", "catalog", "publish", archive.path, "--directory", catalog.path]
     let denied = try fixture.run(publish + ["--scope", "project"])
     #expect(denied.status != 0 && denied.stderr.contains("project"))
     #expect(try FileManager.default.contentsOfDirectory(atPath: catalog.path).isEmpty)
@@ -72,7 +75,7 @@ struct MarketplaceExecutableTests {
     let fm = FileManager.default
     let source = ["--catalog", "team"]
     let discovery = try fixture.success(
-      ["marketplace", "resolve", "starter", "--json"] + source, directory: project
+      ["package", "resolve", "starter", "--json"] + source, directory: project
     ).json()
     let nodes = try #require(discovery["nodes"] as? [[String: Any]])
     let shared = try #require(nodes.first { nodePackage($0) == "shared" })
@@ -82,7 +85,7 @@ struct MarketplaceExecutableTests {
     #expect(!fm.fileExists(atPath: state.path))
 
     let ordinaryPreview = try fixture.success(
-      ["marketplace", "install", "starter", "--agent", "codex", "--json"] + source,
+      ["package", "install", "starter", "--agent", "codex", "--json"] + source,
       directory: project
     ).json()
     let ordinaryResolution = try #require(ordinaryPreview["resolution"] as? [String: Any])
@@ -93,7 +96,7 @@ struct MarketplaceExecutableTests {
     #expect(ordinarySelections.map { $0["package"] as? String } == ["starter", "starter"])
     let invalid = try fixture.run(
       [
-        "marketplace", "install", "starter", "--agent", "codex", "--requirement", "9.0.0",
+        "package", "install", "starter", "--agent", "codex", "--requirement", "9.0.0",
         "--apply",
       ]
         + source, directory: project)
@@ -101,7 +104,7 @@ struct MarketplaceExecutableTests {
     #expect(!fm.fileExists(atPath: state.path))
 
     let add =
-      ["marketplace", "install", "starter", "--alias", "base"] + source + [
+      ["package", "install", "starter", "--alias", "base"] + source + [
         "--requirement", "major:1.0.0",
         "--agent", "codex", "--member", "starter/mcpServer/relay", "--member", "shared/skills/scan",
       ]
@@ -120,15 +123,15 @@ struct MarketplaceExecutableTests {
     #expect(!fm.fileExists(atPath: claude.path))
     #expect(try String(contentsOfFile: nativeConfig, encoding: .utf8).contains("relay"))
     try fixture.success(
-      ["marketplace", "install", "extension", "--alias", "extra", "--apply"] + source + [
+      ["package", "install", "extension", "--alias", "extra", "--apply"] + source + [
         "--agent", "claude-code", "--member", "shared/skills/scan",
       ], directory: project)
     #expect(fm.fileExists(atPath: claude.path))
 
-    let installed = try fixture.success(["marketplace", "installed"], directory: project)
+    let installed = try fixture.success(["package", "list"], directory: project)
     #expect(installed.stdout.contains("base  starter  1.0.0"))
     #expect(installed.stdout.contains("extra  extension  1.0.0"))
-    let why = try fixture.success(["marketplace", "why", "shared"], directory: project)
+    let why = try fixture.success(["package", "why", "shared"], directory: project)
     #expect(why.stdout.contains("Required by root base"))
     #expect(why.stdout.contains("Required by root extra"))
     #expect(why.stdout.contains("major:1.0.0"))
@@ -145,19 +148,19 @@ struct MarketplaceExecutableTests {
 
     let shadow = try market.consumer("shadow-catalog")
     try fixture.success(
-      ["marketplace", "register", "team", "--directory", shadow.path], directory: project)
+      ["package", "catalog", "add", "team", "--directory", shadow.path], directory: project)
     let rebound = try fixture.run(add + ["--apply"], directory: project)
     #expect(rebound.status != 0)
     #expect(try Data(contentsOf: lock) == previousLock)
-    try fixture.success(["marketplace", "unregister", "team"], directory: project)
+    try fixture.success(["package", "catalog", "remove", "team"], directory: project)
 
     let updatedAuthor = try CLIFixture()
     let updatedMarket = try MarketplaceFixture(
       updatedAuthor, catalog: market.directory, skillBody: "Upgraded scan contents")
     try updatedMarket.publish("shared", version: "1.1.0", members: ["scan"])
-    let outdated = try fixture.success(["marketplace", "outdated", "base"], directory: project)
+    let outdated = try fixture.success(["package", "outdated", "base"], directory: project)
     #expect(outdated.stdout.contains("locked 1.0.0  eligible 1.1.0  latest 2.0.0"))
-    let upgrade = ["marketplace", "upgrade", "base"]
+    let upgrade = ["package", "upgrade", "base"]
     let proposed = try fixture.success(upgrade + ["--json"], directory: project).json()
     #expect(proposed["affectedRoots"] as? [String] == ["base", "extra"])
     #expect(try Data(contentsOf: lock) == previousLock)
@@ -169,23 +172,23 @@ struct MarketplaceExecutableTests {
     try fm.removeItem(at: market.directory)
     try fm.removeItem(at: fixture.source)
     try fm.removeItem(at: updatedAuthor.source)
-    let deps = try fixture.success(["marketplace", "deps"], directory: project)
+    let deps = try fixture.success(["package", "deps"], directory: project)
     #expect(deps.stdout.contains("shared  locked 1.1.0"))
     try coldFixture.success(["install"])
     #expect(try Data(contentsOf: coldLock) == previousLock)
     #expect(
       try Data(contentsOf: cold.appendingPathComponent(".agents/skills/scan/SKILL.md"))
         == originalSkill)
-    try fixture.success(["marketplace", "remove", "base", "--apply"], directory: project)
+    try fixture.success(["package", "remove", "base", "--apply"], directory: project)
     #expect(!fm.fileExists(atPath: codex.path))
     #expect(fm.fileExists(atPath: claude.path))
     if fm.fileExists(atPath: nativeConfig) {
       #expect(!(try String(contentsOfFile: nativeConfig, encoding: .utf8).contains("relay")))
     }
-    try fixture.success(["marketplace", "remove", "extra", "--apply"], directory: project)
+    try fixture.success(["package", "remove", "extra", "--apply"], directory: project)
     #expect(!fm.fileExists(atPath: claude.path))
     #expect(
-      try fixture.success(["marketplace", "installed"], directory: project).stdout
+      try fixture.success(["package", "list"], directory: project).stdout
         .contains("No marketplace packages installed."))
   }
 
@@ -194,10 +197,10 @@ struct MarketplaceExecutableTests {
     let market = try MarketplaceFixture(fixture)
     try market.publish("toolkit", version: "1.0.0", members: ["scan"])
     let project = try market.consumer("metadata")
-    let install = ["marketplace", "install", "toolkit", "--catalog", "team"]
+    let install = ["package", "install", "toolkit", "--catalog", "team"]
     let skill = project.appendingPathComponent(".agents/skills/scan/SKILL.md")
     try fixture.success(install + ["--metadata-only", "--apply"], directory: project)
-    let deps = try fixture.success(["marketplace", "deps"], directory: project)
+    let deps = try fixture.success(["package", "deps"], directory: project)
     #expect(deps.stdout.contains("toolkit  locked 1.0.0"))
     #expect(!FileManager.default.fileExists(atPath: skill.path))
     try fixture.success(install + ["--agent", "codex", "--apply"], directory: project)
@@ -210,7 +213,7 @@ struct MarketplaceExecutableTests {
     try market.publish("toolkit", version: "1.0.0", members: ["scan", "relay"])
     let project = try market.consumer("legacy")
     let install = [
-      "marketplace", "install", "toolkit", "--catalog", "team", "--agent", "codex",
+      "package", "install", "toolkit", "--catalog", "team", "--agent", "codex",
       "--package-version", "1.0.0",
     ]
     let preview = try fixture.success(install + ["--json"], directory: project).json()
@@ -222,18 +225,18 @@ struct MarketplaceExecutableTests {
     try fixture.success(install + ["--apply"], directory: project)
     #expect(FileManager.default.fileExists(atPath: native))
     try market.publish("toolkit", version: "2.0.0", members: ["scan", "relay"])
-    try fixture.success(["marketplace", "upgrade", "toolkit", "--apply"], directory: project)
-    let installed = try fixture.success(["marketplace", "installed"], directory: project)
+    try fixture.success(["package", "upgrade", "toolkit", "--apply"], directory: project)
+    let installed = try fixture.success(["package", "list"], directory: project)
     #expect(installed.stdout.contains("toolkit  toolkit  2.0.0"))
     try market.publish("library", version: "1.0.0", members: ["scan"])
     try market.publish(
       "toolkit", version: "3.0.0", members: ["scan", "relay"], dependencies: ["library@1.0.0"])
-    try fixture.success(["marketplace", "upgrade", "toolkit", "--apply"], directory: project)
-    let deps = try fixture.success(["marketplace", "deps"], directory: project)
+    try fixture.success(["package", "upgrade", "toolkit", "--apply"], directory: project)
+    let deps = try fixture.success(["package", "deps"], directory: project)
     #expect(deps.stdout.contains("toolkit  locked 3.0.0"))
     #expect(deps.stdout.contains("library  locked 1.0.0"))
     #expect(try String(contentsOfFile: native, encoding: .utf8).contains("relay"))
-    try fixture.success(["marketplace", "remove", "toolkit", "--apply"], directory: project)
+    try fixture.success(["package", "remove", "toolkit", "--apply"], directory: project)
     let skill = project.appendingPathComponent(".agents/skills/scan/SKILL.md")
     #expect(!FileManager.default.fileExists(atPath: skill.path))
   }
@@ -244,7 +247,7 @@ struct MarketplaceExecutableTests {
     try market.publish("toolkit", version: "1.0.0", members: ["scan"])
     let project = try market.consumer("consumer")
     let install = [
-      "marketplace", "install", "toolkit", "--catalog", "team", "--agent", "codex", "--lock-only",
+      "package", "install", "toolkit", "--catalog", "team", "--agent", "codex", "--lock-only",
     ]
     let fm = FileManager.default
     let target = project.appendingPathComponent(".agents/skills/scan/SKILL.md")
@@ -260,9 +263,9 @@ struct MarketplaceExecutableTests {
     #expect(pending.status != 0 && pending.stdout.contains("pending-deployment"))
     try fm.moveItem(
       at: market.directory, to: fixture.root.appendingPathComponent("catalog-offline"))
-    try fixture.success(["marketplace", "deploy", "--json"], directory: project)
+    try fixture.success(["package", "deploy", "--json"], directory: project)
     #expect(!fm.fileExists(atPath: target.path))
-    try fixture.success(["marketplace", "deploy", "--apply"], directory: project)
+    try fixture.success(["package", "deploy", "--apply"], directory: project)
     #expect(try String(contentsOf: target, encoding: .utf8).contains("Original scan contents"))
     try fixture.success(["doctor", "--ci"], directory: project)
   }
@@ -273,7 +276,7 @@ struct MarketplaceExecutableTests {
     try market.publish("starter", version: "1.0.0", members: ["scan"])
     let archive = fixture.root.appendingPathComponent("starter-1.0.0.bundle")
     let directory = try market.consumer("static-market")
-    let stage = ["marketplace", "stage", archive.path, "--directory", directory.path]
+    let stage = ["package", "catalog", "stage", archive.path, "--directory", directory.path]
     let first = try fixture.success(stage)
     let index = directory.appendingPathComponent("marketplace.json")
     #expect(first.stdout.trimmingCharacters(in: .whitespacesAndNewlines) == index.path)
@@ -288,10 +291,10 @@ struct MarketplaceExecutableTests {
     #expect(try Data(contentsOf: index) == bytes)
 
     let indexURL = "https://catalog.example.invalid/team/marketplace.json"
-    let register = ["marketplace", "register", "private-team", "--index", indexURL]
+    let register = ["package", "catalog", "add", "private-team", "--index", indexURL]
     try fixture.success(register + ["--scope", "project"])
     let search = [
-      "marketplace", "search", "--catalog", "private-team", "--token-env",
+      "package", "catalog", "search", "--catalog", "private-team", "--token-env",
       "private-team=UNSET_TEST_TOKEN",
     ]
     let untrusted = try fixture.run(search)
@@ -307,12 +310,14 @@ struct MarketplaceExecutableTests {
     let catalog = fixture.root.appendingPathComponent("private-market")
     try FileManager.default.createDirectory(at: catalog, withIntermediateDirectories: true)
     try fixture.success([
-      "bundle", "init", project.path, "--name", "starter", "--package-version", "1.0.0",
+      "package", "bundle", "init", project.path, "--name", "starter", "--package-version", "1.0.0",
     ])
-    let review = try fixture.success(["bundle", "pack"], directory: project)
+    let review = try fixture.success(["package", "bundle", "pack"], directory: project)
     let line = try #require(review.stdout.split(separator: "\n").first { $0.hasPrefix("Digest  ") })
     let digest = String(line.dropFirst("Digest  ".count))
-    let publish = ["bundle", "pack", "--publish-to", catalog.path, "--reviewed-digest", digest]
+    let publish = [
+      "package", "bundle", "pack", "--publish-to", catalog.path, "--reviewed-digest", digest,
+    ]
     try fixture.success(publish, directory: project)
     let skill = project.appendingPathComponent("skills/getting-started/SKILL.md")
     var bytes = try Data(contentsOf: skill)
@@ -324,7 +329,7 @@ struct MarketplaceExecutableTests {
       !FileManager.default.fileExists(
         atPath: project.appendingPathComponent(".agent/agents.resolved").path))
     let verified = try fixture.success(
-      ["marketplace", "verify", "--directory", catalog.path], directory: project)
+      ["package", "catalog", "verify", "--directory", catalog.path], directory: project)
     #expect(verified.stdout.contains(digest))
   }
 
@@ -332,7 +337,7 @@ struct MarketplaceExecutableTests {
     let fixture = try CLIFixture()
     let market = try MarketplaceFixture(fixture)
     try market.publish("toolkit", version: "1.0.0", members: ["scan"])
-    let install = ["marketplace", "install", "toolkit", "--catalog", "team", "--agent", "codex"]
+    let install = ["package", "install", "toolkit", "--catalog", "team", "--agent", "codex"]
     let archive = fixture.root.appendingPathComponent("toolkit-1.0.0.bundle").path
 
     let graph = try consumer("graph-lifecycle")
@@ -344,13 +349,13 @@ struct MarketplaceExecutableTests {
       install + ["--requirement", "1.0.0", "--lock-only", "--apply"], directory: graph)
     let graphSkill = graph.appendingPathComponent(".agents/skills/scan/SKILL.md")
     #expect(!FileManager.default.fileExists(atPath: graphSkill.path))
-    try fixture.success(["marketplace", "lock", "--apply"], directory: graph)
-    try fixture.success(["marketplace", "deploy", "--apply"], directory: graph)
+    try fixture.success(["package", "lock", "--apply"], directory: graph)
+    try fixture.success(["package", "deploy", "--apply"], directory: graph)
     #expect(FileManager.default.fileExists(atPath: graphSkill.path))
     #expect(
       !FileManager.default.fileExists(
         atPath: graph.appendingPathComponent(".claude/skills/scan/SKILL.md").path))
-    try fixture.success(["marketplace", "remove", "toolkit", "--apply"], directory: graph)
+    try fixture.success(["package", "remove", "toolkit", "--apply"], directory: graph)
     #expect(!FileManager.default.fileExists(atPath: graphSkill.path))
     #expect(
       try events(graph) == [
@@ -360,12 +365,12 @@ struct MarketplaceExecutableTests {
 
     let leaf = try consumer("leaf-lifecycle")
     try fixture.success(install + ["--apply"], directory: leaf)
-    try fixture.success(["marketplace", "remove", "toolkit", "--apply"], directory: leaf)
+    try fixture.success(["package", "remove", "toolkit", "--apply"], directory: leaf)
     #expect(try events(leaf) == ["pre-install", "post-install", "pre-uninstall", "post-uninstall"])
 
     let bundle = try consumer("bundle-lifecycle")
-    let importBundle = ["bundle", "import", archive, "--agent", "claude-code"]
-    try fixture.success(["bundle", "inspect", archive], directory: bundle)
+    let importBundle = ["package", "bundle", "import", archive, "--agent", "claude-code"]
+    try fixture.success(["package", "bundle", "inspect", archive], directory: bundle)
     try fixture.success(importBundle + ["--json"], directory: bundle)
     #expect(!FileManager.default.fileExists(atPath: bundle.appendingPathComponent("events").path))
     try fixture.success(importBundle + ["--apply"], directory: bundle)
@@ -415,7 +420,7 @@ private struct MarketplaceFixture {
     directory = catalog ?? fixture.home.appendingPathComponent("catalog")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     try fixture.success([
-      "marketplace", "register", "team", "--scope", "user", "--directory",
+      "package", "catalog", "add", "team", "--scope", "user", "--directory",
       catalog?.path ?? "catalog",
     ])
     try fixture.writeManifest(
@@ -445,7 +450,7 @@ private struct MarketplaceFixture {
   func publish(
     _ name: String, version: String, members: [String], dependencies: [String] = []
   ) throws {
-    let report = try fixture.success(["components", "list", "--json"]).json()
+    let report = try fixture.success(["component", "list", "--json"]).json()
     let components = try #require(report["components"] as? [[String: Any]])
     let selections = try members.flatMap { name -> [String] in
       let component = try #require(components.first { $0["name"] as? String == name })
@@ -453,19 +458,64 @@ private struct MarketplaceFixture {
     }
     let archive = fixture.root.appendingPathComponent("\(name)-\(version).bundle").path
     try fixture.success(
-      ["bundle", "export", archive, "--name", name, "--package-version", version]
+      ["package", "bundle", "export", archive, "--name", name, "--package-version", version]
         + selections + dependencies.flatMap { ["--dependency", $0] })
-    let inspected = try fixture.success(["bundle", "inspect", archive])
+    let inspected = try fixture.success(["package", "bundle", "inspect", archive])
     for dependency in dependencies {
       let requirement = dependency.replacingOccurrences(of: "@", with: "  ")
       #expect(inspected.stdout.contains("Requires " + requirement))
     }
-    try fixture.success(["marketplace", "publish", archive, "--catalog", "team"])
+    try fixture.success(["package", "catalog", "publish", archive, "--catalog", "team"])
   }
 
   func consumer(_ name: String) throws -> URL {
     let project = fixture.root.appendingPathComponent(name)
     try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
     return project
+  }
+}
+
+extension MarketplaceExecutableTests {
+  @Test func reconciliationDoesNotRequireACatalog() throws {
+    let fixture = try CLIFixture()
+    let report = try fixture.success(["package", "resolve", "--json"]).json()
+    #expect((report["roots"] as? [Any])?.isEmpty == true)
+    #expect(!FileManager.default.fileExists(atPath: fixture.state("").path))
+  }
+
+  @Test(arguments: [
+    ["package", "catalog", "add", "team", "--directory", ".", "--ref", "main"],
+    [
+      "package", "catalog", "add", "team", "--index", "https://example.invalid/index.json",
+      "--subpath", "catalog",
+    ],
+    ["package", "catalog", "add", "team"],
+    ["package", "catalog", "verify", "--git", "x", "--directory", "x"],
+    ["package", "catalog", "verify", "--index", "http://example.invalid/index.json"],
+    ["package", "catalog", "search", "--ref", "main", "--directory", "."],
+    ["package", "catalog", "search", "--directory", "https://example.invalid/catalog"],
+    ["package", "catalog", "search"],
+    ["package", "install", "tools", "--metadata-only"],
+    ["package", "resolve", "tools"],
+    ["package", "resolve", "--directory", "."],
+    ["package", "catalog", "search", "--catalog", "team", "--directory", "."],
+    ["package", "catalog", "publish", "team.bundle", "--git", "example.invalid/team"],
+    ["package", "bundle", "pack", "--publish-to", "."],
+    [
+      "package", "install", "tools", "--catalog", "team", "--metadata-only", "--package-version",
+      "1.0.0", "--requirement", "1.0.0",
+    ],
+    [
+      "package", "install", "tools", "--catalog", "team", "--metadata-only", "--lock-only",
+      "--binding", "key=KEY",
+    ],
+    ["package", "upgrade", "tools", "--lock-only", "--binding", "key=KEY"],
+    ["package", "remove", "tools", "--lock-only", "--binding", "key=KEY"],
+  ])
+  func incompatiblePackageOptionsFailBeforeWriting(arguments: [String]) throws {
+    let fixture = try CLIFixture()
+    let result = try fixture.run(arguments)
+    #expect(result.status == 64 && result.stdout.isEmpty, "\(arguments): \(result.stderr)")
+    #expect(!FileManager.default.fileExists(atPath: fixture.state("").path))
   }
 }

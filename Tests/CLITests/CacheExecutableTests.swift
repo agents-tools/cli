@@ -25,8 +25,12 @@ struct CacheExecutableTests {
     let sentinel = root.appendingPathComponent("user-file.txt")
     let bytes = Data("belongs to the user".utf8)
     try bytes.write(to: sentinel)
-    let refused = try fixture.run(["cache", "clean", "--force"])
-    #expect(refused.status != 0)
+    for command in ["clean", "prune"] {
+      for flag in ["--force", "--yes", "-f", "-y"] {
+        let refused = try fixture.run(["cache", command, flag])
+        #expect(refused.status == 64)
+      }
+    }
     #expect(try Data(contentsOf: sentinel) == bytes)
   }
 }

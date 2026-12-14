@@ -7,7 +7,7 @@ struct InstructionParsingTests {
   @Test func addOptions() throws {
     let command = try #require(
       try Agents.parseAsRoot([
-        "instructions", "add", "owner/repo", "one", "two", "--replace", "--agent", "codex",
+        "instruction", "add", "owner/repo", "one", "two", "--replace", "--agent", "codex",
         "--agent", "claude", "--scope", "user", "--path", "collection", "--branch", "main",
       ]) as? AddInstructions)
     #expect(command.source == "owner/repo" && command.names == ["one", "two"])
@@ -15,7 +15,7 @@ struct InstructionParsingTests {
     #expect(command.location.scope == .user && command.discovery.path == "collection")
     #expect(command.requirements.requirement == .branch("main"))
     let defaults = try #require(
-      try Agents.parseAsRoot(["instructions", "add", "."]) as? AddInstructions)
+      try Agents.parseAsRoot(["instruction", "add", "."]) as? AddInstructions)
     #expect(defaults.names.isEmpty && !defaults.replace && defaults.agents.recipients == nil)
     #expect(defaults.location.scope == .project && defaults.discovery.path == nil)
     #expect(defaults.requirements.requirement == nil)
@@ -30,52 +30,52 @@ struct InstructionParsingTests {
   ])
   func requirements(arguments: [String], expected: SourceRequirement) throws {
     let command = try #require(
-      try Agents.parseAsRoot(["instructions", "add", "."] + arguments) as? AddInstructions)
+      try Agents.parseAsRoot(["instruction", "add", "."] + arguments) as? AddInstructions)
     #expect(command.requirements.requirement == expected)
   }
 
   @Test func listOptions() throws {
     let source = try #require(
       try Agents.parseAsRoot([
-        "instructions", "list", "rules", "--scope", "user", "--path", "collection", "--json",
+        "instruction", "list", "rules", "--scope", "user", "--path", "collection", "--json",
       ]) as? ListInstructions)
     #expect(source.source == "rules" && source.location.scope == .user)
     #expect(source.discovery.path == "collection" && source.json)
     let managed = try #require(
-      try Agents.parseAsRoot(["instructions", "list"]) as? ListInstructions)
+      try Agents.parseAsRoot(["instruction", "list"]) as? ListInstructions)
     #expect(managed.source == nil && managed.location.scope == .project && !managed.json)
   }
 
   @Test func removeAndUpdateOptions() throws {
     let remove = try #require(
       try Agents.parseAsRoot([
-        "instructions", "remove", "rules:one", "two", "--scope", "user", "--agent", "gemini",
+        "instruction", "remove", "rules:one", "two", "--scope", "user", "--agent", "gemini",
       ]) as? RemoveInstructions)
     #expect(remove.names == ["rules:one", "two"] && remove.location.scope == .user)
     #expect(remove.agents.recipients == [.geminiCLI])
     let apply = try #require(
       try Agents.parseAsRoot([
-        "instructions", "update", "--apply", "--scope", "user", "--agent", "opencode",
+        "instruction", "update", "--apply", "--scope", "user", "--agent", "opencode",
         "--agent", "cursor",
       ]) as? UpdateInstructions)
     #expect(apply.options.apply && !apply.options.json && apply.options.location.scope == .user)
     #expect(apply.agents.recipients == [.cursor, .opencode])
     let preview = try #require(
-      try Agents.parseAsRoot(["instructions", "update", "--json"]) as? UpdateInstructions)
+      try Agents.parseAsRoot(["instruction", "update", "--json"]) as? UpdateInstructions)
     #expect(preview.options.json && !preview.options.apply && preview.agents.recipients == nil)
     let defaults = try #require(
-      try Agents.parseAsRoot(["instructions", "update"]) as? UpdateInstructions)
+      try Agents.parseAsRoot(["instruction", "update"]) as? UpdateInstructions)
     #expect(!defaults.options.apply && !defaults.options.json)
   }
 
   @Test func renderInitAndInstall() throws {
     let render = try #require(
       try Agents.parseAsRoot([
-        "instructions", "render", "chatgpt", "weekly", "--scope", "user",
+        "instruction", "render", "chatgpt", "weekly", "--scope", "user",
       ]) as? RenderChatGPT)
     #expect(render.prompt == "weekly" && render.location.scope == .user)
     let initialize = try #require(
-      try Agents.parseAsRoot(["instructions", "init", "canonical-artifacts"])
+      try Agents.parseAsRoot(["instruction", "init", "canonical-artifacts"])
         as? InitializeInstructions)
     #expect(initialize.name == "canonical-artifacts")
     let install = try #require(
@@ -84,19 +84,19 @@ struct InstructionParsingTests {
   }
 
   @Test(arguments: [
-    ["instructions", "unknown"], ["instructions", "add"], ["instructions", "remove"],
-    ["instructions", "init"], ["instructions", "init", "one", "two"],
-    ["instructions", "render", "chatgpt"], ["instructions", "render", "unknown", "prompt"],
-    ["instructions", "render", "chatgpt", "prompt", "--json"],
-    ["instructions", "list", "--path", "collection"], ["instructions", "list", "--agent", "codex"],
-    ["instructions", "list", ".", "--full-depth"], ["instructions", "list", "--scope", "global"],
-    ["instructions", "add", ".", "--agent", "chatgpt"], ["instructions", "add", ".", "--all"],
-    ["instructions", "add", ".", "--mode", "copy"], ["instructions", "add", ".", "--exact", "bad"],
-    ["instructions", "add", ".", "--branch", "main", "--revision", "123"],
-    ["instructions", "add", ".", "--to", "2.0.0"],
-    ["instructions", "update", "name"], ["instructions", "update", "--apply", "--json"],
-    ["instructions", "update", "--path", "collection"],
-    ["instructions", "remove", "one", "--replace"],
+    ["instruction", "unknown"], ["instruction", "add"], ["instruction", "remove"],
+    ["instruction", "init"], ["instruction", "init", "one", "two"],
+    ["instruction", "render", "chatgpt"], ["instruction", "render", "unknown", "prompt"],
+    ["instruction", "render", "chatgpt", "prompt", "--json"],
+    ["instruction", "list", "--path", "collection"], ["instruction", "list", "--agent", "codex"],
+    ["instruction", "list", ".", "--full-depth"], ["instruction", "list", "--scope", "global"],
+    ["instruction", "add", ".", "--agent", "chatgpt"], ["instruction", "add", ".", "--all"],
+    ["instruction", "add", ".", "--mode", "copy"], ["instruction", "add", ".", "--exact", "bad"],
+    ["instruction", "add", ".", "--branch", "main", "--revision", "123"],
+    ["instruction", "add", ".", "--to", "2.0.0"],
+    ["instruction", "update", "name"], ["instruction", "update", "--apply", "--json"],
+    ["instruction", "update", "--path", "collection"],
+    ["instruction", "remove", "one", "--replace"],
   ])
   func invalidArguments(_ arguments: [String]) {
     #expect(throws: (any Error).self) { try Agents.parseAsRoot(arguments) }

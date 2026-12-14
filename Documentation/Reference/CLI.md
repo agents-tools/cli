@@ -9,126 +9,140 @@ parsing and editing, and the manifest dump contract.
 
 ## Commands
 
+Each command's `--help` describes its arguments and options. The root
+`--help` groups commands by purpose. Groups open help by default.
+`agents watch`, `agents usage` and `agents credentials cli alias` run
+their default subcommands and accept those subcommands' options.
+
+`agents --version` prints `agents X.Y.Z`. It is available on the root
+command, and the executable version lives in `Sources/CLI/EntryPoint.swift`.
+
+### Workspace
+
 ```text
-agents skills add <source> [names…] [--all]
-agents skills list [source] [--json]
-agents skills remove <names…>
-agents skills update [names…] [--apply | --json]
-agents skills init [name]
-agents instructions add <source|.> [names…] [--replace]
-agents instructions list [source|.] [--json]
-agents instructions remove <names…>
-agents instructions update [--apply [--replace] | --json]
-agents instructions render chatgpt <prompt>
-agents instructions export [--root <dir>…] [--json]
-agents instructions init <name>
-agents watch
+agents install [--scope project|user] [--json] [--binding NAME=ENV_VAR]
+agents update [--scope project|user] [--apply | --json] [--binding NAME=ENV_VAR] [--replace] [--changing-access]
+agents watch [status] [--json] [--scope project|user]
 agents watch add <source> [--path <dir>] [requirement options] [--scope project|user]
-agents watch status [--json] [--scope project|user]
 agents watch diff <source> [name] [--kind skill|instructions|artifact] [--json] [--scope project|user]
 agents watch seen <source> [--revision <rev>] [--scope project|user]
 agents watch remove <source> [--scope project|user]
-agents components inventory [--scope project|user]
-agents components list [<source> --group <group> --alias <alias>] [--json] [--scope project|user]
-agents components add <source> --group <group> [--alias <alias>] [--binding NAME=ENV_VAR] [--scope project|user]
-agents components remove <name> [--kind <kind>] [--identity <id>] [--occurrence <id>] [--agent <agent>] [--binding NAME=ENV_VAR] [--scope project|user]
-agents plugins list [--scope project|user] [--agent <agent>…] [--declared-only] [--json]
-agents plugins sync [--scope project|user] [--agent <agent>…] [--apply] [--json]
-agents import <document> --format <profile> [--root <directory>] [--select <member>] [--apply | --json] [--binding NAME=ENV_VAR] [--scope project|user]
-agents bundle init <directory> --name <package> --package-version <version>
-agents bundle pack [--output <file> | --publish-to <directory>] [--reviewed-digest <digest>]
-agents bundle plugin --target <client> [--marketplace <name>] [--category <category>] [--output <directory>] [--reviewed-digest <digest>]
-agents bundle export <file> --name <package> --package-version <version> --component <identity>… [--dependency <package-requirement>]… [--scope <scope>]
-agents bundle inspect <file>
-agents bundle import <file> --agent <agent>… [--component <entry-id>] [--scope <scope>] [--json | --apply]
-agents auth check --source <selector> [--scope project|user] [--validate] [--json]
-agents auth check --host <host[:port]> [--json]
-agents auth export --source <selector> [--scope project|user]
-agents credentials list [provider] [--json]
-agents credentials status [provider] [--json]
-agents credentials doctor [provider] [--json]
-agents credentials cli login <provider> <profile> [--json]
-agents credentials cli exec <provider> [profile] [--auto] [--workdir <dir>] [--print-env|--dry-run] [--json] -- <command...>
-agents credentials cli list [provider] [--json]
-agents credentials cli status [provider] [--json]
-agents credentials cli cooldown <provider> <profile> --for <duration> [--reason <text>] [--json]
-agents credentials cli clear-cooldown <provider> <profile> [--json]
-agents credentials cli remove <provider> <profile> --yes [--json]
-agents credentials cli shim sync [--json]
-agents credentials cli init <bash|zsh>
-agents credentials cli resolve <shim> [--json]
-agents credentials app save <provider> <profile> [--force] [--hint <text>] [--json]
-agents credentials app use <provider> <profile> [--reload] [--json]
-agents credentials app rollback <provider> [--reload] [--json]
-agents credentials app restore <provider> [--reload] [--json]
-agents credentials app remove <provider> <profile> --yes [--json]
-agents credentials app list [provider] [--json]
-agents credentials app status [provider] [--json]
-agents usage [--profile <name>] [--domain <cli|app>] [--cached] [--json]
-agents usage show [provider] [--profile <name>] [--domain <cli|app>] [--cached] [--json]
-agents usage refresh <provider> <profile> [--json]
-agents usage ingest <provider> <profile> [--domain <cli|app>] [--json]
-agents cache info [--json]
-agents cache clean [--apply] [--json]
-agents cache prune [--days <nonnegative-days>] [--apply] [--json]
-agents marketplace publish <file> (--directory <directory> | --catalog <name>) [--summary <text>] [--scope <scope>]
-agents marketplace stage <file> --directory <directory> [--summary <text>]
-agents marketplace register <name> (--directory <directory> | --index <https-url> | --git <repository> [--ref <ref>] [--subpath <path>]) [--scope <scope>]
-agents marketplace list [--scope <scope>]
-agents marketplace unregister <name> [--scope <scope>]
-agents marketplace search [<query>] <catalog-options> [--scope <scope>]
-agents marketplace verify <catalog-options> [--scope <scope>]
-agents marketplace resolve [<package> <catalog-options> [<version-options>] [--alias <name>]] [--json] [--scope <scope>]
-agents marketplace install <package> <catalog-options> (--agent <agent>… [--component <entry-id>… | --member <member>…] | --metadata-only) [<version-options>] [--alias <name>] [--replace] [--binding NAME=ENV_VAR] [--lock-only] [--json | --apply] [--scope <scope>]
-agents marketplace lock [--scope <scope>] [--json | --apply]
-agents marketplace deploy [--scope <scope>] [--replace] [--binding NAME=ENV_VAR] [--json | --apply]
-agents marketplace installed [--scope <scope>]
-agents marketplace deps [--scope <scope>]
-agents marketplace why <package> [--scope <scope>]
-agents marketplace outdated [<dependency-name>] [--scope <scope>]
-agents marketplace upgrade <dependency-name> [<version-options>] [--agent <agent>… --member <member>…] [--binding NAME=ENV_VAR] [--scope <scope>] [--lock-only] [--json | --apply]
-agents marketplace remove <dependency> [--binding NAME=ENV_VAR] [--scope <scope>] [--lock-only] [--json | --apply]
-agents mcp search [<query>] [--registry <url>] [--limit <count>] [--cursor <cursor>] [--all-versions] [--json]
-agents mcp show <server> [--server-version <version>] [--registry <url>] [--json]
-agents mcp add <server> --name <name> --agent <client> [--choice <number>] [--server-version <version>] [--input INPUT=ENV_VAR] [--scope project|user] [--apply]
-agents mcp test <name> [--kind mcpServer] [--identity <id>] [--occurrence <id>] [--binding NAME=ENV_VAR] [--json] [--scope project|user]
-agents manifest dump --json [--scope project|user]
+agents doctor [--scope project|user] [--agent <agent>…] [--root <dir>…] [--ci] [--require-organization-policy] [--json]
+agents doctor --source <selector> [--scope project|user] [--validate] [--json]
+agents doctor --host <host[:port]> [--json]
+agents audit [--scope project|user] [--file <path> | --agent <agent>…] [--ci] [--format markdown|json|sarif]
+agents audit --file <path> --strip [--scope project|user] [--apply]
+agents manifest [--scope project|user] [--json]
 agents lifecycle list [--scope project|user] [--json]
 agents lifecycle validate [--scope project|user] [--json]
 agents lifecycle init [--scope project|user] [--force] [--apply [--reviewed-digest <digest> [--reviewed-original-digest <digest>]]] [--json]
 agents lifecycle test [<event>] [--scope project|user] [--execute] [--json]
 agents lifecycle trust [--apply [--reviewed-digest <digest> --reviewed-root <id> --reviewed-revision <revision>]] [--json]
-agents lifecycle trusted [--json]
 agents lifecycle untrust [<path> | --root-id <id>] [--json]
-agents install [--json] [--binding NAME=ENV_VAR]
-agents update [--apply | --json] [--binding NAME=ENV_VAR] [--replace] [--changing-access]
-agents doctor [--scope project|user] [--agent <agent>…] [--root <dir>…] [--ci] [--require-organization-policy] [--json]
-agents export-patch [--scope project|user] [--dry-run] [-o <directory>] [--json]
-agents audit [--scope project|user] [--file <path> | --agent <agent>…] [--ci] [--format markdown|json|sarif]
-agents audit --file <path> --strip [--scope project|user] [--apply]
+agents lifecycle trusted [--json]
 ```
 
-`agents --help`, `agents skills --help`, `agents instructions --help`,
-`agents watch --help`, `agents plugins --help`, `agents manifest --help`, `agents auth --help`, and each
-command's `--help` describe their options.
-Groups print help by default, with two exceptions. `agents watch` runs
-`watch status`, and `agents usage` runs `usage show`. Both accept the default
-subcommand's options. `agents --version`
-prints `agents X.Y.Z` and is available only on the root command; the version
-constant lives in `Sources/CLI/EntryPoint.swift`.
-
-Root overview: "Manage agent components from declared sources."
-Root help includes:
+### Components
 
 ```text
-Examples:
-  agents skills add github.com/owner/skills pdf-forms
-  agents skills list
-  agents instructions add <source> canonical-artifacts
-  agents instructions render chatgpt <prompt> | pbcopy
-  agents install
-  agents update               Preview what re-resolving would change
-  agents update --apply       Write the updates and the new lock
+agents skill add <source> [names…] [--all]
+agents skill list [source] [--json]
+agents skill remove <names…>
+agents skill update [names…] [--apply | --json]
+agents skill init [name]
+agents instruction add <source|.> [names…] [--replace]
+agents instruction list [source|.] [--json]
+agents instruction remove <names…>
+agents instruction update [--apply [--replace] | --json]
+agents instruction init <name>
+agents instruction export [--root <dir>…] [--json]
+agents instruction render chatgpt <prompt>
+agents mcp search [<query>] [--registry <url>] [--token-env <variable>] [--scope project|user] [--limit <count>] [--cursor <cursor>] [--all-versions] [--json]
+agents mcp show <server> [--server-version <version>] [--registry <url>] [--token-env <variable>] [--scope project|user] [--json]
+agents mcp add <server> --name <name> --agent <client>… [--choice <number>] [--server-version <version>] [--registry <url>] [--token-env <variable>] [--input INPUT=ENV_VAR] [--package-command <command>] [--scope project|user] [--apply | --json] [component write options]
+agents mcp test <name> [--kind mcpServer] [--identity <id>] [--occurrence <id>] [--binding NAME=ENV_VAR] [--json] [--scope project|user]
+agents plugin list [--scope project|user] [--agent <agent>…] [--declared-only] [--json]
+agents plugin sync [--scope project|user] [--agent <agent>…] [--apply] [--json]
+agents component list [<source> --group <group> [--alias <alias>] [--path <dir>] [requirement options]] [--json] [--scope project|user]
+agents component add-group <source> --group <group> [--alias <alias>] [--path <dir>] [requirement options] [--scope project|user] [component write options]
+agents component remove <name> [--kind <kind>] [--identity <id>] [--occurrence <id>] [--agent <agent>] [--scope project|user] [component write options]
+agents component inventory [--format cyclonedx|spdx] [--scope project|user]
+agents component import <document> --format <profile> [--root <directory>] [--select <member>…] [--apply | --json] [--scope project|user] [component write options]
+agents component export-patch [--scope project|user] [--dry-run] [(-o | --out) <directory>] [--json]
+```
+
+Component write options are `--replace`, `--changing-access` and repeatable
+`--binding NAME=ENV_VAR`. See [shared options](#shared-options) for skill and
+instruction command options.
+
+### Packages
+
+```text
+agents package install <package> <catalog> [release] [hosted access] [--alias <name>] (--agent <agent>… [--component <entry-id>… | --member <member>…] | --metadata-only) [--replace] [--binding NAME=ENV_VAR] [--lock-only] [--json | --apply] [--scope <scope>]
+agents package upgrade <dependency> [release] [hosted access] [--agent <agent>… --member <member>…] [--binding NAME=ENV_VAR] [--lock-only] [--json | --apply] [--scope <scope>]
+agents package remove <dependency> [hosted access] [--binding NAME=ENV_VAR] [--lock-only] [--json | --apply] [--scope <scope>]
+agents package list [--scope <scope>]
+agents package outdated [<dependency>] [hosted access] [--scope <scope>]
+agents package resolve [<package> <catalog> [release] [--alias <name>]] [hosted access] [--json] [--scope <scope>]
+agents package deps [--scope <scope>]
+agents package why <package> [--scope <scope>]
+agents package lock [hosted access] [--json | --apply] [--scope <scope>]
+agents package deploy [--replace] [--binding NAME=ENV_VAR] [--json | --apply] [--scope <scope>]
+
+agents package catalog add <name> <origin> [--scope <scope>]
+agents package catalog list [--scope <scope>]
+agents package catalog remove <name> [--scope <scope>]
+agents package catalog search [<query>] <catalog> [hosted access] [--scope <scope>]
+agents package catalog verify <catalog> [hosted access] [--scope <scope>]
+agents package catalog publish <file> (--directory <directory> | --catalog <name>) [--summary <text>] [--scope <scope>]
+agents package catalog stage <file> --directory <directory> [--summary <text>]
+
+agents package bundle init <directory> --name <package> --package-version <version>
+agents package bundle pack [--output <file> | --publish-to <directory>] [--reviewed-digest <digest>]
+agents package bundle inspect <file>
+agents package bundle import <file> --agent <agent>… [--component <entry-id>…] [--replace] [--binding NAME=ENV_VAR] [--scope <scope>] [--json | --apply]
+agents package bundle export <file> --name <package> --package-version <version> --component <identity>… [--dependency <package-requirement>]… [--scope <scope>]
+agents package bundle export-plugin --target <client> [--marketplace <name> --category <category>] [--output <directory>] [--reviewed-digest <digest>]
+```
+
+- `<origin>` selects `--directory <path>`, `--index <https-url>` or
+  `--git <repository> [--ref <ref>] [--subpath <path>]`.
+- `<catalog>` selects `--catalog <name>` or one explicit `<origin>`.
+- `[release]` selects `--package-version <version>` or
+  `--requirement <expression>`.
+- `[hosted access]` accepts repeatable `--token-env NAME=VARIABLE` and
+  `--download-origin <https-url>`.
+
+### Maintenance & Policy
+
+```text
+agents cache info [--json]
+agents cache clean [--apply] [--json]
+agents cache prune [--days <nonnegative-days>] [--apply] [--json]
+agents policy source show [--scope project|user] [--json]
+agents policy source set <file> [--scope project|user] [--apply]
+agents policy status [--scope project|user] [--json]
+```
+
+### Provider Accounts
+
+```text
+agents credentials status [provider] [--domain cli|app] [--json]
+agents credentials doctor [provider] [--json]
+agents credentials cli login <provider> <profile> [--json]
+agents credentials cli exec <provider> <profile> [--workdir <dir>] [--dry-run] [--json] -- <command...>
+agents credentials cli remove <provider> <profile> --yes [--json]
+agents credentials cli alias [list] [--json]
+agents credentials cli alias init <bash|zsh>
+agents credentials cli alias sync [--json]
+agents credentials cli alias resolve <alias> [--json]
+agents credentials app save <provider> <profile> [--force] [--hint <text>] [--json]
+agents credentials app use <provider> <profile> [--reload] [--json]
+agents credentials app rollback <provider> [--reload] [--json]
+agents credentials app restore <provider> [--reload] [--json]
+agents credentials app remove <provider> <profile> --yes [--json]
+agents usage [show] [provider] [--profile <name>] [--domain cli|app] [--cached | --latest] [--json]
+agents usage ingest <provider> <profile> [--domain cli|app] [--json]
 ```
 
 ## Shared Options
@@ -136,17 +150,17 @@ Examples:
 | Option | Meaning | Commands |
 | --- | --- | --- |
 | `--scope project\|user` | Where state lives: project (./.agent) or user (~/.agents). Default: project. | Commands with a scope option. Lifecycle trust commands use the current project or the user trust store. |
-| `--agent <agent>` | Agent to install for: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: the agents already recorded for this skill or source, else the declaration's agents, else codex and claude-code. | `skills add` |
-| `--agent <agent>` | Limit to this agent: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: all recipients. | `skills list`, `skills remove`, `plugins list`, `plugins sync`, `doctor` |
-| `--agent <agent>` | Select instruction recipients. `add` can select Antigravity rules for specific sections. `remove` and `update` set the scope's instruction recipient list. Repeat for several. | `instructions add`, `instructions remove`, `instructions update` |
+| `--agent <agent>` | Agent to install for: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: the agents already recorded for this skill or source, else the declaration's agents, else codex and claude-code. | `skill add` |
+| `--agent <agent>` | Limit to this agent: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: all recipients. | `skill list`, `skill remove`, `plugin list`, `plugin sync`, `doctor` |
+| `--agent <agent>` | Select instruction recipients. `add` can select Antigravity rules for specific sections. `remove` and `update` set the scope's instruction recipient list. Repeat for several. | `instruction add`, `instruction remove`, `instruction update` |
 | `--path <subdir>` | Search this subdirectory of the source. | Both kinds' `add` and `list <source>`, `watch add` |
-| `--full-depth` | Discover recursively beyond conventional skill directories | `skills add`, `skills list <source>` |
-| `--mode link\|copy\|edit` | How to install: link (default), copy, or edit (a live link to a local source). | `skills add` |
-| `--root <dir>…` | Audit or map these project directories read-only. Repeat for several. | `doctor`, `instructions export` |
-| `--replace` | Take over target files that agents did not generate. | `instructions add`, `instructions update --apply` |
-| `--declared-only` | Show only host plugins declared in the selected scope. | `plugins list` |
-| `--apply` | Synchronize declared host plugins and verify the resulting state. | `plugins sync` |
-| `--json` | Emit a versioned JSON report on stdout | Both kinds' `list`, `install`, `doctor`, all update previews, `plugins list`, `plugins sync`, `instructions export`, `watch status`, `watch diff`, `auth check`. `manifest dump` requires it. |
+| `--full-depth` | Discover recursively beyond conventional skill directories | `skill add`, `skill list <source>` |
+| `--mode link\|copy\|edit` | How to install: link (default), copy, or edit (a live link to a local source). | `skill add` |
+| `--root <dir>…` | Audit or map these project directories read-only. Repeat for several. | `doctor`, `instruction export` |
+| `--replace` | Take over target files that agents did not generate. | `instruction add`, `instruction update --apply` |
+| `--declared-only` | Show only host plugins declared in the selected scope. | `plugin list` |
+| `--apply` | Synchronize declared host plugins and verify the resulting state. | `plugin sync` |
+| `--json` | Emit a versioned JSON report on stdout | Both kinds' `list`, `install`, `doctor`, all update previews, `plugin list`, `plugin sync`, `instruction export`, `watch status`, `watch diff`, and `manifest`. |
 
 Skill and instruction recipients are `codex`, `claude-code`, `cursor`,
 `gemini-cli`, `opencode`, and `antigravity`. ChatGPT is a named render target.
@@ -160,8 +174,8 @@ instruction diagnostics cover the scope. Instruction targets can be shared by
 several agents, and are audited as physical files.
 
 Skill updates use declared paths, recipients, and modes. Instruction updates
-use declared paths and section order; `instructions update --agent` previews
-replacement recipients and persists them only with `--apply`. `instructions remove --agent` removes the named sections and sets recipients for the remaining
+use declared paths and section order; `instruction update --agent` previews
+replacement recipients and persists them only with `--apply`. `instruction remove --agent` removes the named sections and sets recipients for the remaining
 list; it does not remove only one agent's copy. Read commands do not accept
 instruction recipient overrides. Installation restores recipients recorded in
 the lock. Top-level update and install accept no recipient or mode override.
@@ -198,10 +212,10 @@ errors also exit nonzero. `APM_NO_SCRIPTS=1` withholds action starts.
 
 | Package operation | Events |
 | --- | --- |
-| `install`, applied bundle import and marketplace install or deploy | `pre-install`, `post-install` |
-| Applied `update`, `skills update`, `marketplace upgrade`, `marketplace lock` | `pre-update`, `post-update` |
-| `skills remove`, `instructions remove`, `components remove`, applied `marketplace remove` | `pre-uninstall`, `post-uninstall` |
-| Applied `instructions update` | `pre-compile` |
+| `install`, applied package bundle import and package install or deploy | `pre-install`, `post-install` |
+| Applied `update`, `skill update`, `package upgrade`, `package lock` | `pre-update`, `post-update` |
+| `skill remove`, `instruction remove`, `component remove`, applied `package remove` | `pre-uninstall`, `post-uninstall` |
+| Applied `instruction update` | `pre-compile` |
 
 A marketplace operation with `--lock-only` uses that command's own events.
 Previews, inspection and exports run no actions. A package operation
@@ -282,21 +296,21 @@ an `@` followed by one of these labels and `:`, so SSH locations such as
 | `@path:<subdir>` | `--path <subdir>` |
 | `@skill:<name>` | one skill name after the source |
 
-`agents skills add larksuite/cli@from:1.0.0@skill:lark-base` is
-`agents skills add larksuite/cli lark-base --from 1.0.0`. Use at most one
+`agents skill add larksuite/cli@from:1.0.0@skill:lark-base` is
+`agents skill add larksuite/cli lark-base --from 1.0.0`. Use at most one
 requirement selector, one `@path:`, and one `@skill:`; percent-encode an `@`
 inside a value as `%40`. A selector and an option that give the same field must
 agree; both replace the branch and path of a hosted tree URL. `agents.yaml`
 stores the structured fields, and the alias comes from the location.
-`instructions add` and `watch add` accept requirement and path selectors;
-`@skill:` applies to `skills add` and `skills list <source>`.
+`instruction add` and `watch add` accept requirement and path selectors;
+`@skill:` applies to `skill add` and `skill list <source>`.
 
 A source added by location keeps the alias that already declares it, or takes
 its last path component. When another source holds that alias, preceding
 components are prefixed, as in `anthropics-skills`, then a number is appended.
 
-`skills list` lists managed lock records, including missing or drifted installs,
-one row per recipient. `skills list <source>` inspects what a source provides.
+`skill list` lists managed lock records, including missing or drifted installs,
+one row per recipient. `skill list <source>` inspects what a source provides.
 Source discovery paths can refer to cache materializations and are not stable
 identifiers; use the source ID and skill name for identity.
 
@@ -315,16 +329,16 @@ working tree, referenced by bare name, and locked by hash.
 Each instructions file starts with front matter holding a required
 `description` and optional `paths`, a list of glob patterns using `*`, `**`
 and `?`. The body starts with one heading at any level, and every other heading
-in it is deeper. `instructions init <name>` creates
+in it is deeper. `instruction init <name>` creates
 `.agent/instructions/<name>.md` with this skeleton in the current project and
 rejects an existing file.
 
-`instructions add <source> [names…]` appends sections in argument order to the
+`instruction add <source> [names…]` appends sections in argument order to the
 scope's ordered list. In a legacy single-list configuration, `--agent` sets
 the list's recipients. With no names, one available section is added. When
 several are available, `add` lists them for selection without writing declarations
-or locks. `instructions list <source>` lists available sections with their
-headings and descriptions. `instructions list` reports locked sections,
+or locks. `instruction list <source>` lists available sections with their
+headings and descriptions. `instruction list` reports locked sections,
 physical targets and named prompts, including missing targets. Doctor reports
 their disk status.
 
@@ -353,7 +367,7 @@ Each file has `trigger: always_on` front matter. The rendered file, including
 expanded references and front matter, can be at most 24,000 UTF-8 bytes. Core
 reports the rule and size when that limit is exceeded. The preview also shows
 the shared 20,000-token budget advisory for active global and always-on rules.
-`agents instructions add team review --scope user --agent antigravity`
+`agents instruction add team review --scope user --agent antigravity`
 installs `review` as an Antigravity rule and preserves other sections' recipient
 assignments. In `agents.yaml`, a section's `condition.agents` narrows the
 instruction component's recipient list for that section. `agents install --scope user`
@@ -367,12 +381,12 @@ location, unless blank, stops `add`, `update --apply`, `remove` and `install`,
 even when the lock records it; move what it needs into instructions files, then
 `--replace` on `add` or `update --apply` shows its diff and takes it over. For
 `install` and `remove`, move the file aside and retry, then put what it needs
-into instructions files. `instructions remove <names…>` removes sections from file targets and
+into instructions files. `instruction remove <names…>` removes sections from file targets and
 ChatGPT prompts. Use `source-alias:name` if a bare name is ambiguous. A target
 left without sections is deleted while it matches its locked rendering; an
 edited one stays in place and leaves the lock.
 
-`instructions export [--root <dir>…]` maps each locked target to the sections
+`instruction export [--root <dir>…]` maps each locked target to the sections
 it receives, reading the user scope and then each project root (default: the
 current directory) without writing. A scope without a lock, with pending
 recovery, or with unreadable state is reported with that status. A project
@@ -401,8 +415,8 @@ components:
 
 Add the named prompt to the instructions component's `chatgpt` mapping.
 `append` is optional and relative to the project root or HOME for user scope.
-Run `agents instructions update` to preview, then `--apply` to lock the prompt.
-`agents instructions render chatgpt weekly` writes the locked sections in
+Run `agents instruction update` to preview, then `--apply` to lock the prompt.
+`agents instruction render chatgpt weekly` writes the locked sections in
 declared order, followed by the current append file content, without markers
 or status text. Tabs and line breaks are preserved; other control characters
 use visible escapes. It does not resolve upstream versions. An absent prompt or one
@@ -415,12 +429,13 @@ contents are read at render time and are not tracked as prompt changes.
 
 ## Manifest
 
-`manifest dump --json [--scope project|user]` reads the selected scope's existing
-`agents.yaml` under a shared lock and prints core's encoded manifest JSON bytes.
-`--json` is required. The project root is the current directory; change directory
-to select another project. No `--path`, source argument or `--root` is accepted.
+`manifest [--scope project|user]` reads the selected scope's existing
+`agents.yaml` under a shared lock. The default report shows the file location,
+declared sources, component counts by kind and totals for groups and packages.
+Pass `--json` for Core's encoded manifest and source locations. Change directory
+to select another project.
 
-Dump parses the local YAML document without resolving external groups, fetching
+The command parses the local YAML document without resolving external groups, fetching
 sources or secrets, inspecting native files, or starting configured programs.
 Conditions and group references remain symbolic. It never creates state, replays
 recovery or writes the declaration. A missing file, pending recovery, or invalid
@@ -432,18 +447,18 @@ schema ownership.
 
 ## Components
 
-Use `agents components inventory > inventory.cdx.json` to export the current project's
+Use `agents component inventory > inventory.cdx.json` to export the current project's
 locked components as CycloneDX 1.6 JSON. Use `--format spdx` for SPDX 2.3. Set `SOURCE_DATE_EPOCH` to the build timestamp for reproducible output. Pass `--scope user` for user configuration.
 Each source lists its locked version or revision and the components it provides.
 Each component records its kind and target clients. The inventory reads committed
 state and reports pending recovery before emitting a document.
 
-`components list` inspects the committed scope without resolving sources,
+`component list` inspects the committed scope without resolving sources,
 reading bindings or running recovery. `--json` includes exact logical identities,
 inspection generations and occurrence IDs. A pending transaction fails rather
 than recovering. A missing scope lists no components and creates no state.
 
-`components list <source> --group <group>` discovers a canonical exported group
+`component list <source> --group <group>` discovers a canonical exported group
 without installing it. A source can be an existing alias; a new path or repository
 requires `--alias <name>`. `--path` and the existing source requirement flags
 select the source root and revision. Discovery resolves sources in Core’s
@@ -451,15 +466,15 @@ borrowed source session; it does not deploy components, resolve runtime bindings
 or start programs. The returned graph includes existing scope intent as well as
 the selected group.
 
-`components add` accepts the same source/group options and applies that canonical
-group use. Source aliases must be distinct. `components remove <name>` removes a
+`component add-group` accepts the same source/group options and applies that canonical
+group use. Source aliases must be distinct. `component remove <name>` removes a
 managed component through Core’s exact selection API. Duplicate names require
 `--kind`, `--identity` or an exact `--occurrence`; the command never chooses the first match.
 `--occurrence` selects one listed authored occurrence; without it, the logical
 component selection applies. `--agent` limits recipient removal. Core rejects
 stale selections and protects unrelated domains and authored bytes.
 
-Top-level update, component add/remove and import support `--replace` for Core’s
+Top-level update, component add-group, component remove and component import support `--replace` for Core’s
 explicit conflict takeover and `--changing-access` for its reported owner-only
 permission changes. These options are passed to Core’s prepared request; Core
 continues to decide ownership and safety. Install restores existing locked intent.
@@ -478,12 +493,12 @@ default is enabled. Core supports Codex, Claude Code, Antigravity, and Cursor.
 Claude Code defaults to the selected agents scope, with an optional
 `claudeScope` of `user`, `project`, or `local`.
 
-`plugins list` reads local host records for the selected scope and reports
+`plugin list` reads local host records for the selected scope and reports
 declared desired state, observed installation and enablement, locations and
 drift. It includes unmanaged host entries by default. Use `--declared-only`
 to show only declared entries.
 
-`plugins sync` previews host commands, settings edits, and file copies or
+`plugin sync` previews host commands, settings edits, and file copies or
 removals for the selected scope. Listing and previewing run no host commands.
 Use `--apply` to execute the plan and read back the resulting state.
 Antigravity project registration can use local bundles through workspace
@@ -502,7 +517,7 @@ and exits 1 if any outcome is `unsupported`, `cliUnavailable`,
 
 ### Host Plugin JSON
 
-`plugins list --json` emits `schemaVersion: 2`, `kind: "hostPlugins"`,
+`plugin list --json` emits `schemaVersion: 2`, `kind: "hostPlugins"`,
 `scope`, and `plugins`. Each plugin has `agent`, `scope`, `name`,
 `locations` (absolute filesystem paths), and `drift` (`current`, `missing`,
 `enablement`, `content`, `unsupported`, or `unverified`). Human output displays
@@ -511,7 +526,7 @@ and exits 1 if any outcome is `unsupported`, `cliUnavailable`,
 `effectiveEnabled`, and `diagnostic` where available. Unmanaged entries omit
 `desiredEnabled`.
 
-`plugins sync --json` emits `schemaVersion: 2`, `kind: "hostPluginSync"`,
+`plugin sync --json` emits `schemaVersion: 2`, `kind: "hostPluginSync"`,
 `scope`, `applied`, `ok`, and `results`. Each result has `preview`, current
 `status` in the same shape as a list entry, `commandsRun`, and optional
 `outcome` and `diagnostic`. The outcome is one of the applied outcomes above,
@@ -534,7 +549,7 @@ to report whether every result succeeded.
 
 ## Import
 
-`import <document> --format <profile> [--root <directory>]` previews one explicit
+`component import <document> --format <profile> [--root <directory>]` previews one explicit
 producer document. The document is relative to root (cwd by default); Core
 validates path containment and the profile. `--select` may be repeated for
 profile-defined member selection. Profiles include `codexConfigV1`,
@@ -555,13 +570,15 @@ usage error.
 
 ## Package Source Credentials
 
-`agents auth check --source <selector>` uses the same selector as installation.
+`agents doctor --source <selector>` uses the same selector as installation.
 It reads the declaration and effective source policy for the selected scope,
 which defaults to `project`. The report describes the provider, effective host
 and port, transport, credential source category, and availability. An archive
 route reports the mirror's host and uses the mirror's credential binding.
-`agents auth check --host <host[:port]>` inspects host-wide bindings only,
-with port 443 by default. `--scope` applies to selection by `--source`.
+`agents doctor --host <host[:port]>` inspects host-wide bindings only,
+with port 443 by default. Choose one mode. Both accept `--json`, and
+`--scope` applies to selection by `--source`. Workspace audit options apply
+to the workspace form of `doctor`.
 Core's trusted runtime configuration supplies provider registrations, mirrors,
 and credential bindings. Project declarations select sources.
 
@@ -576,36 +593,26 @@ refused credential produces its report and exits 1. An inconclusive provider che
 with an available credential exits 0. With `--json`, the `validation` property is omitted when
 validation was skipped.
 
-`agents auth export --source <selector>` writes one explicitly exportable
-credential to pipe-backed stdout, including shell command substitution. It uses
-the same scoped selector and source policy. Core refuses ambiguous or opaque
-bindings, terminals, and file redirection. Export has no JSON mode and stores
-nothing. The pipe recipient is responsible for how it handles the value.
-
 ## Provider credentials
 
-`AgentsCredentials` manages provider logins separately from package source
-authentication (`agents auth`). Providers are `agy`, `claude` and `codex`. Profile
-names contain 1–64 lowercase ASCII letters, digits or hyphens, beginning with
-a letter or digit. The names `auto`, `default`, `all` and `help` are reserved.
+Providers are `agy`, `claude` and `codex`. Profile names contain 1–64 lowercase
+ASCII letters, digits or hyphens, beginning with a letter or digit. The names
+`auto`, `default`, `all` and `help` are reserved.
 
-`credentials list` and `credentials status` show profiles grouped by `app` and
-`cli`. Insert the domain before the verb to read just that section. The
-optional provider filters both domains. App status includes native login
-availability, observed active profile, last applied profile and any pending
-switch. Claude Desktop login remains unverified. CLI availability combines
-account directory readiness, lease state and cooldown. These reads and
-`credentials doctor` never create directories, reconcile shims, run a provider
-or recover transactions. App reads inspect credential metadata without
-prompting. On Linux the overview marks the app section unsupported and
-explicit app operations fail with status `unsupported` and exit 1.
+`credentials status` shows app and CLI profiles. Use `--domain cli` or
+`--domain app` to select one section. The optional provider filters either
+selection. App status includes native login availability, observed active
+profile, last applied profile and any pending switch. Claude Desktop login
+remains unverified. CLI availability combines account directory readiness
+and lease state. On Linux the combined report marks the app section unsupported.
+An explicit app-domain query fails with status `unsupported` and exit 1.
 
-`credentials doctor` checks CLI storage, account files, leases and shims,
-and on macOS checks the app index, pending switches and credential metadata.
-Each section has checks with `item`, `status` (`ok`, `warning` or `error`) and
-`message`. An uninitialized CLI root is an error. A completed report with
-errors has `ok: false` and exits 1. Root `agents doctor` remains scoped to
-managed components.
+`credentials doctor` checks CLI storage, provider-specific authentication,
+leases and aliases. On macOS it also checks the app index, pending switches
+and credential metadata. Each section has checks with `item`, `status`
+(`ok`, `warning` or `error`) and `message`. An uninitialized CLI root is an
+error. A completed report with errors has `ok: false` and exits 1. Both
+commands read local state without running providers or recovering transactions.
 
 ### CLI profiles
 
@@ -614,53 +621,47 @@ OS user's home when HOME is absent or empty. An absolute
 `AGENTS_CREDENTIALS_DIR` overrides the CLI root. It must be physically disjoint
 from the app root. The private root contains `profiles/<provider>/<profile>/`,
 `leases/`, `bin/`, `state.json`, `.cli.lock` and `usage-snapshots.json`.
-Private directories use mode 0700 and state files use 0600. Neither domain
-stores credentials or quota in project declarations or locks.
+Private directories use mode 0700 and state files use 0600. Both domains
+keep credentials and quota outside project declarations and locks.
 
 `login` runs the native provider interactively and registers a profile after
-it writes account files. With `--json`, provider stdout goes to stderr so the
-action report has stdout to itself. Login and confirmed removal reconcile
-shims. If reconciliation fails after the profile changed, fix the directory
-and run `agents credentials cli shim sync`. CLI removal deletes the isolated
-account and registration and preserves all saved app logins.
+it writes provider authentication. With `--json`, provider stdout goes to
+stderr so stdout holds the action report. Login and confirmed removal reconcile
+aliases. If reconciliation fails after the profile changed, fix the directory
+and run `agents credentials cli alias sync`. CLI removal deletes the isolated
+account and registration and preserves saved app logins.
 
-`exec` requires exactly one profile name or `--auto`. Automatic selection skips
-busy and cooling profiles and prefers the least recently used, breaking ties
-by name. An explicit name can bypass cooldown but still needs a free lease
-for a live launch. `cooldown --for` accepts a positive duration such as `90s`,
-`1h30m` or `2d`. Its optional non-secret reason tag allows 1–64 ASCII letters,
-digits, periods, underscores or hyphens. `clear-cooldown` clears both fields.
-
-Supply a command after `--` for live execution. All following arguments belong
+`exec` requires a provider, a registered profile and a command after `--`.
+A live launch requires a free profile lease. All arguments after `--` belong
 to the child, including `--help`, `--version` and `--json`. `--workdir` selects
 its working directory. Codex uses a private `CODEX_HOME` and file credential
 storage, Claude uses `CLAUDE_CONFIG_DIR`, and Antigravity uses a private HOME
 and `GEMINI_HOME` with file token storage. Other inherited variables can
 still reach the command. Run only trusted commands.
 
-`--print-env` and its alias `--dry-run` preview the executable, account
-directory, working directory, set variables and variable names to unset.
-Omitting the preview command selects the provider executable. Previewing
-leaves last use unchanged. Live execution and shims pass through raw child
-stdout, including ACP traffic. Shims and human-mode launches send selection
-notices to stderr. With `exec --json`, agents suppresses the notice so a
-launch failure writes a single JSON error. The child controls its own output.
+`--dry-run` previews the executable, account directory, working directory,
+environment overrides and variable names to unset. Previewing leaves last
+use unchanged. Live execution and alias invocations pass through child streams,
+including ACP traffic. Aliases and human-mode launches report the selected
+profile on stderr. With `exec --json`, agents suppresses the notice and
+reports launch errors as JSON. The child controls its own output.
 
 ```sh
 agents credentials cli login codex work
-eval "$(agents credentials cli init zsh)"
-agents credentials cli resolve codex-work --json
+eval "$(agents credentials cli alias init zsh)"
+agents credentials cli alias resolve codex-work --json
 codex-work --help
-agents credentials cli exec codex --auto -- codex
+agents credentials cli exec codex work -- codex
 ```
 
-`init bash` and `init zsh` print shell code that adds the shim directory to
-PATH once. If both `AGENTS_CREDENTIALS_DIR` and `HOME` are unset or empty,
-the shell code leaves PATH unchanged, including under `set -u`.
-`shim sync` installs `<provider>-auto` and registered
-`<provider>-<profile>` links pointing to the real agents executable. Bare
-provider names continue to use the native login. `resolve` previews a shim
-name without running the provider.
+`alias init bash` and `alias init zsh` print shell code that adds the alias
+directory to PATH once when either `AGENTS_CREDENTIALS_DIR` or `HOME` is set
+and nonempty. `alias list` shows expected `<provider>-<profile>` names,
+installed links, missing entries, stale managed links and paths occupied by
+foreign items. `alias sync` installs expected links to the executable and
+removes stale managed links. Foreign items are preserved. Bare provider names
+continue to use the native login. `alias resolve` previews the launch for a
+registered profile alias without running the provider.
 
 ### App logins on macOS
 
@@ -680,53 +681,67 @@ under the OS user's canonical home on macOS. Neither HOME,
 
 ## Usage
 
-`agents usage` defaults to `show`. Use `agents usage show <provider>` for a
-positional provider filter. `--profile`, `--domain`, `--cached` and `--json`
-also work directly after `usage`. Read operations are offline. Normal reads
-combine persisted observations with eligible Codex and Claude CLI session
-logs. `--cached` calls the persisted-only reader and never scans JSONL.
-Rows are ordered by domain (CLI then app), provider and profile. Join on
-all three fields. Same-name profiles have independent registration-bound
-observations. A new registration cannot inherit a removed account's usage.
+`agents usage` defaults to `show`. Both forms accept a positional provider
+filter and the `--profile`, `--domain`, `--cached`, `--latest` and `--json`
+options. Normal reads are offline and combine persisted observations with
+eligible Codex and Claude CLI session logs. `--cached` reads persisted
+observations only. Rows are ordered by domain (CLI then app), provider and
+profile. Join on all three fields. Same-name profiles have independent
+registration-bound observations. A new registration starts with its own data.
 
-`refresh` explicitly requests quota from the native agy or codex client for
-a CLI profile. `ingest` reads one agy or claude status line JSON object from
-stdin, limited to 256 KiB. When both domains have the name, ingestion fails
-with exit 64 until `--domain cli` or `--domain app` selects one. Each domain
-owns its own `usage-snapshots.json`.
+`--latest` requests official quota for matching Antigravity and Codex CLI
+profiles with refresh support. An explicit `--domain app` request reports
+that live refresh is unavailable and exits 1. Other specific filters with
+no eligible profiles also exit 1. An unfiltered report includes offline data
+for profiles without refresh support, even when there are no eligible
+profiles. Each successful refresh saves its result independently.
+The command then reports all matching rows and exits 1 if any attempt failed.
+An older quota observation can remain visible after a failed attempt.
+`--cached` and `--latest` are mutually exclusive.
+
+`ingest` reads one agy or claude status line JSON object from stdin, limited
+to 256 KiB. When both domains have the name, ingestion fails with exit 64
+until `--domain cli` or `--domain app` selects one. Each domain owns its own
+`usage-snapshots.json`.
 
 ```sh
-agents usage show claude --domain cli --profile work
+agents usage claude --domain cli --profile work
 agents usage ingest claude work --domain cli < status.json
-agents usage refresh codex work
+agents usage codex --profile work --domain cli --latest
 agents usage --cached --json
 ```
 
 The [SwiftBar example](../../Examples/swiftbar-agents.10s.sh) requires `jq`.
-It polls status and cached usage every ten seconds. Refresh, clear cooldown
-and switch login run only when selected in the menu.
+It polls status and cached usage every ten seconds. Refresh and switch login
+run when selected in the menu.
 
 ### Account JSON reports
 
-All account reports have `schemaVersion: 1` and a `kind`. Times are ISO 8601
-UTC strings. Missing values are omitted. Reports exclude credential bytes,
+Reports carry an integer `schemaVersion` and a `kind`. Times are ISO 8601 UTC
+strings. Missing values are omitted. Reports exclude credential bytes,
 registration IDs, fingerprints, recovery handles and the inherited environment.
 
 | Schema | Kinds and fields |
 | --- | --- |
-| [Profiles](Schemas/credentials.schema.json) | `credentialList`, `credentialStatus` contain the selected `app` and/or `cli` sections with `profiles`. App also contains `supported` and `providers`. |
-| [Credential checks](Schemas/credential-doctor.schema.json) | `credentialDoctor` contains `ok` and both sections with `supported` and `checks`. |
-| [Launch plan](Schemas/credential-launch.schema.json) | `credentialLaunch` contains `provider`, `profile`, `source` (fixed or auto), optional `shim`, `executablePath`, `accountDirectory`, `workdir`, `env` and `unsetEnv`. |
-| [Usage](Schemas/usage.schema.json) | `usage` contains `profiles` with domain, provider, profile, capabilities, quota buckets and optional plan, local metrics and cooldown. Buckets are ordered by ID and distinguish measurement, source and freshness. |
-| [Action](Schemas/account-action.schema.json) | `credentialAction`, `usageAction` contain the action, success outcome and applicable provider, profile, domain, cooldown deadline or shim names. Ingest omits domain when inferred. |
-| [Failure](Schemas/account-error.schema.json) | `accountError` on stderr contains exit `code`, sanitized `message` and optional `status`. Exit 2 includes busy and cooling counts and the earliest recovery time when known. |
+| [Profiles](Schemas/credentials.schema.json) | Version 2 `credentialStatus` contains the selected `app` and/or `cli` sections with `profiles`. App also contains `supported` and `providers`. |
+| [Credential checks](Schemas/credential-doctor.schema.json) | Version 1 `credentialDoctor` contains `ok` and both sections with `supported` and `checks`. |
+| [Aliases](Schemas/credential-aliases.schema.json) | Version 1 `credentialAliases` lists `expected`, `installed`, `missing`, `stale` and `conflicts`. |
+| [Launch plan](Schemas/credential-launch.schema.json) | Version 2 `credentialLaunch` contains `provider`, `profile`, optional `alias`, `executablePath`, `accountDirectory`, `workdir`, `env` and `unsetEnv`. |
+| [Usage](Schemas/usage.schema.json) | Version 2 `usage` contains `profiles` with domain, provider, profile, capabilities, quota buckets and optional plan and local metrics. Buckets are ordered by ID and distinguish measurement, source and freshness. |
+| [Action](Schemas/account-action.schema.json) | Version 1 `credentialAction` or `usageAction` contains the action, success outcome and applicable provider, profile or domain. Alias sync includes `aliases`. Ingest omits domain when inferred. |
+| [Failure](Schemas/account-error.schema.json) | Version 1 `accountError` on stderr contains exit `code`, sanitized `message` and optional `status`. |
+
+With `--latest`, each usage row includes `refresh.status` (`succeeded`,
+`failed`, `unavailable` or `notAttempted` if an eligible registration appeared
+after selection). A failed row includes a fixed `refresh.error` message.
+The completed report goes to stdout even when an attempted refresh fails.
 
 With `--json`, parser and operation failures use the failure schema. A
 completed doctor report remains on stdout. Child failures retain the child
 status and streams. App transaction statuses include `conflict`, `rolled-back`,
 `recovery-required`, `uncertain-persistence`, `cleanup-failed` and
 `applied-relaunch-failed`. The latter means the login changed and the app
-needs reopening. `shim-sync-failed` indicates a committed CLI profile change.
+needs reopening. `alias-sync-failed` indicates a committed CLI profile change.
 
 ## Download Cache
 
@@ -734,7 +749,7 @@ Use `agents cache info` to see the cache location, store sizes and entry counts.
 `agents cache clean` previews all disposable downloads. `agents cache prune
 --days 30` previews Git revisions last used more than 30 days ago. Set
 `--days 0` to review all earlier Git entries. Add `--apply` to remove eligible
-entries or use its aliases `--force` and `--yes`. Each invocation checks the
+entries. Each invocation checks the
 current inventory. A changed or busy entry can survive cleanup. The result
 lists skipped entries, failures and actual reclaimed bytes. Partial failure
 returns a nonzero status and leaves completed removals in place.
@@ -743,13 +758,13 @@ The user cache is shared across projects. Set `AGENTS_CACHE_DIR` to select its
 root. Frozen deployment state and its required recovery contents stay with
 the owning scope.
 
-## Bundles and Marketplaces
+## Packages, Catalogs and Bundles
 
 Choose a local directory with `--directory <path>`, a Git repository with
 `--git <repository>`, or a hosted HTTPS index with `--index <https-url>`.
-Use `marketplace register <name>` with the address to save it. Search and
+Use `package catalog add <name>` with the address to save it. Search and
 install accept the same address or a saved `--catalog <name>`. Git sources
-also accept `--ref` and `--subpath`. Use `marketplace stage <file> --directory
+also accept `--ref` and `--subpath`. Use `package catalog stage <file> --directory
 <path>` to add a bundle to a static hosting directory. The command prints the
 index path. Deploy that directory with your hosting service. Project registrations take precedence over
 user registrations of the same name. A relative registration is resolved
@@ -763,22 +778,22 @@ uses its exact URL to select the credential. Repeat the option for dependencies
 from other private indexes. For archive redirects to a trusted CDN, pass
 `--download-origin https://cdn.example.com`. The CDN receives no market token.
 
-Run `agents bundle init` to scaffold a package. In that directory, select first-party instructions, complete skill directories, MCP servers or locked members in `author-package.json`. Run `agents bundle pack` to review the members, paths, findings and digest. Pass `--output` to write a portable archive. To publish the reviewed version, repeat the command with `--publish-to` and `--reviewed-digest`. A changed input requires a fresh review. Use `agents bundle plugin` to inspect a client-native distribution and `--output` to write it. For a Codex marketplace, supply both `--marketplace <name>` and `--category <category>`. Plugin exports take the author and description from the project specification.
+Run `agents package bundle init` to scaffold a package. In that directory, select first-party instructions, complete skill directories, MCP servers or locked members in `author-package.json`. Run `agents package bundle pack` to review the members, paths, findings and digest. Pass `--output` to write a portable archive. To publish the reviewed version, repeat the command with `--publish-to` and `--reviewed-digest`. A changed input requires a fresh review. Use `agents package bundle export-plugin` to inspect a client-native distribution and `--output` to write it. For a Codex marketplace, supply both `--marketplace <name>` and `--category <category>`. Plugin exports take the author and description from the project specification.
 
-Use `agents export-patch --dry-run --json` to review edits to deployed copies.
+Use `agents component export-patch --dry-run --json` to review edits to deployed copies.
 Each patch identifies its producer, base and affected paths and includes the exact
 patch text. The review lists any skipped files with their reasons. Run
-`agents export-patch -o <directory>` to write the patches. The default output is
+`agents component export-patch -o <directory>` to write the patches. The default output is
 `patches/` in the current project. Identical files can be reused. A conflicting
 file is preserved and the command reports a partial export with a failing status.
 
-Use `bundle export` with an identity from `components list --json` for each
+Use `package bundle export` with an identity from `component list --json` for each
 member. Repeat `--dependency '[CATALOG:]PACKAGE@REQUIREMENT'` to declare the
 package's edges. An unqualified edge uses the catalog that publishes the
 bundle. A qualified edge records the registered Git repository or the canonical HTTPS index URL.
-`bundle inspect` lists the dependencies and selectable entry IDs. Publish a
+`package bundle inspect` lists the dependencies and selectable entry IDs. Publish a
 dependency-bearing archive to a catalog and install it through
-`marketplace install`. `bundle import` applies an archive directly and
+`package install`. `package bundle import` applies an archive directly and
 requires a self-contained bundle.
 
 `--package-version <version>` chooses an exact release. `--requirement` takes
@@ -791,18 +806,18 @@ you explicitly replace them. Use `--requirement` to change the constraint or
 graph options retain their existing upgrade behavior and can advance to the
 newest release by default.
 
-Use `agents marketplace lock` to resolve the package roots already in the declaration. Add `--apply` to save the frozen graph for later deployment.
+Use `agents package lock` to resolve the package roots already in the declaration. Add `--apply` to save the frozen graph for later deployment.
 
-Use `--lock-only` with marketplace install, upgrade or remove to review the exact releases and target selections for a later deployment. Add `--apply` to save that pending lock. Existing deployed files stay in place. Run `agents marketplace deploy` to preview native changes from the frozen resources, then add `--apply` to deploy them.
+Use `--lock-only` with package install, upgrade or remove to review the exact releases and target selections for a later deployment. Add `--apply` to save that pending lock. Existing deployed files stay in place. Run `agents package deploy` to preview native changes from the frozen resources, then add `--apply` to deploy them. `--lock-only` rejects `--binding`. Supply bindings during deployment.
 
-Use `marketplace resolve` for read-only discovery. With no arguments it
+Use `package resolve` for read-only discovery. With no arguments it
 resolves the scope's declared graph roots. Supply a package and catalog to
 discover a prospective root. The result lists dependencies, available
 members, the locked version, the selected eligible version and the highest
 published version. The latest release can be outside the graph's constraints.
-`marketplace outdated <dependency-name>` uses upgrade preferences to show
-eligible changes for an installed root. `marketplace deps` and
-`marketplace why <package>` read committed state without opening catalogs.
+`package outdated <dependency-name>` uses upgrade preferences to show
+eligible changes for an installed root. `package deps` and
+`package why <package>` read committed state without opening catalogs.
 
 With `--agent`, installation selects all members of the root release by
 default. Repeat `--component` to select its entry IDs or repeat `--member` to
@@ -814,7 +829,7 @@ the root's selections. A dependency can be resolved with no selected native
 members. `--metadata-only` installs a root with an empty selection. On an
 existing root this previews removal of that root's current selections.
 
-`marketplace install`, `upgrade` and `remove` preview by default. With
+`package install`, `upgrade` and `remove` preview by default. With
 `--apply` they recheck the preview and commit the graph and its native
 deployments together. Use `--binding NAME=ENV_VAR` for selected components that
 need runtime values. On install, `--replace` offers to replace conflicting
@@ -823,11 +838,11 @@ recipients still required by another root. Top-level `agents install`
 restores the committed packages without rediscovering catalog releases.
 
 ```sh
-agents marketplace resolve onboarding --catalog team --requirement 'major:1.0.0'
-agents marketplace install onboarding --catalog team --requirement 'major:1.0.0' \
+agents package resolve onboarding --catalog team --requirement 'major:1.0.0'
+agents package install onboarding --catalog team --requirement 'major:1.0.0' \
   --agent codex --member onboarding/mcpServer/handbook --member shared/skills/review
-agents marketplace why shared
-agents marketplace upgrade onboarding --apply
+agents package why shared
+agents package upgrade onboarding --apply
 ```
 
 ## MCP Registry
@@ -847,7 +862,7 @@ Apply the configuration with `--apply`. Native private materialization uses the 
 
 ## Runtime Bindings and MCP Tests
 
-`install`, top-level `update`, component add/remove, `import` and `mcp test`
+`install`, top-level `update`, component add-group/remove, `import` and `mcp test`
 accept repeated `--binding NAME=ENV_VAR`. The mapping names the only environment
 variable that may supply that symbolic secret binding. At most 256 distinct
 mappings are accepted; each mapping is at most 4096 UTF-8 bytes and each requested
@@ -876,7 +891,7 @@ test, independently of a native client’s authentication, trust and tool permis
 `watch add <source>` subscribes without installing content and records the
 current baseline as seen. Repeating add acknowledges current content again.
 Sources can be declared aliases, source locations, or existing source IDs.
-`--path` and requirement options use the same forms as `skills add`. A local
+`--path` and requirement options use the same forms as `skill add`. A local
 source must be a Git repository. Git subscriptions follow the declared branch,
 or the default branch; version and revision requirements do not select the
 watched head. Well-known subscriptions follow the index.
@@ -955,9 +970,9 @@ subcommands exit 64, as elsewhere in the CLI.
 ## Update, Restore, Remove, and Initialize
 
 All update commands preview by default, comparing newly resolved declarations
-against disk. `skills update <names…>` limits resolution to named skills;
-`agents update` and unnamed `skills update` reconcile every declared skill,
-including membership changes in `all` selections. `instructions update` resolves
+against disk. `skill update <names…>` limits resolution to named skills;
+`agents update` and unnamed `skill update` reconcile every declared skill,
+including membership changes in `all` selections. `instruction update` resolves
 all declared sections and ChatGPT prompts. Top-level `update` prepares both
 kinds together and reports one combined preview.
 
@@ -1097,7 +1112,7 @@ Recovery retries the entire preparation and displays its fresh report.
 `No changes.` uses core's combined `hasChanges`, which also covers state-only
 changes such as prompt repins and section ordering.
 
-`skills update --apply` and `instructions update --apply` retain their
+`skill update --apply` and `instruction update --apply` retain their
 kind-specific operations. Skill completions print one line per skill and outcome:
 `Updated <skill> for <agents>: <old pin> -> <new pin>.`,
 `Added <skill> for <agents>.`, and `Removed <skill> for <agents>.`
@@ -1133,13 +1148,13 @@ hashes, modes, and recipients. It does not resolve newer versions and takes no
 source argument. Unavailable pins and content that fails digest verification cause
 failure. Own instructions are restored from their locked content; edits to their
 source files remain untouched and doctor reports them as changed. Run
-`agents instructions update --apply` to adopt those edits into the lock and targets.
+`agents instruction update --apply` to adopt those edits into the lock and targets.
 
-`skills remove` requires names and removes their declarations, files, and lock entries.
+`skill remove` requires names and removes their declarations, files, and lock entries.
 With `--agent`, it removes only those recipients. Removing a member of an `all`
 selection records an exclusion so an update does not reinstall it.
 
-`skills init [name]` creates a skill directory and `SKILL.md` in the current directory;
+`skill init [name]` creates a skill directory and `SKILL.md` in the current directory;
 without a name it creates `SKILL.md` directly there. Existing files are errors.
 
 Top-level install uses Core’s single restore operation. Preparation failure leaves
@@ -1192,14 +1207,14 @@ a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle
 commands use core's deployable subset; unsupported deployment constructs produce
-located diagnostics, while dump accepts the complete format. Add, remove and
+located diagnostics. The manifest report accepts the complete format. Add, remove and
 recipient edits preserve comments and bytes outside the supported edit.
 If declaration semantics are unchanged, the original bytes stay untouched,
 including authored formatting. An unchanged update also leaves lock bytes
 untouched. `agents.resolved` remains tool-owned JSON, formatted by core when it
 changes.
 
-An empty scope can be inspected without creating state. `manifest dump` requires
+An empty scope can be inspected without creating state. `manifest` requires
 an existing declaration and reports its selected path when absent. Lock or watch
 state without `agents.yaml` is an error; restore the declaration before retrying.
 
@@ -1274,9 +1289,9 @@ the deployment as needed.
 
 ## Output and Exit Status
 
-Human-readable stdout is the default. Agents never prompts for confirmation.
-Provider login and launched commands can be interactive. Credential removal
-requires explicit confirmation with `--yes`.
+Human-readable stdout is the default. Interactive `lifecycle trust --apply`
+prompts for confirmation. Provider login and launched commands can also be
+interactive. Credential removal requires explicit confirmation with `--yes`.
 Only `update --apply` writes an update. Diagnostics and recovery notices go to
 stderr. Human paths are project-relative inside the project in project scope,
 `~/…` under HOME, and absolute otherwise. Local source IDs abbreviate HOME,
@@ -1293,7 +1308,7 @@ including ESC, CR, C1, and bidi controls, use visible escapes:
 
 ```text
 Error: No ChatGPT prompt named 'daily' is declared.
-  Declare it under chatgpt in the instructions component of agents.yaml and run 'agents instructions update --apply'.
+  Declare it under chatgpt in the instructions component of agents.yaml and run 'agents instruction update --apply'.
 Error: Unknown option '--all'. Did you mean '--path'?
   Run 'agents --help' for usage.
 ```
@@ -1303,7 +1318,7 @@ a remedy. For a source alias `missing` declared in `.agent/agents.yaml` as
 `sources: {missing: {url: "file://localhost/missing/skills.git"}}`, a failed add reports:
 
 ```text
-$ agents skills add missing demo
+$ agents skill add missing demo
 Error: Git could not clone file://localhost/missing/skills.git.
   fatal: '/missing/skills.git' does not appear to be a git repository
   fatal: Could not read from remote repository.
@@ -1321,16 +1336,15 @@ final newline behavior; only diagnostics go to stderr.
 | Code | Meaning |
 | --- | --- |
 | `0` | Success, including help/version, completed plugin previews, unchanged update previews, and doctor warnings |
-| `1` | Operation failure, an applied plugin sync with a failed result, or a completed doctor report containing an error check |
-| `2` | Automatic profile selection exhausted |
-| Child status or `128 + signal` | Live credential execution and suffixed shims |
+| `1` | Operation failure, a failed live quota refresh, an applied plugin sync with a failed result, or a completed doctor report containing an error check |
+| Child status or `128 + signal` | Live credential execution and profile aliases |
 | `64` | Invalid usage, including unknown commands, options, or invalid option combinations |
 
-The credentials and usage groups sanitize errors and omit supplied arguments,
-even when a misplaced `--` precedes the group name.
+The credentials and usage groups and source credential diagnostics sanitize
+errors and omit supplied arguments, even with a misplaced `--`.
 Elsewhere, unknown commands and subcommands report `Unknown command '<name>'` and exit
 64 even when `--help` or `-h` comes before or after the unknown name. Both
-`agents unknown --help` and `agents skills --help unknown` are usage errors.
+`agents unknown --help` and `agents skill --help unknown` are usage errors.
 Command-path validation stops at `--`; leaf command positionals remain arguments.
 
 Doctor's `ok` means there are no error checks; warnings do not make it false.
@@ -1351,8 +1365,8 @@ byte-for-byte, with no CLI wrapper or scope field. The remaining schemas are
 CLI-owned reports, independent of core's state encodings.
 
 Every report has an integer `schemaVersion`: 2 for the manifest dump, update,
-instruction update, install, host plugin list and host plugin sync reports, 1
-for the others. Object keys are sorted. Arrays
+instruction update, install, host plugin list, host plugin sync, credential status, launch previews and
+usage reports, and 1 for the others. Object keys are sorted. Arrays
 follow core's deterministic ordering; instruction section lists preserve
 selection order, targets and prompt names are sorted, and doctor roots retain
 input order.
@@ -1371,33 +1385,33 @@ schema version. Diagnostic IDs are core-defined strings, not a closed enum.
 
 | Command | Schema | Required root fields |
 | --- | --- | --- |
-| `manifest dump --json` | [Manifest dump contract](ManifestDump.md) | Producer-owned manifest object |
-| `skills list --json` | [Installed list](Schemas/installed-list.schema.json) | `schemaVersion`, `kind: "installed"`, `scope`, `skills` |
-| `skills list <source> --json` | [Source list](Schemas/source-list.schema.json) | `schemaVersion`, `kind: "source"`, `scope`, `source`, `skills` |
-| `update --json`, `skills update --json` | [Update](Schemas/update.schema.json) | `schemaVersion`, `scope`, `changed`, `skills`; top-level update also emits `instructions` and `components` |
-| `instructions list --json` | [Managed instructions](Schemas/instructions-installed-list.schema.json) | `schemaVersion`, `kind: "installed"`, `scope`, `sections`, `targets`, `prompts` |
-| `instructions list <source> --json` | [Instruction source](Schemas/instructions-source-list.schema.json) | `schemaVersion`, `kind: "source"`, `scope`, `source`, `sections` |
-| `instructions update --json` | [Instruction update](Schemas/instructions-update.schema.json) | `schemaVersion`, `scope`, `changed`, `instructions` |
-| `instructions export --json` | [Instruction export](Schemas/instructions-export.schema.json) | `schemaVersion`, `scopes` |
+| `manifest --json` | [Manifest dump contract](ManifestDump.md) | Producer-owned manifest object |
+| `skill list --json` | [Installed list](Schemas/installed-list.schema.json) | `schemaVersion`, `kind: "installed"`, `scope`, `skills` |
+| `skill list <source> --json` | [Source list](Schemas/source-list.schema.json) | `schemaVersion`, `kind: "source"`, `scope`, `source`, `skills` |
+| `update --json`, `skill update --json` | [Update](Schemas/update.schema.json) | `schemaVersion`, `scope`, `changed`, `skills`; top-level update also emits `instructions` and `components` |
+| `instruction list --json` | [Managed instructions](Schemas/instructions-installed-list.schema.json) | `schemaVersion`, `kind: "installed"`, `scope`, `sections`, `targets`, `prompts` |
+| `instruction list <source> --json` | [Instruction source](Schemas/instructions-source-list.schema.json) | `schemaVersion`, `kind: "source"`, `scope`, `source`, `sections` |
+| `instruction update --json` | [Instruction update](Schemas/instructions-update.schema.json) | `schemaVersion`, `scope`, `changed`, `instructions` |
+| `instruction export --json` | [Instruction export](Schemas/instructions-export.schema.json) | `schemaVersion`, `scopes` |
 | `watch status --json`, `watch --json` | [Watch status](Schemas/watch-status.schema.json) | `schemaVersion`, `scope`, `sources` |
 | `watch diff --json` | [Watch diff](Schemas/watch-diff.schema.json) | `schemaVersion`, `scope`, `source` |
 | `lifecycle … --json` | [Lifecycle reports](Schemas/lifecycle.schema.json) | `schemaVersion`, `kind` and fields for each command |
 | `install --json` | [Install](Schemas/install.schema.json) | `schemaVersion`, `scope`, `skills`, `instructions`, `components` |
 | `doctor --json` | [Doctor](Schemas/doctor.schema.json) | `schemaVersion`, `ok`, `roots` |
-| `plugins list --json` | [Host plugin JSON contract](#host-plugin-json) | `schemaVersion`, `kind: "hostPlugins"`, `scope`, `plugins` |
-| `plugins sync --json` | [Host plugin JSON contract](#host-plugin-json) | `schemaVersion`, `kind: "hostPluginSync"`, `scope`, `applied`, `ok`, `results` |
-| `components list --json` | [Components](Schemas/components-list.schema.json) | `schemaVersion`, `kind`, `scope`, `components` |
-| `import --json` | [Import](Schemas/import.schema.json) | `schemaVersion`, `kind`, `format`, `sources`, `components`, `diagnostics`, `bindings`, `resources` |
+| `plugin list --json` | [Host plugin JSON contract](#host-plugin-json) | `schemaVersion`, `kind: "hostPlugins"`, `scope`, `plugins` |
+| `plugin sync --json` | [Host plugin JSON contract](#host-plugin-json) | `schemaVersion`, `kind: "hostPluginSync"`, `scope`, `applied`, `ok`, `results` |
+| `component list --json` | [Components](Schemas/components-list.schema.json) | `schemaVersion`, `kind`, `scope`, `components` |
+| `component import --json` | [Import](Schemas/import.schema.json) | `schemaVersion`, `kind`, `format`, `sources`, `components`, `diagnostics`, `bindings`, `resources` |
 | `mcp search --json` | [MCP registry search](Schemas/mcp-registry-page.schema.json) | `schemaVersion`, `servers` |
 | `mcp show --json` | [MCP registry server](Schemas/mcp-registry-server.schema.json) | `schemaVersion`, `name`, `version`, `description`, `choices` |
 | `mcp add --json` | [Update](Schemas/update.schema.json) | `schemaVersion`, `scope`, `changed`, `skills`, `instructions`, `components` |
-| `auth check --json` | [Source credential status](Schemas/auth-check.schema.json) | `schemaVersion`, `transport`, `availability`, and optional `scope`, `provider`, `effectiveHost`, `credentialSource`, `validation` |
+| `doctor --source/--host --json` | [Source credential status](Schemas/source-credential.schema.json) | `schemaVersion`, `transport`, `availability`, and optional `scope`, `provider`, `effectiveHost`, `credentialSource`, `validation` |
 | `cache info/clean/prune --json` | [Download cache](Schemas/cache.schema.json) | See the inventory, preview and removal alternatives. |
-| `marketplace resolve --json` | [Marketplace resolution](Schemas/marketplace-resolution.schema.json) | `schemaVersion`, `scope`, `roots`, `nodes` |
-| `marketplace install/upgrade/remove --lock-only --json` | [Pending lock](Schemas/marketplace-pending.schema.json) | `schemaVersion`, `resolution`, `pendingDigest`, `changed`, `policyFindings` |
-| `marketplace deploy --json` | [Update](Schemas/update.schema.json) | Native changes from the pending lock |
-| `marketplace install/upgrade/remove --json` for graph packages | [Marketplace preview](Schemas/marketplace-preview.schema.json) | `schemaVersion`, `resolution`, `update`, `affectedRoots`, `pinChanges` |
-| `marketplace install/upgrade/remove --json` for exact leaf packages | [Update](Schemas/update.schema.json) | `schemaVersion`, `scope`, `changed`, `skills`, `marketplaceChanges` when pins change |
+| `package resolve --json` | [Marketplace resolution](Schemas/marketplace-resolution.schema.json) | `schemaVersion`, `scope`, `roots`, `nodes` |
+| `package lock --json`, `package install/upgrade/remove --lock-only --json` | [Pending lock](Schemas/marketplace-pending.schema.json) | `schemaVersion`, `resolution`, `pendingDigest`, `changed`, `policyFindings` |
+| `package deploy --json` | [Update](Schemas/update.schema.json) | Native changes from the pending lock |
+| `package install/upgrade/remove --json` for graph packages | [Marketplace preview](Schemas/marketplace-preview.schema.json) | `schemaVersion`, `resolution`, `update`, `affectedRoots`, `pinChanges` |
+| `package install/upgrade/remove --json` for exact leaf packages | [Update](Schemas/update.schema.json) | `schemaVersion`, `scope`, `changed`, `skills`, `marketplaceChanges` when pins change |
 | `mcp test --json` | [MCP test](Schemas/mcp-test.schema.json) | `schemaVersion`, `kind`, `transport`, `outcome`, `cleanupComplete`, `elapsed`, `tools` |
 
 An empty installed list:
@@ -1490,9 +1504,9 @@ Artifact digests may change with zero file differences; `fileCount` remains zero
 
 Run `agents policy status --scope project` to inspect the organization policies selected for a workspace. Select an organization install policy by setting `AGENTS_USER_ORGANIZATION_POLICY` or `AGENTS_PROJECT_ORGANIZATION_POLICY` to an absolute file path, an HTTPS policy URL, or `github:OWNER/REPO`. The report shows each governing document and its digest. Add `--json` for the full findings with subject, rule, authority and dependency path. Blocking findings cause exit status 1. Advisory findings remain visible in both this report and `agents doctor --ci`.
 
-Use `agents policy show --scope project` to see the applicable organization,
+Use `agents policy source show --scope project` to see the applicable organization,
 user and project policies. Add `--json` for structured output. Preview a file
-with `agents policy set rules.yaml --scope project` and add `--apply` to save
+with `agents policy source set rules.yaml --scope project` and add `--apply` to save
 it in `.agent/source-policy.yaml`. Use `--scope user` to edit
 `~/.agents/source-policy.yaml`. Set `AGENTS_ORGANIZATION_SOURCE_POLICY` to the
 path of an administrator-managed policy. A source must pass every applicable

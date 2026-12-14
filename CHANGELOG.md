@@ -6,6 +6,41 @@ publication follows the [release checklist](Documentation/Reference/Release.md).
 
 ## Unreleased
 
+## 0.3.8
+
+### Changed
+
+- The root help groups 17 commands by purpose. Migrate to `skill`,
+  `instruction`, `plugin` and `component`. Use `component add-group` for
+  exported groups and `component import` or `component export-patch` for
+  producer documents and patches.
+- Use `package` for dependencies, `package catalog` for release catalogs
+  and `package bundle` for archives. The new paths include `package list`,
+  `package catalog add`, `package catalog remove` and
+  `package bundle export-plugin`. Source policy settings are under
+  `policy source`, and cache mutations use `--apply`.
+- Use `doctor --source` or `doctor --host` for source credential diagnostics.
+  Credential export has been removed. Run `manifest` for a summary or
+  `manifest --json` for the existing JSON contract.
+- Use `credentials status [provider] [--domain cli|app]` for profile status
+  and `credentials cli exec` with an explicit profile and command. Run
+  `credentials cli alias sync` to reconcile links, then use an explicit alias
+  such as `codex-work`. Alias inspection, shell setup and launch previews are
+  under `credentials cli alias`. The CLI no longer manages cooldowns.
+- Use `usage [provider] --profile <name> --latest` for live quota. Omitting
+  filters refreshes all eligible CLI profiles and includes offline usage for
+  the rest. A failed refresh is shown in the report and returns exit 1.
+- Credential status, launch previews and usage reports move to schema version
+  2. Launch previews use `alias` for the optional alias name. The bundled
+  SwiftBar example reads the new status and usage reports.
+
+### Fixed
+
+- Credential doctor checks provider authentication directly and tolerates
+  normal token rotation and unrelated runtime files.
+- Source credential diagnostics and provider command parsing redact invalid
+  arguments and private provider failures.
+
 ## 0.3.7
 
 ### Added

@@ -37,7 +37,7 @@ extension AppCredentialOperations: AppAccountBackend {
 }
 
 struct AppAccounts: ParsableCommand, CredentialScope {
-  static let domain: CredentialDomain? = .app
+  static let domain: CredentialDomain = .app
   @TaskLocal static var backend: @Sendable () throws -> any AppAccountBackend = {
     try AppCredentialOperations.live()
   }
@@ -46,7 +46,6 @@ struct AppAccounts: ParsableCommand, CredentialScope {
     commandName: "app", abstract: "Manage saved app logins on macOS.", discussion: warning,
     subcommands: [
       Save.self, Use.self, Rollback.self, Restore.self, RemoveProfile<AppAccounts>.self,
-      CredentialsCommand.List<AppAccounts>.self, CredentialsCommand.Status<AppAccounts>.self,
     ])
 
   struct Save: ParsableCommand {

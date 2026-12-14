@@ -3,15 +3,16 @@ import ArgumentParser
 import Foundation
 
 struct ScopeOptions: ParsableArguments {
-  @Option(
-    help: "Where state lives: project (./.agent) or user (~/.agents). Default: project.",
-    transform: parseScope)
+  static let help: ArgumentHelp =
+    "Where state lives: project (./.agent) or user (~/.agents). Default: project."
+
+  @Option(help: help, transform: parseScope)
   var scope: InstallScope = .project
 
   var paths: HumanPaths { HumanPaths(scope: scope) }
 }
 
-private func parseScope(_ value: String) throws -> InstallScope {
+func parseScope(_ value: String) throws -> InstallScope {
   guard let scope = InstallScope(rawValue: value) else {
     throw ValidationError("Invalid scope '\(value)'; choose project or user")
   }

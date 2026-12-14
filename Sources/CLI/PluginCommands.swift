@@ -4,8 +4,8 @@ import ArgumentParser
 
 struct PluginsCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "plugins",
-    abstract: "Inspect and synchronize host plugins.",
+    commandName: "plugin",
+    abstract: "Inspect and synchronize host-native plugins.",
     subcommands: [ListHostPlugins.self, SyncHostPlugins.self])
 }
 

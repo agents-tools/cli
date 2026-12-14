@@ -19,14 +19,14 @@ struct SkillOutputExecutableTests {
     try Data("Before\n".utf8).write(to: nested)
     try fixture.commit()
     try fixture.success([
-      "skills", "add", fixture.source.path, "pdf", "--scope", scope, "--mode", mode,
+      "skill", "add", fixture.source.path, "pdf", "--scope", scope, "--mode", mode,
     ])
     let before = try fixture.revision()
     try fixture.skill("pdf", body: "Updated content")
     try Data("After\n".utf8).write(to: nested)
     try fixture.commit()
     let after = try fixture.revision()
-    for arguments in [["skills", "update"], ["skills", "update", "--apply"]] {
+    for arguments in [["skill", "update"], ["skill", "update", "--apply"]] {
       let output = try fixture.success(arguments + ["--scope", scope]).stdout
       #expect(output.components(separatedBy: "--- a/pdf/SKILL.md\n").count == 2)
       #expect(
@@ -43,12 +43,12 @@ struct SkillOutputExecutableTests {
     let fixture = try CLIFixture()
     try fixture.skill("pdf")
     try fixture.commit()
-    try fixture.success(["skills", "add", fixture.source.path, "pdf"])
+    try fixture.success(["skill", "add", fixture.source.path, "pdf"])
     let revision = try fixture.revision()
     var previousMode = "link"
     for mode in ["copy", "edit", "link"] {
       try fixture.declareSkills(mode: mode)
-      let output = try fixture.success(["skills", "update", "--apply"]).stdout
+      let output = try fixture.success(["skill", "update", "--apply"]).stdout
       #expect(
         output.contains("  ~ changed  codex (\(previousMode) -> \(mode))  .agents/skills/pdf\n"))
       #expect(output.components(separatedBy: "link pdf:").count == 2)
@@ -65,14 +65,14 @@ struct SkillOutputExecutableTests {
     let fixture = try CLIFixture()
     try fixture.skill("pdf")
     try fixture.commit()
-    try fixture.success(["skills", "add", fixture.source.path, "pdf", "--mode", "copy"])
+    try fixture.success(["skill", "add", fixture.source.path, "pdf", "--mode", "copy"])
     try Data("Local Codex content\n".utf8).write(
       to: fixture.project.appendingPathComponent(".agents/skills/pdf/SKILL.md"))
     let before = try fixture.revision()
     try fixture.skill("pdf", body: "Updated content")
     try fixture.commit()
     let after = try fixture.revision()
-    let output = try fixture.success(["skills", "update", "--apply"]).stdout
+    let output = try fixture.success(["skill", "update", "--apply"]).stdout
     #expect(output.contains("pdf/SKILL.md (claude-code)\n--- a/pdf/SKILL.md"))
     #expect(output.contains("pdf/SKILL.md (codex)\n--- a/pdf/SKILL.md"))
     #expect(output.contains("-Local Codex content\n"))
@@ -85,10 +85,10 @@ struct SkillOutputExecutableTests {
     let fixture = try CLIFixture()
     try fixture.skill("pdf")
     try fixture.commit()
-    try fixture.success(["skills", "add", fixture.source.path, "pdf"])
+    try fixture.success(["skill", "add", fixture.source.path, "pdf"])
     try fixture.declareSkills(agents: "[codex]")
     let revision = try fixture.revision()
-    let partial = try fixture.success(["skills", "update", "--apply"]).stdout
+    let partial = try fixture.success(["skill", "update", "--apply"]).stdout
     #expect(partial.contains("--- a/pdf/SKILL.md\n+++ /dev/null\n"))
     #expect(!partial.contains("link pdf:"))
     #expect(
@@ -98,7 +98,7 @@ struct SkillOutputExecutableTests {
       """
       version: 1
       """)
-    let removed = try fixture.success(["skills", "update", "--apply"]).stdout
+    let removed = try fixture.success(["skill", "update", "--apply"]).stdout
     #expect(removed.contains("--- a/pdf/SKILL.md\n+++ /dev/null\n"))
     #expect(removed.hasSuffix("Removed pdf for codex.\n"))
     #expect(!removed.contains("Updated pdf") && !removed.contains("link pdf:"))
@@ -108,12 +108,12 @@ struct SkillOutputExecutableTests {
     let fixture = try CLIFixture()
     try fixture.skill("pdf")
     try fixture.commit()
-    try fixture.success(["skills", "add", fixture.source.path, "pdf"])
-    let absent = try fixture.success(["skills", "remove", "pdf", "--agent", "cursor"]).stdout
+    try fixture.success(["skill", "add", fixture.source.path, "pdf"])
+    let absent = try fixture.success(["skill", "remove", "pdf", "--agent", "cursor"]).stdout
     #expect(absent.isEmpty)
-    let partial = try fixture.success(["skills", "remove", "pdf", "--agent", "claude-code"]).stdout
+    let partial = try fixture.success(["skill", "remove", "pdf", "--agent", "claude-code"]).stdout
     #expect(partial == "Removed pdf for claude-code.\n")
-    let removed = try fixture.success(["skills", "remove", "pdf"]).stdout
+    let removed = try fixture.success(["skill", "remove", "pdf"]).stdout
     #expect(removed == "Removed pdf for codex.\n")
   }
 
@@ -123,7 +123,7 @@ struct SkillOutputExecutableTests {
     try fixture.skill("broken")
     try fixture.commit()
     try fixture.success([
-      "skills", "add", fixture.source.path, "healthy", "broken", "--mode", "copy",
+      "skill", "add", fixture.source.path, "healthy", "broken", "--mode", "copy",
     ])
     let fifo = fixture.project.appendingPathComponent(".agents/skills/broken/fifo")
     try #require(mkfifo(fifo.path, 0o600) == 0)
@@ -137,16 +137,16 @@ struct SkillOutputExecutableTests {
     let brokenEntries = try broken.map {
       try FileManager.default.contentsOfDirectory(atPath: $0.path).sorted()
     }
-    let list = try fixture.run(["skills", "list"])
+    let list = try fixture.run(["skill", "list"])
     #expect(list.status == 1)
     let before = try fixture.revision()
     try fixture.skill("healthy", body: "Updated content")
     try fixture.commit()
     let after = try fixture.revision()
-    let updated = try fixture.success(["skills", "update", "healthy", "--apply"]).stdout
+    let updated = try fixture.success(["skill", "update", "healthy", "--apply"]).stdout
     #expect(updated.components(separatedBy: "--- a/healthy/SKILL.md\n").count == 2)
     #expect(updated.hasSuffix("Updated healthy for claude-code, codex: \(before) -> \(after).\n"))
-    let removed = try fixture.success(["skills", "remove", "healthy"]).stdout
+    let removed = try fixture.success(["skill", "remove", "healthy"]).stdout
     #expect(removed == "Removed healthy for claude-code, codex.\n")
     for path in [".agents/skills/healthy", ".claude/skills/healthy"] {
       #expect(
@@ -173,7 +173,7 @@ struct SkillOutputExecutableTests {
     let fixture = try CLIFixture()
     try fixture.skill("pdf")
     try fixture.commit()
-    try fixture.success(["skills", "add", fixture.source.path, "pdf"])
+    try fixture.success(["skill", "add", fixture.source.path, "pdf"])
     let before = try fixture.revision()
     if command == "update" {
       try fixture.skill("pdf", body: "Updated content")
@@ -182,11 +182,11 @@ struct SkillOutputExecutableTests {
     let after = try fixture.revision()
     let journal = fixture.state("transaction.new")
     try Data("partial journal".utf8).write(to: journal)
-    let preview = try fixture.run(["skills", "update"])
+    let preview = try fixture.run(["skill", "update"])
     #expect(preview.status == 1 && preview.stdout.isEmpty)
     #expect(try Data(contentsOf: journal) == Data("partial journal".utf8))
     let arguments = command == "update" ? ["update", "--apply"] : ["remove", "pdf"]
-    let applied = try fixture.run(["skills"] + arguments)
+    let applied = try fixture.run(["skill"] + arguments)
     #expect(applied.status == 0)
     #expect(applied.stderr == "Recovered interrupted transaction at .agent; retrying once.\n")
     let verb = command == "update" ? "Updated" : "Removed"

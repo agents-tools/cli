@@ -8,23 +8,14 @@ struct AccountFailure: Encodable, Error {
   let code: Int32
   let message: String
   let status: String?
-  let busyCount: Int?
-  let coolingCount: Int?
-  let earliestRecovery: String?
 
   static let invalidArguments = AccountFailure(
     "Invalid command or arguments. Check the provider, profile and options.", code: 64)
 
-  init(
-    _ message: String, code: Int32 = 1, status: String? = nil, busy: Int? = nil,
-    cooling: Int? = nil, recovery: Date? = nil
-  ) {
+  init(_ message: String, code: Int32 = 1, status: String? = nil) {
     self.message = message
     self.code = code
     self.status = status
-    busyCount = busy
-    coolingCount = cooling
-    earliestRecovery = recovery?.ISO8601Format()
   }
 
   init(_ error: Error) {
@@ -42,10 +33,7 @@ struct AccountFailure: Encodable, Error {
       }
     case let issue as CredentialError:
       switch issue {
-      case .noAvailableProfile(_, let recovery, let busy, let cooling):
-        self.init(
-          "No available profile.", code: 2, busy: busy, cooling: cooling, recovery: recovery)
-      case .invalidProfileName, .invalidDuration, .invalidCooldownReason:
+      case .invalidProfileName:
         self.init(issue.localizedDescription, code: 64)
       case .profileBusy: self.init("The profile is in use.")
       case .registrationChanged:
@@ -57,22 +45,24 @@ struct AccountFailure: Encodable, Error {
         self.init("Invalid or unsupported credential metadata.")
       case .nativeFailed: self.init("The provider command failed.")
       case .nativeExecutableUnavailable, .loginProducedNoAuthFiles, .shimConflict,
-        .unsafeFilesystemItem, .overlappingRoots:
+        .unsafeFilesystemItem, .overlappingRoots, .authenticationStoreUnavailable:
         self.init(issue.localizedDescription)
+      case .invalidDuration, .invalidCooldownReason:
+        self.init("Account operation failed.")
       }
     default: self.init("Account operation failed.")
     }
   }
 
-  func report(json: Bool) -> Int32 {
+  func report(json: Bool, remedy: String? = nil) -> Int32 {
     if json {
       try? Terminal.json(self, to: .standardError)
     } else {
-      let remedy =
+      let defaultRemedy =
         code == 64
         ? "Run 'agents credentials --help' or 'agents usage --help'."
         : "Check 'agents credentials status' before retrying."
-      Terminal.error(message, remedy: remedy)
+      Terminal.error(message, remedy: remedy ?? defaultRemedy)
     }
     return code
   }

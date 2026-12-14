@@ -11,7 +11,7 @@ import Foundation
 #endif
 
 enum BuildInfo {
-  static let version = "0.3.7"
+  static let version = "0.3.8"
 }
 
 struct Agents: ParsableCommand {
@@ -20,20 +20,32 @@ struct Agents: ParsableCommand {
     abstract: "Manage agent components from declared sources.",
     discussion: """
       Examples:
-        agents skills add github.com/owner/skills pdf-forms
-        agents skills list
-        agents instructions add <source> canonical-artifacts
-        agents instructions render chatgpt <prompt> | pbcopy
+        agents skill add github.com/owner/skills pdf-forms
+        agents skill list
+        agents instruction add <source> canonical-artifacts
+        agents instruction render chatgpt <prompt> | pbcopy
         agents install
         agents update               Preview what re-resolving would change
         agents update --apply       Write the updates and the new lock
       """,
-    subcommands: [
-      Skills.self, InstructionsCommand.self, Watch.self, Manifest.self, Install.self, Update.self,
-      Doctor.self, ComponentsCommand.self, ImportCommand.self, MCPCommand.self, BundleCommand.self,
-      MarketplaceCommand.self, AuthCommand.self, CacheCommand.self, PolicyCommand.self,
-      CredentialsCommand.self, UsageCommand.self,
-      AuditCommand.self, ExportPatchCommand.self, LifecycleCommand.self, PluginsCommand.self,
+    groupedSubcommands: [
+      CommandGroup(
+        name: "Workspace",
+        subcommands: [
+          Install.self, Update.self, Watch.self, Doctor.self, AuditCommand.self, Manifest.self,
+          LifecycleCommand.self,
+        ]),
+      CommandGroup(
+        name: "Components",
+        subcommands: [
+          Skills.self, InstructionsCommand.self, MCPCommand.self, PluginsCommand.self,
+          ComponentsCommand.self,
+        ]),
+      CommandGroup(name: "Packages", subcommands: [PackageCommand.self]),
+      CommandGroup(
+        name: "Maintenance & Policy", subcommands: [CacheCommand.self, PolicyCommand.self]),
+      CommandGroup(
+        name: "Provider Accounts", subcommands: [CredentialsCommand.self, UsageCommand.self]),
     ]
   )
 
@@ -47,7 +59,7 @@ struct Agents: ParsableCommand {
 
 struct Skills: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "skills",
+    commandName: "skill",
     abstract: "Add, inspect, restore, and maintain skills.",
     subcommands: [Add.self, ListSkills.self, Remove.self, UpdateSkills.self, Initialize.self]
   )
@@ -58,11 +70,18 @@ enum EntryPoint {
   static func main() async {
     ProcessLimits.raiseOpenFileLimit()
     let arguments = Array(CommandLine.arguments.dropFirst())
-    if let shim = ShimManager.parseInvocationName(CommandLine.arguments[0]) {
+    let invocationName = CommandLine.arguments[0]
+    if ShimManager.isRetiredAutoInvocationName(invocationName) {
+      Terminal.error(
+        "Automatic <provider>-auto aliases have been removed.",
+        remedy: "Run 'agents credentials cli alias sync' and use an explicit profile alias.")
+      exit(64)
+    }
+    if let alias = ShimManager.parseInvocationName(invocationName) {
       do {
         try CredentialLaunch.run(
-          provider: shim.provider, requested: shim.request,
-          command: [shim.provider.rawValue] + arguments)
+          provider: alias.provider, profile: alias.profile,
+          command: [alias.provider.rawValue] + arguments)
       } catch let code as ExitCode {
         exit(code.rawValue)
       } catch {
@@ -72,11 +91,15 @@ enum EntryPoint {
     }
 
     let options = arguments.prefix { $0 != "--" }
-    // A misplaced root terminator can leave sensitive arguments in a parser diagnostic.
-    // Only a terminator after the group starts the child's argument list.
     let path = arguments.drop { $0.hasPrefix("-") || $0 == "help" }
-    let sensitive = path.first == "credentials" || path.first == "usage"
-    let accountJSON = options.contains("--json") || path.prefix { $0 != "--" }.contains("--json")
+    let commandOptions = path.prefix { $0 != "--" }
+    let accountCommand = path.first == "credentials" || path.first == "usage"
+    let hasSourceOptions = arguments.contains { option in
+      let name = option.prefix { $0 != "=" }
+      return name == "--source" || name == "--host"
+    }
+    let diagnosticJSON = options.contains("--json") || commandOptions.contains("--json")
+    let sourceRemedy = "Run 'agents doctor --help' for source credential diagnostics."
     var command: any ParsableCommand
     do {
       try validateCommandPath(arguments)
@@ -90,8 +113,14 @@ enum EntryPoint {
         print(Agents.fullMessage(for: error))
         return
       }
-      if sensitive {
-        exit(AccountFailure.invalidArguments.report(json: accountJSON))
+      // On a parse failure, a command-like token can be the value of a misplaced option.
+      let sourceDiagnostic = !accountCommand && hasSourceOptions && arguments.contains("doctor")
+      if sourceDiagnostic {
+        let failure = AccountFailure("Invalid source credential arguments.", code: 64)
+        exit(failure.report(json: diagnosticJSON, remedy: sourceRemedy))
+      }
+      if arguments.contains("credentials") || arguments.contains("usage") {
+        exit(AccountFailure.invalidArguments.report(json: diagnosticJSON))
       }
       Terminal.error(
         Agents.message(for: error), remedy: "Run 'agents --help' for usage.")
@@ -112,8 +141,12 @@ enum EntryPoint {
       if let code = error as? ExitCode {
         exit(code.rawValue)
       }
-      if sensitive {
-        exit(AccountFailure(error).report(json: accountJSON))
+      if let doctor = command as? Doctor, doctor.source != nil || doctor.host != nil {
+        let failure = AccountFailure("Could not inspect source credentials.")
+        exit(failure.report(json: doctor.json, remedy: sourceRemedy))
+      }
+      if accountCommand {
+        exit(AccountFailure(error).report(json: diagnosticJSON))
       }
       Terminal.error(
         Terminal.failureMessage(error), remedy: Terminal.failureRemedy(error, command: command))
@@ -144,8 +177,10 @@ enum EntryPoint {
       if name == "--" { return }
       if name != "-", name.hasPrefix("-") {
         if name == "--help" || name == "-h" { continue }
-        if !name.contains("="), try takesValue(name, command: parent) {
-          if tokens.next() == "--" { return }
+        let key = String(name.prefix { $0 != "=" })
+        if let argument = try option(key, command: parent) {
+          if argument.parsingStrategy == "upToNextOption" { return }
+          if key == name, tokens.next() == "--" { return }
         }
         continue
       }
@@ -158,7 +193,19 @@ enum EntryPoint {
           $0.configuration.commandName == name
         })
       else {
-        if !isHelp && parent.configuration.subcommands.isEmpty { return }
+        if !isHelp {
+          let positionalCommand =
+            parent.configuration.subcommands.isEmpty
+            ? parent : parent.configuration.defaultSubcommand
+          if let positionalCommand,
+            let positional = try helpDefinition(positionalCommand).arguments.first(where: {
+              $0.kind == "positional"
+            }),
+            positional.allValues?.contains(name) ?? true
+          {
+            return
+          }
+        }
         throw ValidationError("Unknown command '\(name)'")
       }
       parent = child
@@ -167,20 +214,27 @@ enum EntryPoint {
 
   // `_dumpHelp()` is outside ArgumentParser's stability guarantee: revalidate the
   // unknown-command tests in ExecutableTests on every parser upgrade, including patches.
-  private static func takesValue(_ name: String, command: any ParsableCommand.Type) throws -> Bool {
-    let help = try JSONDecoder().decode(CommandHelp.self, from: Data(command._dumpHelp().utf8))
-    if help.command.arguments.contains(where: { argument in
+  private static func option(_ name: String, command: any ParsableCommand.Type) throws
+    -> CommandHelp.Argument?
+  {
+    if let argument = try helpDefinition(command).arguments.first(where: { argument in
       argument.kind == "option"
         && argument.names?.contains {
           ($0.kind == "long" ? "--" : "-") + $0.name == name
         } == true
     }) {
-      return true
+      return argument
     }
     if let defaultCommand = command.configuration.defaultSubcommand {
-      return try takesValue(name, command: defaultCommand)
+      return try option(name, command: defaultCommand)
     }
-    return false
+    return nil
+  }
+
+  private static func helpDefinition(_ command: any ParsableCommand.Type) throws
+    -> CommandHelp.Definition
+  {
+    try JSONDecoder().decode(CommandHelp.self, from: Data(command._dumpHelp().utf8)).command
   }
 }
 
@@ -194,6 +248,8 @@ private struct CommandHelp: Decodable {
   struct Argument: Decodable {
     let kind: String
     let names: [Name]?
+    let allValues: [String]?
+    let parsingStrategy: String?
   }
 
   struct Name: Decodable {

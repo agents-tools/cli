@@ -8,7 +8,7 @@ struct SourceSelectorTests {
     try fixture.skill("other")
     try fixture.commit()
     try fixture.success([
-      "skills", "add", fixture.source.path + "@branch:main@skill:demo", "--agent", "codex",
+      "skill", "add", fixture.source.path + "@branch:main@skill:demo", "--agent", "codex",
     ])
     let declaration = try fixture.declaration()
     let source = try #require(declaration.sources["source"])
@@ -24,11 +24,11 @@ struct SourceSelectorTests {
       to: instructions.appendingPathComponent("rules.md"))
     try fixture.commit()
     let rejected = try fixture.run([
-      "instructions", "add", fixture.source.path + "@skill:rules", "--agent", "codex",
+      "instruction", "add", fixture.source.path + "@skill:rules", "--agent", "codex",
     ])
     #expect(rejected.status == 1 && rejected.stderr.contains("@skill:"))
     try fixture.success([
-      "instructions", "add", fixture.source.path + "@branch:main", "rules", "--agent", "codex",
+      "instruction", "add", fixture.source.path + "@branch:main", "rules", "--agent", "codex",
     ])
     #expect(try fixture.declaration().sources["source"]?.requirement == .branch("main"))
   }
@@ -41,7 +41,7 @@ struct SourceSelectorTests {
     try FileManager.default.createDirectory(
       at: mirror.deletingLastPathComponent(), withIntermediateDirectories: true)
     try fixture.git(["clone", "--quiet", fixture.source.path, mirror.path])
-    try fixture.success(["skills", "add", fixture.source.path, "--agent", "codex"])
+    try fixture.success(["skill", "add", fixture.source.path, "--agent", "codex"])
     try fixture.success(["watch", "add", mirror.path])
     let sources = try fixture.declaration().sources
     #expect(Set(sources.keys) == ["source", "mirror-source"])

@@ -25,14 +25,14 @@ struct InstructionExecutableTests {
           sections:
             - {source: team, name: legacy}
       """, scope: "user")
-    try fixture.success(["instructions", "update", "--apply"] + scope)
+    try fixture.success(["instruction", "update", "--apply"] + scope)
     let codex = fixture.home.appendingPathComponent(".codex/AGENTS.md")
     let gemini = fixture.home.appendingPathComponent(".gemini/GEMINI.md")
     let codexBefore = try Data(contentsOf: codex)
     let geminiBefore = try Data(contentsOf: gemini)
 
     let add =
-      ["instructions", "add", "team", "review", "commits", "--agent", "antigravity"]
+      ["instruction", "add", "team", "review", "commits", "--agent", "antigravity"]
       + scope
     let added = try fixture.success(add).stdout
     let rules = fixture.home.appendingPathComponent(".gemini/config/rules")
@@ -58,7 +58,7 @@ struct InstructionExecutableTests {
     let declaration = try Data(contentsOf: manifest)
     try fixture.success(add)
     #expect(try Data(contentsOf: manifest) == declaration)
-    let preview = try fixture.success(["instructions", "update", "--json"] + scope).json()
+    let preview = try fixture.success(["instruction", "update", "--json"] + scope).json()
     let previewChanges = try #require(preview["instructions"] as? [String: Any])
     let advisory = try #require((previewChanges["advisories"] as? [String])?.first)
     #expect(advisory.contains("20,000-token budget"))
@@ -99,19 +99,19 @@ struct InstructionExecutableTests {
 
     let unmanaged = Data("---\ntrigger: always_on\n---\n# Hand-written\n".utf8)
     try unmanaged.write(to: review)
-    let blocked = try fixture.success(["instructions", "update", "--json"] + scope).json()
+    let blocked = try fixture.success(["instruction", "update", "--json"] + scope).json()
     let blockedChanges = try #require(blocked["instructions"] as? [String: Any])
     let conflict = try #require((blockedChanges["conflicts"] as? [String])?.first)
     #expect(conflict.contains(review.lastPathComponent))
-    let blockedPreview = try fixture.success(["instructions", "update"] + scope).stdout
+    let blockedPreview = try fixture.success(["instruction", "update"] + scope).stdout
     #expect(blockedPreview.contains(conflict))
     #expect(!blockedPreview.contains("Run again with --apply"))
-    let apply = try fixture.run(["instructions", "update", "--apply", "--replace"] + scope)
+    let apply = try fixture.run(["instruction", "update", "--apply", "--replace"] + scope)
     #expect(apply.status == 1 && apply.stderr.contains(conflict))
     #expect(try Data(contentsOf: review) == unmanaged)
     try reviewBytes.write(to: review)
 
-    let removed = try fixture.success(["instructions", "remove", "review"] + scope).stdout
+    let removed = try fixture.success(["instruction", "remove", "review"] + scope).stdout
     #expect(removed.contains("Removed ~/.gemini/config/rules/\(review.lastPathComponent)."))
     #expect(!FileManager.default.fileExists(atPath: review.path))
     #expect(try Data(contentsOf: commits) == commitsBytes)
@@ -213,7 +213,7 @@ struct InstructionExecutableTests {
     try fixture.instruction("large", heading: "Large", body: String(repeating: "界", count: 8_001))
     try fixture.commit()
     let result = try fixture.run([
-      "instructions", "add", fixture.source.path, "large", "--scope", "user", "--agent",
+      "instruction", "add", fixture.source.path, "large", "--scope", "user", "--agent",
       "antigravity",
     ])
     #expect(result.status == 1 && result.stdout.isEmpty)
@@ -237,19 +237,19 @@ struct InstructionExecutableTests {
       : fixture.home.appendingPathComponent(".codex/AGENTS.md")
     try fixture.success(
       [
-        "instructions", "add", fixture.source.path, "canonical-artifacts", "--agent", "codex",
+        "instruction", "add", fixture.source.path, "canonical-artifacts", "--agent", "codex",
         "--branch", "main",
       ] + arguments)
     let original = try String(contentsOf: target, encoding: .utf8)
     #expect(original == generated(["# Canonical Artifacts\n\nOriginal instructions"]))
-    let list = try fixture.success(["instructions", "list", "--json"] + arguments).json()
+    let list = try fixture.success(["instruction", "list", "--json"] + arguments).json()
     #expect(Set(list.keys) == ["schemaVersion", "kind", "scope", "sections", "targets", "prompts"])
     #expect(list["schemaVersion"] as? Int == 1 && list["kind"] as? String == "installed")
     let sections = try #require(list["sections"] as? [[String: Any]])
     #expect(sections.count == 1 && sections.first?["name"] as? String == "canonical-artifacts")
     let targets = try #require(list["targets"] as? [[String: Any]])
     #expect(targets.first?["agents"] as? [String] == ["codex"])
-    let humanList = try fixture.success(["instructions", "list"] + arguments)
+    let humanList = try fixture.success(["instruction", "list"] + arguments)
     #expect(humanList.stdout.contains("canonical-artifacts") && humanList.stdout.contains("Target"))
     let drift = original.replacingOccurrences(of: "Original instructions", with: "Manual drift")
     try Data(drift.utf8).write(to: target)
@@ -263,11 +263,11 @@ struct InstructionExecutableTests {
     try fixture.declarePrompt(scope: scope)
     let declaration = try Data(contentsOf: fixture.state("agents.yaml", scope: scope))
     let lock = try Data(contentsOf: fixture.state("agents.resolved", scope: scope))
-    let preview = try fixture.success(["instructions", "update"] + arguments)
+    let preview = try fixture.success(["instruction", "update"] + arguments)
     #expect(
       preview.stdout.contains("-Manual drift") && preview.stdout.contains("+Updated instructions"))
     #expect(preview.stdout.contains("Changed ChatGPT prompt weekly."))
-    let json = try fixture.success(["instructions", "update", "--json"] + arguments).json()
+    let json = try fixture.success(["instruction", "update", "--json"] + arguments).json()
     #expect(Set(json.keys) == ["schemaVersion", "scope", "changed", "instructions"])
     #expect(json["schemaVersion"] as? Int == 2)
     let changes = try #require(json["instructions"] as? [String: Any])
@@ -280,7 +280,7 @@ struct InstructionExecutableTests {
     #expect(try Data(contentsOf: fixture.state("agents.yaml", scope: scope)) == declaration)
     #expect(try Data(contentsOf: fixture.state("agents.resolved", scope: scope)) == lock)
     #expect(try Data(contentsOf: target) == Data(drift.utf8))
-    let applied = try fixture.success(["instructions", "update", "--apply"] + arguments)
+    let applied = try fixture.success(["instruction", "update", "--apply"] + arguments)
     let diffIndex = try #require(applied.stdout.range(of: "+Updated instructions")?.lowerBound)
     let appliedIndex = try #require(
       applied.stdout.range(of: "Updated ")?.lowerBound)
@@ -293,22 +293,22 @@ struct InstructionExecutableTests {
     try fixture.success(["install"] + arguments)
     #expect(try Data(contentsOf: target) == expected)
     #expect(try Data(contentsOf: fixture.state("agents.resolved", scope: scope)) == updatedLock)
-    let rendered = try fixture.success(["instructions", "render", "chatgpt", "weekly"] + arguments)
+    let rendered = try fixture.success(["instruction", "render", "chatgpt", "weekly"] + arguments)
     #expect(
       rendered.stdout == "# Canonical Artifacts\n\nUpdated instructions\n\nCustom prompt content.\n"
     )
     try fixture.instruction(body: "Unapplied upstream content")
     try fixture.commit()
-    let pinned = try fixture.success(["instructions", "render", "chatgpt", "weekly"] + arguments)
+    let pinned = try fixture.success(["instruction", "render", "chatgpt", "weekly"] + arguments)
     #expect(pinned.stdout == rendered.stdout)
-    try fixture.success(["instructions", "remove", "canonical-artifacts"] + arguments)
+    try fixture.success(["instruction", "remove", "canonical-artifacts"] + arguments)
     #expect(!FileManager.default.fileExists(atPath: target.path))
-    let empty = try fixture.success(["instructions", "list", "--json"] + arguments).json()
+    let empty = try fixture.success(["instruction", "list", "--json"] + arguments).json()
     #expect((empty["sections"] as? [Any])?.isEmpty == true)
     #expect((empty["targets"] as? [Any])?.isEmpty == true)
     #expect((empty["prompts"] as? [Any])?.isEmpty == true)
     let missingPrompt = try fixture.run(
-      ["instructions", "render", "chatgpt", "weekly"] + arguments)
+      ["instruction", "render", "chatgpt", "weekly"] + arguments)
     #expect(missingPrompt.status == 1 && missingPrompt.stdout.isEmpty)
   }
 
@@ -318,11 +318,11 @@ struct InstructionExecutableTests {
     try fixture.instruction("other", heading: "Other Rules", container: "collection/instructions")
     try fixture.commit()
     let sourceArguments = [fixture.source.path, "--path", "collection"]
-    let choices = try fixture.success(["instructions", "add"] + sourceArguments)
+    let choices = try fixture.success(["instruction", "add"] + sourceArguments)
     #expect(choices.stdout.contains("canonical-artifacts") && choices.stdout.contains("other"))
     #expect(choices.stdout.contains("Canonical Artifacts rules."))
     #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.yaml").path))
-    let discovered = try fixture.success(["instructions", "list"] + sourceArguments + ["--json"])
+    let discovered = try fixture.success(["instruction", "list"] + sourceArguments + ["--json"])
       .json()
     #expect(discovered["kind"] as? String == "source")
     let sections = try #require(discovered["sections"] as? [[String: Any]])
@@ -334,7 +334,7 @@ struct InstructionExecutableTests {
     let custom = "# Guide\n\nHand-written content\n"
     try Data(custom.utf8).write(to: target)
     let add = [
-      "instructions", "add", fixture.source.path, "canonical-artifacts", "--path", "collection",
+      "instruction", "add", fixture.source.path, "canonical-artifacts", "--path", "collection",
     ]
     let refused = try fixture.run(add)
     #expect(refused.status == 1 && refused.stdout.isEmpty)
@@ -349,7 +349,7 @@ struct InstructionExecutableTests {
     #expect(replaced.stdout.contains("Take over AGENTS.md, which agents did not generate\n"))
     #expect(replaced.stdout.contains("-Hand-written content"))
     #expect(replaced.stdout.contains("+Original instructions"))
-    try fixture.success(["instructions", "add", "source", "other"])
+    try fixture.success(["instruction", "add", "source", "other"])
     let declaration = try fixture.declaration()
     #expect(
       try declaration.instructions?.sections == ["source:canonical-artifacts", "source:other"])
@@ -361,7 +361,7 @@ struct InstructionExecutableTests {
     try fixture.instruction("other", heading: "Other Rules")
     try fixture.commit()
     try fixture.success([
-      "instructions", "add", fixture.source.path, "canonical-artifacts", "other", "--agent",
+      "instruction", "add", fixture.source.path, "canonical-artifacts", "other", "--agent",
       "codex",
     ])
     let target = fixture.project.appendingPathComponent("AGENTS.md")
@@ -374,7 +374,7 @@ struct InstructionExecutableTests {
     #expect(try Data(contentsOf: target) == original)
     let handWritten = Data("Hand-written.\n".utf8)
     try handWritten.write(to: target)
-    for arguments in [["install"], ["instructions", "remove", "other"]] {
+    for arguments in [["install"], ["instruction", "remove", "other"]] {
       let refused = try fixture.run(arguments)
       #expect(
         refused.status == 1
@@ -383,9 +383,9 @@ struct InstructionExecutableTests {
           ))
       #expect(try Data(contentsOf: target) == handWritten)
     }
-    try fixture.success(["instructions", "update", "--apply", "--replace"])
+    try fixture.success(["instruction", "update", "--apply", "--replace"])
     try edited.write(to: target)
-    let removed = try fixture.success(["instructions", "remove", "other"])
+    let removed = try fixture.success(["instruction", "remove", "other"])
     #expect(removed.stdout.contains("-Hand edit."))
     #expect(
       try String(contentsOf: target, encoding: .utf8)
@@ -394,12 +394,12 @@ struct InstructionExecutableTests {
       try String(contentsOf: target, encoding: .utf8)
         .replacingOccurrences(of: "Original instructions", with: "Hand edit.").utf8)
     try kept.write(to: target)
-    let left = try fixture.success(["instructions", "remove", "canonical-artifacts"])
+    let left = try fixture.success(["instruction", "remove", "canonical-artifacts"])
     #expect(
       left.stdout.contains(
         "Left AGENTS.md in place because it differs from its generated version\n"))
     #expect(try Data(contentsOf: target) == kept)
-    for arguments in [["install"], ["instructions", "remove", "other"]] {
+    for arguments in [["install"], ["instruction", "remove", "other"]] {
       let invalid = try fixture.run(arguments + ["--replace"])
       #expect(invalid.status == 64 && invalid.stderr.contains("Unknown option '--replace'"))
     }
@@ -409,7 +409,7 @@ struct InstructionExecutableTests {
     let fixture = try CLIFixture()
     try fixture.instruction()
     try fixture.commit()
-    try fixture.success(["instructions", "add", fixture.source.path, "--agent", "codex"])
+    try fixture.success(["instruction", "add", fixture.source.path, "--agent", "codex"])
     let manifest = try Data(contentsOf: fixture.state("agents.yaml"))
     let files = [fixture.state("agents.resolved")]
     let standard = try files.map { try Data(contentsOf: $0) }
@@ -423,7 +423,7 @@ struct InstructionExecutableTests {
     }
     let before = try files.map { try Data(contentsOf: $0) }
     for _ in 0..<2 {
-      try fixture.success(["instructions", "update", "--apply"])
+      try fixture.success(["instruction", "update", "--apply"])
       #expect(try files.map { try Data(contentsOf: $0) } == before)
       #expect(try Data(contentsOf: fixture.state("agents.yaml")) == manifest)
     }
@@ -442,7 +442,7 @@ struct InstructionExecutableTests {
         .utf8
     ).write(to: own.appendingPathComponent("render.md"))
     let added = try fixture.success([
-      "instructions", "add", ".", "render", "guide", "--agent", "codex",
+      "instruction", "add", ".", "render", "guide", "--agent", "codex",
     ])
     #expect(
       added.stdout
@@ -458,11 +458,11 @@ struct InstructionExecutableTests {
     let fixture = try CLIFixture()
     try fixture.instruction()
     try fixture.commit()
-    try fixture.success(["instructions", "add", fixture.source.path, "--agent", "codex"])
+    try fixture.success(["instruction", "add", fixture.source.path, "--agent", "codex"])
     let gemini = fixture.project.appendingPathComponent("GEMINI.md")
     let custom = Data("# Gemini\n\nHand-written.\n".utf8)
     try custom.write(to: gemini)
-    let arguments = ["instructions", "update", "--agent", "codex", "--agent", "gemini-cli"]
+    let arguments = ["instruction", "update", "--agent", "codex", "--agent", "gemini-cli"]
     let preview = try fixture.success(arguments + ["--json"]).json()
     let changes = try #require(preview["instructions"] as? [String: Any])
     let targets = try #require(changes["targets"] as? [[String: Any]])
@@ -485,13 +485,13 @@ struct InstructionExecutableTests {
 
   @Test func ownInstructionsAndExport() throws {
     let fixture = try CLIFixture()
-    let created = try fixture.success(["instructions", "init", "guide"])
+    let created = try fixture.success(["instruction", "init", "guide"])
     #expect(created.stdout == "Created .agent/instructions/guide.md.\n")
     let own = fixture.project.appendingPathComponent(".agent/instructions/guide.md")
-    let listed = try fixture.success(["instructions", "list", ".", "--json"]).json()
+    let listed = try fixture.success(["instruction", "list", ".", "--json"]).json()
     let available = try #require((listed["sections"] as? [[String: Any]])?.first)
     #expect((available["section"] as? [String: Any])?["source"] as? String == ".")
-    try fixture.success(["instructions", "add", ".", "guide", "--agent", "codex"])
+    try fixture.success(["instruction", "add", ".", "guide", "--agent", "codex"])
     let target = fixture.project.appendingPathComponent("AGENTS.md")
     #expect(
       try String(contentsOf: target, encoding: .utf8)
@@ -518,12 +518,12 @@ struct InstructionExecutableTests {
       })
     #expect(try Data(contentsOf: own) == edited)
     #expect(try Data(contentsOf: fixture.state("agents.resolved")) == lock)
-    try fixture.success(["instructions", "update", "--apply"])
+    try fixture.success(["instruction", "update", "--apply"])
     #expect(try String(contentsOf: target, encoding: .utf8).contains("Edited instructions."))
     let other = fixture.root.appendingPathComponent("other")
     try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
     let export = try fixture.success([
-      "instructions", "export", "--root", fixture.project.path, "--root", other.path, "--json",
+      "instruction", "export", "--root", fixture.project.path, "--root", other.path, "--json",
     ]).json()
     #expect(export["schemaVersion"] as? Int == 1)
     let scopes = try #require(export["scopes"] as? [[String: Any]])
@@ -535,9 +535,9 @@ struct InstructionExecutableTests {
     let section = try #require((mapped["sections"] as? [[String: Any]])?.first)
     #expect(section["name"] as? String == "guide" && section["source"] as? String == ".")
     #expect(section["path"] as? String == ".agent/instructions/guide.md")
-    let human = try fixture.success(["instructions", "export"])
+    let human = try fixture.success(["instruction", "export"])
     #expect(human.stdout.contains("  AGENTS.md  codex\n    guide  .\n"))
-    let fromHome = try fixture.success(["instructions", "export"], directory: fixture.home)
+    let fromHome = try fixture.success(["instruction", "export"], directory: fixture.home)
     #expect(fromHome.stdout == "~ (user)  no lock\n. (project)  no lock\n")
   }
 
@@ -545,12 +545,12 @@ struct InstructionExecutableTests {
     let fixture = try CLIFixture()
     try fixture.instruction()
     try fixture.commit()
-    try fixture.success(["instructions", "add", fixture.source.path, "--agent", "codex"])
+    try fixture.success(["instruction", "add", fixture.source.path, "--agent", "codex"])
     let target = fixture.project.appendingPathComponent("AGENTS.md")
     let bytes = try Data(contentsOf: target)
     let declaration = try Data(contentsOf: fixture.state("agents.yaml"))
     let lock = try Data(contentsOf: fixture.state("agents.resolved"))
-    let arguments = ["instructions", "update", "--agent", "opencode"]
+    let arguments = ["instruction", "update", "--agent", "opencode"]
     let recipients = "Recipients of AGENTS.md: codex -> opencode\n"
     let preview = try fixture.success(arguments)
     #expect(preview.stdout.contains(recipients))
@@ -580,7 +580,7 @@ struct InstructionExecutableTests {
     #expect(applied.stdout.contains(recipients))
     #expect(!applied.stdout.contains("Updated AGENTS.md."))
     #expect(try Data(contentsOf: target) == bytes)
-    let clean = try fixture.success(["instructions", "update", "--json"]).json()
+    let clean = try fixture.success(["instruction", "update", "--json"]).json()
     #expect(clean["changed"] as? Bool == false)
     let cleanChanges = try #require(clean["instructions"] as? [String: Any])
     #expect(cleanChanges["changed"] as? Bool == false)
@@ -601,13 +601,13 @@ struct InstructionExecutableTests {
     let custom = "# Claude Guide\n\nKeep Claude custom content.\n"
     try Data(custom.utf8).write(to: claude)
     try fixture.success([
-      "instructions", "add", fixture.source.path, "canonical-artifacts", "other",
+      "instruction", "add", fixture.source.path, "canonical-artifacts", "other",
       "--agent", "codex", "--agent", "claude-code",
     ])
     let forwarded = try String(contentsOf: claude, encoding: .utf8)
     #expect(forwarded.contains("@AGENTS.md") && forwarded.contains("Keep Claude custom content."))
     let before = try Data(contentsOf: fixture.state("agents.yaml"))
-    let preview = try fixture.success(["instructions", "update", "--agent", "gemini-cli", "--json"])
+    let preview = try fixture.success(["instruction", "update", "--agent", "gemini-cli", "--json"])
       .json()
     #expect(preview["changed"] as? Bool == true)
     let changes = try #require(preview["instructions"] as? [String: Any])
@@ -619,7 +619,7 @@ struct InstructionExecutableTests {
     let removed = try #require(targets.first { $0["target"] as? String == "AGENTS.md" })
     #expect(removed["beforeAgents"] as? [String] == ["claude-code", "codex"])
     #expect(removed["afterAgents"] as? [String] == [])
-    let human = try fixture.success(["instructions", "update", "--agent", "gemini-cli"])
+    let human = try fixture.success(["instruction", "update", "--agent", "gemini-cli"])
     for (name, recipients) in [
       ("AGENTS.md", "claude-code, codex -> none"), ("GEMINI.md", "none -> gemini-cli"),
     ] {
@@ -631,19 +631,19 @@ struct InstructionExecutableTests {
       #expect(recipientsIndex < diffIndex)
     }
     #expect(try Data(contentsOf: fixture.state("agents.yaml")) == before)
-    try fixture.success(["instructions", "update", "--agent", "gemini-cli", "--apply"])
+    try fixture.success(["instruction", "update", "--agent", "gemini-cli", "--apply"])
     #expect(try String(contentsOf: claude, encoding: .utf8) == custom)
     #expect(
       !FileManager.default.fileExists(
         atPath: fixture.project.appendingPathComponent("AGENTS.md").path))
     let gemini = fixture.project.appendingPathComponent("GEMINI.md")
     #expect(try String(contentsOf: gemini, encoding: .utf8).contains("Canonical Artifacts"))
-    try fixture.success(["instructions", "remove", "other", "--agent", "codex"])
+    try fixture.success(["instruction", "remove", "other", "--agent", "codex"])
     #expect(!FileManager.default.fileExists(atPath: gemini.path))
     let remaining = try String(
       contentsOf: fixture.project.appendingPathComponent("AGENTS.md"), encoding: .utf8)
     #expect(remaining.contains("Canonical Artifacts") && !remaining.contains("Other Rules"))
-    try fixture.success(["instructions", "remove", "canonical-artifacts"])
+    try fixture.success(["instruction", "remove", "canonical-artifacts"])
     #expect(
       !FileManager.default.fileExists(
         atPath: fixture.project.appendingPathComponent("AGENTS.md").path))
@@ -655,11 +655,11 @@ struct InstructionExecutableTests {
     try fixture.instruction()
     try fixture.commit()
     try fixture.success([
-      "skills", "add", fixture.source.path, "--mode", "copy", "--agent", "codex",
+      "skill", "add", fixture.source.path, "--mode", "copy", "--agent", "codex",
     ])
-    try fixture.success(["instructions", "add", fixture.source.path, "--agent", "codex"])
+    try fixture.success(["instruction", "add", fixture.source.path, "--agent", "codex"])
     try fixture.declarePrompt()
-    try fixture.success(["instructions", "update", "--apply"])
+    try fixture.success(["instruction", "update", "--apply"])
     let target = fixture.project.appendingPathComponent("AGENTS.md")
     let skill = fixture.project.appendingPathComponent(".agents/skills/demo/SKILL.md")
     let originalTarget = try Data(contentsOf: target)
@@ -712,8 +712,8 @@ struct InstructionExecutableTests {
     try fixture.skill("pdf")
     try fixture.instruction()
     try fixture.commit()
-    try fixture.success(["skills", "add", fixture.source.path, "pdf"])
-    try fixture.success(["instructions", "add", fixture.source.path])
+    try fixture.success(["skill", "add", fixture.source.path, "pdf"])
+    try fixture.success(["instruction", "add", fixture.source.path])
     let target = fixture.project.appendingPathComponent("AGENTS.md")
     let generatedTarget = try Data(contentsOf: target)
     try Data("# Canonical Artifacts\n\nNo front matter.\n".utf8).write(
@@ -741,7 +741,7 @@ struct InstructionExecutableTests {
     try fixture.commit()
     let contributing = fixture.project.appendingPathComponent("CONTRIBUTING.md")
     try Data("Checks.\n".utf8).write(to: contributing)
-    try fixture.success(["instructions", "add", fixture.source.path, "--agent", "codex"])
+    try fixture.success(["instruction", "add", fixture.source.path, "--agent", "codex"])
     try FileManager.default.removeItem(at: contributing)
     let doctor = try fixture.run(["doctor", "--json"])
     #expect(doctor.status == 1 && doctor.stderr.isEmpty)
@@ -771,14 +771,14 @@ struct InstructionExecutableTests {
     #expect(update["changed"] as? Bool == false)
     #expect((update["instructions"] as? [String: Any])?["lockMissing"] as? Bool == true)
     #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.yaml").path))
-    let listing = try fixture.success(["instructions", "list"])
+    let listing = try fixture.success(["instruction", "list"])
     #expect(listing.stdout == "No managed project instructions.\n")
   }
 
   @Test func optionHelpStatesDefaultsAndValidValues() throws {
     let fixture = try CLIFixture()
     for name in ["add", "remove", "update"] {
-      let help = try fixture.success(["instructions", name, "--help"]).stdout
+      let help = try fixture.success(["instruction", name, "--help"]).stdout
         .split(whereSeparator: \.isWhitespace).joined(separator: " ")
       #expect(
         help.contains(
@@ -787,7 +787,7 @@ struct InstructionExecutableTests {
       #expect(help.contains("Omit to use the configured default recipients."))
     }
     for command in [["add"], ["list"], ["remove"], ["update"], ["render", "chatgpt"]] {
-      let help = try fixture.success(["instructions"] + command + ["--help"]).stdout
+      let help = try fixture.success(["instruction"] + command + ["--help"]).stdout
         .split(whereSeparator: \.isWhitespace).joined(separator: " ")
       #expect(
         help.contains(
@@ -797,39 +797,38 @@ struct InstructionExecutableTests {
 
   @Test func initialization() throws {
     let fixture = try CLIFixture()
-    try fixture.success(["instructions", "init", "new-rules"])
+    try fixture.success(["instruction", "init", "new-rules"])
     let file = fixture.project.appendingPathComponent(".agent/instructions/new-rules.md")
     #expect(
       try String(contentsOf: file, encoding: .utf8)
         == "---\ndescription: Describe what these instructions make the agent do.\n---\n# new-rules\n\nWrite the instructions here.\n"
     )
-    let duplicate = try fixture.run(["instructions", "init", "new-rules"])
+    let duplicate = try fixture.run(["instruction", "init", "new-rules"])
     #expect(duplicate.status == 1 && duplicate.stderr.contains("already exists"))
   }
 
   @Test(arguments: [
-    ["instructions"], ["instructions", "--help"], ["instructions", "add", "--help"],
-    ["instructions", "list", "--help"], ["instructions", "remove", "--help"],
-    ["instructions", "update", "--help"], ["instructions", "render"],
-    ["instructions", "render", "--help"], ["instructions", "render", "chatgpt", "--help"],
-    ["instructions", "init", "--help"], ["instructions", "export", "--help"],
-    ["help", "instructions", "render", "chatgpt"],
+    ["instruction"], ["instruction", "--help"], ["instruction", "add", "--help"],
+    ["instruction", "list", "--help"], ["instruction", "remove", "--help"],
+    ["instruction", "update", "--help"], ["instruction", "render"],
+    ["instruction", "render", "--help"], ["instruction", "render", "chatgpt", "--help"],
+    ["instruction", "init", "--help"], ["instruction", "export", "--help"],
+    ["help", "instruction", "render", "chatgpt"],
   ])
   func help(_ arguments: [String]) throws {
     let fixture = try CLIFixture()
     let result = try fixture.success(arguments)
     #expect(result.stdout.contains("USAGE:") && !result.stdout.contains("--version"))
-    if arguments == ["instructions", "render"] || arguments == ["instructions", "render", "--help"]
-    {
+    if arguments == ["instruction", "render"] || arguments == ["instruction", "render", "--help"] {
       #expect(
         result.stdout.contains("OVERVIEW: Print a ChatGPT prompt from the locked sections."))
     }
   }
 
   @Test(arguments: [
-    ["instructions", "update", "--json", "--apply"], ["instructions", "remove"],
-    ["instructions", "render", "chatgpt"], ["instructions", "init"],
-    ["help", "instructions", "unknown"], ["instructions", "--version"],
+    ["instruction", "update", "--json", "--apply"], ["instruction", "remove"],
+    ["instruction", "render", "chatgpt"], ["instruction", "init"],
+    ["help", "instruction", "unknown"], ["instruction", "--version"],
   ])
   func usageFailures(_ arguments: [String]) throws {
     let fixture = try CLIFixture()

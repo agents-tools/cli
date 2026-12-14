@@ -7,7 +7,7 @@ import Foundation
 
 struct InstructionsCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "instructions",
+    commandName: "instruction",
     abstract: "Add, inspect, render, and maintain instructions.",
     subcommands: [
       AddInstructions.self, ListInstructions.self, RemoveInstructions.self,
@@ -66,7 +66,7 @@ struct AddInstructions: ParsableCommand {
     }
     guard let result = outcome.result else {
       Terminal.availableInstructions(outcome.available)
-      Terminal.write("Select names with 'agents instructions add <source> <names...>'.\n")
+      Terminal.write("Select names with 'agents instruction add <source> <names...>'.\n")
       return
     }
     let paths = location.paths

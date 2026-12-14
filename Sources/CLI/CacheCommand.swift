@@ -56,9 +56,6 @@ struct CacheCommand: ParsableCommand {
 
   struct MaintenanceOptions: ParsableArguments {
     @Flag(
-      name: [
-        .long, .customLong("force"), .customLong("yes"), .customShort("f"), .customShort("y"),
-      ],
       help: "Remove the selected entries. The default is a read-only preview.") var apply = false
     @Flag(help: "Print the preview or removal result as JSON.") var json = false
 

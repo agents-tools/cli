@@ -47,7 +47,7 @@ struct Add: ParsableCommand {
     }
     if outcome.installed.isEmpty {
       Terminal.available(outcome.availableSkills)
-      Terminal.write("Select names with 'agents skills add <source> <names...>' or use --all.\n")
+      Terminal.write("Select names with 'agents skill add <source> <names...>' or use --all.\n")
     } else {
       Terminal.installed(outcome.installed)
     }

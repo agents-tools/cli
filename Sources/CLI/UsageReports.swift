@@ -2,7 +2,7 @@ import AgentsUsage
 import Foundation
 
 struct UsageReport: Encodable {
-  let schemaVersion = 1
+  let schemaVersion = 2
   let kind = "usage"
   let profiles: [Profile]
 
@@ -14,7 +14,7 @@ struct UsageReport: Encodable {
     let localUsage: Metrics?
     let planTier: String?
     let quota: [Bucket]
-    let cooldown: Cooldown?
+    let refresh: Refresh?
   }
 
   struct Capabilities: Encodable {
@@ -23,10 +23,29 @@ struct UsageReport: Encodable {
     let officialRefresh: Bool
   }
 
-  struct Cooldown: Encodable {
-    let until: String
-    let remainingSeconds: Int
-    let reason: String?
+  struct Refresh: Encodable {
+    enum Status: String, Encodable {
+      case succeeded, failed, unavailable, notAttempted
+    }
+
+    private static let failureMessage = "Live quota refresh failed."
+
+    let status: Status
+    let error: String?
+
+    init(status: Status) {
+      self.status = status
+      error = status == .failed ? Self.failureMessage : nil
+    }
+
+    var description: String {
+      switch status {
+      case .succeeded: "Live quota refreshed"
+      case .failed: Self.failureMessage
+      case .unavailable: "Live quota refresh unavailable"
+      case .notAttempted: "Live quota refresh not attempted"
+      }
+    }
   }
 
   struct Metrics: Encodable {
@@ -91,7 +110,7 @@ struct UsageReport: Encodable {
     }
   }
 
-  init(_ rows: [ProfileUsageReport]) {
+  init(_ rows: [ProfileUsageReport], refresh: [UUID: Refresh.Status]? = nil) {
     profiles = rows.map { row in
       let capabilities = row.capabilities
       return Profile(
@@ -103,10 +122,11 @@ struct UsageReport: Encodable {
           officialRefresh: capabilities.officialRefresh),
         localUsage: row.localUsage.map(Metrics.init), planTier: row.planTier,
         quota: row.quota.map(Bucket.init),
-        cooldown: row.cooldown.map {
-          Cooldown(
-            until: $0.until.ISO8601Format(), remainingSeconds: $0.remainingSeconds,
-            reason: $0.reason)
+        refresh: refresh.map { outcomes in
+          Refresh(
+            status: outcomes[row.registrationID]
+              ?? (row.domain == .cli && capabilities.officialRefresh
+                ? .notAttempted : .unavailable))
         })
     }
   }
@@ -118,10 +138,8 @@ struct UsageReport: Encodable {
       var fields = [row.domain, row.provider, row.profile]
       if let plan = row.planTier { fields.append(Terminal.line(plan)) }
       if let tokens = row.localUsage?.totalTokens { fields.append("\(tokens) tokens") }
-      if let cooldown = row.cooldown, cooldown.remainingSeconds > 0 {
-        fields.append("cooldown \(cooldown.remainingSeconds)s")
-      }
       print(fields.joined(separator: "  "))
+      if let refresh = row.refresh { print("  \(refresh.description)") }
       if row.quota.isEmpty { print("  Quota unknown") }
       for bucket in row.quota {
         let remaining =

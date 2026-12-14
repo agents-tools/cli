@@ -54,7 +54,7 @@ struct WatchExecutableTests {
         "watch", "add", fixture.source.path, "--path", "collection", "--branch", "main",
       ] + scopeOptions)
     #expect(added.stdout == "Watching \(sourceID) from \(initial.prefix(7)).\n")
-    let installed = try fixture.success(["skills", "list", "--json"] + scopeOptions).json()
+    let installed = try fixture.success(["skill", "list", "--json"] + scopeOptions).json()
     #expect((installed["skills"] as? [Any])?.isEmpty == true)
     #expect(!fm.fileExists(atPath: fixture.project.appendingPathComponent("AGENTS.md").path))
     #expect(try fixture.success(["watch"] + scopeOptions).stdout == "\(sourceID)  up to date\n")
@@ -69,10 +69,10 @@ struct WatchExecutableTests {
 
     try fixture.success(
       [
-        "skills", "add", alias, "frontend-design", "--mode", "copy", "--agent", "codex",
+        "skill", "add", alias, "frontend-design", "--mode", "copy", "--agent", "codex",
       ] + scopeOptions)
     let rows = try #require(
-      try fixture.success(["skills", "list", "--json"] + scopeOptions).json()["skills"]
+      try fixture.success(["skill", "list", "--json"] + scopeOptions).json()["skills"]
         as? [[String: Any]])
     let target = URL(fileURLWithPath: try #require(rows.first?["path"] as? String))
       .appendingPathComponent("SKILL.md")

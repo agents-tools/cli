@@ -4,6 +4,17 @@ import Testing
 
 @testable import CLI
 
+func providerAuthenticationScript(_ provider: ProviderID) -> String {
+  switch provider {
+  case .codex:
+    #"umask 077; printf '%s' '{"tokens":{"access_token":"private-sentinel"}}' > "$CODEX_HOME/auth.json""#
+  case .claude:
+    #"umask 077; printf '%s' '{"claudeAiOauth":{"accessToken":"private-sentinel"}}' > "$CLAUDE_CONFIG_DIR/.credentials.json""#
+  case .agy:
+    #"umask 077; mkdir -p "$GEMINI_HOME/antigravity-cli"; printf '%s' '{"access_token":"private-sentinel"}' > "$GEMINI_HOME/antigravity-cli/antigravity-oauth-token""#
+  }
+}
+
 extension CLIFixture {
   var credentials: URL { home.appendingPathComponent(".agents/credentials/cli") }
 
@@ -27,7 +38,7 @@ extension CLIFixture {
 
 struct CredentialExecutableTests {
   @Test(arguments: ["codex", "claude", "agy"])
-  func loginPreviewExecAndShims(provider: String) throws {
+  func loginPreviewExecAndAliases(provider: String) throws {
     let fixture = try CLIFixture()
     let key: String
     let login: String
@@ -50,6 +61,7 @@ struct CredentialExecutableTests {
       folder = ".gemini"
       secret = "GOOGLE_API_KEY"
     }
+    let id = try #require(ProviderID(rawValue: provider))
     let root = fixture.credentials
     let account = root.appendingPathComponent("profiles/\(provider)/work")
     let directory = account.appendingPathComponent(folder)
@@ -59,7 +71,7 @@ struct CredentialExecutableTests {
         test "$\(key)" = "\(directory.path)"
         if printenv \(secret) >/dev/null; then exit 6; fi
         if test "$*" = '\(login)'; then
-          printf 'private-sentinel' > "$\(key)/auth"
+          \(providerAuthenticationScript(id))
           echo 'Login completed'
           exit 0
         fi
@@ -73,15 +85,18 @@ struct CredentialExecutableTests {
     let state = root.appendingPathComponent("state.json")
     let before = try Data(contentsOf: state)
     #expect(!String(decoding: before, as: UTF8.self).contains("private-sentinel"))
-    let shim = provider + "-work"
+    let alias = provider + "-work"
     let bin = root.appendingPathComponent("bin")
     #expect(!FileManager.default.fileExists(atPath: bin.appendingPathComponent(provider).path))
     for args in [
-      ["resolve", shim], ["resolve", provider + "-auto"],
-      ["exec", provider, "work", "--print-env"],
-      ["exec", provider, "--auto", "--dry-run", "--workdir", fixture.source.path],
+      ["alias", "resolve", alias, "--json"],
+      ["exec", provider, "work", "--dry-run", "--json", "--", provider],
+      [
+        "exec", provider, "work", "--dry-run", "--workdir", fixture.source.path, "--json", "--",
+        provider,
+      ],
     ] {
-      let preview = try fixture.cli(args + ["--json"])
+      let preview = try fixture.cli(args)
       try #require(preview.status == 0 && preview.stderr.isEmpty)
       #expect(!preview.stdout.contains("private-sentinel"))
       let plan = try preview.json()
@@ -93,31 +108,36 @@ struct CredentialExecutableTests {
       #expect(env.count == (provider == "agy" ? 4 : 1))
       #expect((plan["unsetEnv"] as? [String])?.contains(secret) == true)
     }
-    for action in ["list", "status"] {
-      let report = try fixture.cli([action, provider, "--json"])
-      let object = try report.json()
-      #expect(object["app"] == nil && object["schemaVersion"] as? Int == 1)
-      #expect(!report.stdout.contains("private-sentinel") && !report.stdout.contains("fingerprint"))
-      let section = try #require(object["cli"] as? [String: Any])
-      let row = try #require((section["profiles"] as? [[String: Any]])?.first)
-      #expect(row["available"] as? Bool == true && row["lastUsedAt"] == nil)
-      let login = try #require(row["lastLoginAt"] as? String)
-      #expect(ISO8601DateFormatter().date(from: login) != nil)
-    }
+    let report = try fixture.success(
+      ["credentials", "status", provider, "--domain", "cli", "--json"],
+      environment: fixture.providerEnvironment)
+    let object = try report.json()
+    #expect(object["app"] == nil && object["schemaVersion"] as? Int == 2)
+    #expect(!report.stdout.contains("private-sentinel") && !report.stdout.contains("fingerprint"))
+    #expect(!report.stdout.contains("registrationID"))
+    let section = try #require(object["cli"] as? [String: Any])
+    let row = try #require((section["profiles"] as? [[String: Any]])?.first)
+    #expect(row["available"] as? Bool == true && row["lastUsedAt"] == nil)
+    #expect(row["aliasCommand"] as? String == alias)
+    let loggedIn = try #require(row["lastLoginAt"] as? String)
+    #expect(ISO8601DateFormatter().date(from: loggedIn) != nil)
     #expect(try Data(contentsOf: state) == before)
     let payload = "{\"jsonrpc\":\"2.0\",\"id\":1}\r\n"
-    for name in [shim, provider + "-auto"] {
-      let viaShim = try fixture.process(
-        bin.appendingPathComponent(name),
-        ["--help", "--version", "--json", payload], directory: fixture.project,
-        overrides: fixture.providerEnvironment)
-      #expect(viaShim.status == 0 && viaShim.stdout == payload)
-      #expect(viaShim.stderr == "[agents] selected provider=\(provider) profile=work\n")
-    }
+    let viaAlias = try fixture.process(
+      bin.appendingPathComponent(alias),
+      ["--help", "--version", "--json", payload], directory: fixture.project,
+      overrides: fixture.providerEnvironment)
+    #expect(viaAlias.status == 0 && viaAlias.stdout == payload)
+    #expect(viaAlias.stderr == "[agents] selected provider=\(provider) profile=work\n")
+    #expect(
+      !viaAlias.stdout.contains("private-sentinel") && !viaAlias.stderr.contains("private-sentinel")
+    )
     let exec = ["exec", provider, "work", "--json", "--workdir", fixture.source.path, "--"]
     let live = try fixture.cli(exec + ["./" + provider, "--version", "--", payload])
     #expect(live.status == 0 && live.stdout == payload && live.stderr.isEmpty)
-    let forwarded = try fixture.cli(["exec", provider, "work", "--", provider, "--json"])
+    let forwarded = try fixture.cli([
+      "exec", provider, "work", "--", provider, "doctor", "--source", "child", "--json",
+    ])
     #expect(forwarded.status == 0 && forwarded.stdout == "--json")
     #expect(forwarded.stderr == "[agents] selected provider=\(provider) profile=work\n")
     #expect(try fixture.cli(exec + ["/bin/sh", "-c", "exit 37"]).status == 37)
@@ -125,12 +145,12 @@ struct CredentialExecutableTests {
     #expect(try fixture.cli(["remove", provider, "work"]).status == 64)
     #expect(try fixture.cli(["remove", provider, "work", "--yes"]).status == 0)
     #expect(!FileManager.default.fileExists(atPath: account.path))
-    #expect(!FileManager.default.fileExists(atPath: bin.appendingPathComponent(shim).path))
+    #expect(!FileManager.default.fileExists(atPath: bin.appendingPathComponent(alias).path))
   }
 
   @Test func unsafeProviderDirectoryProducesOneJSONError() throws {
     let fixture = try CLIFixture()
-    try fixture.provider("claude", script: #"echo auth > "$CLAUDE_CONFIG_DIR/auth""#)
+    try fixture.provider("claude", script: providerAuthenticationScript(.claude))
     try #require(try fixture.cli(["login", "claude", "work"]).status == 0)
     let directory = fixture.credentials.appendingPathComponent("profiles/claude/work/.claude")
     try #require(chmod(directory.path, 0o770) == 0)
@@ -141,29 +161,88 @@ struct CredentialExecutableTests {
     #expect(error["kind"] as? String == "accountError" && error["code"] as? Int == 1)
   }
 
-  @Test func cooldownAndExhaustion() throws {
+  @Test func aliasInventoryAndReconciliation() throws {
     let fixture = try CLIFixture()
-    try fixture.provider("claude", script: #"echo auth > "$CLAUDE_CONFIG_DIR/auth""#)
-    try #require(try fixture.cli(["login", "claude", "work"]).status == 0)
-    let result = try fixture.cli([
-      "cooldown", "claude", "work", "--for", "1h5m", "--reason", "quota", "--json",
-    ])
-    let until = try #require(try result.json()["cooldownUntil"] as? String)
-    #expect(ISO8601DateFormatter().date(from: until) != nil)
-    let automatic = ["exec", "claude", "--auto", "--json", "--", "true"]
-    let exhausted = try fixture.cli(automatic)
-    #expect(exhausted.status == 2 && exhausted.stdout.isEmpty)
-    let error = try #require(
-      JSONSerialization.jsonObject(with: Data(exhausted.stderr.utf8)) as? [String: Any])
-    #expect(error["coolingCount"] as? Int == 1 && error["earliestRecovery"] as? String == until)
-    #expect(try fixture.cli(["clear-cooldown", "claude", "work"]).status == 0)
-    #expect(try fixture.cli(automatic).status == 0)
-    #expect(try fixture.cli(["shim", "sync", "--json"]).status == 0)
+    try fixture.provider("agy", script: providerAuthenticationScript(.agy))
+    try #require(try fixture.cli(["login", "agy", "work"]).status == 0)
+    try #require(try fixture.cli(["login", "agy", "other"]).status == 0)
+    let bin = fixture.credentials.appendingPathComponent("bin")
+    let files = FileManager.default
+    let managed = bin.appendingPathComponent("agy-work")
+    let executable = try files.destinationOfSymbolicLink(atPath: managed.path)
+    let retired = bin.appendingPathComponent("agy-auto")
+    let foreign = bin.appendingPathComponent("codex-auto")
+    try files.createSymbolicLink(atPath: retired.path, withDestinationPath: executable)
+    try files.createSymbolicLink(atPath: foreign.path, withDestinationPath: "/bin/true")
+    try files.removeItem(at: bin.appendingPathComponent("agy-other"))
+
+    func list(_ args: [String]) throws -> [String: Any] {
+      let result = try fixture.cli(["alias"] + args + ["--json"])
+      #expect(result.status == 0 && result.stderr.isEmpty)
+      return try result.json()
+    }
+    let report = try list([])
+    #expect(report["kind"] as? String == "credentialAliases")
+    #expect(report["expected"] as? [String] == ["agy-other", "agy-work"])
+    #expect(report["installed"] as? [String] == ["agy-work"])
+    #expect(report["missing"] as? [String] == ["agy-other"])
+    #expect(report["stale"] as? [String] == ["agy-auto"])
+    #expect(report["conflicts"] as? [String] == [])
+    #expect(try list(["list"])["stale"] as? [String] == ["agy-auto"])
+    #expect(try files.destinationOfSymbolicLink(atPath: retired.path) == executable)
+
+    let rejected = try fixture.process(
+      retired, ["--json", "private-sentinel"], directory: fixture.project,
+      overrides: fixture.providerEnvironment)
+    #expect(rejected.status == 64 && rejected.stdout.isEmpty)
+    #expect(rejected.stderr.contains("agents credentials cli alias sync"))
+    #expect(!rejected.stderr.contains("private-sentinel"))
+
+    try files.removeItem(at: managed)
+    try files.createSymbolicLink(atPath: managed.path, withDestinationPath: "/bin/true")
+    #expect(try list([])["conflicts"] as? [String] == ["agy-work"])
+    #expect(try fixture.cli(["alias", "sync"]).status == 1)
+    #expect(try files.destinationOfSymbolicLink(atPath: managed.path) == "/bin/true")
+    try files.removeItem(at: managed)
+
+    let sync = try fixture.cli(["alias", "sync", "--json"])
+    #expect(sync.status == 0)
+    #expect(try sync.json()["aliases"] as? [String] == ["agy-other", "agy-work"])
+    #expect(!files.fileExists(atPath: retired.path))
+    #expect(try files.destinationOfSymbolicLink(atPath: foreign.path) == "/bin/true")
+    #expect(try list([])["installed"] as? [String] == ["agy-other", "agy-work"])
+  }
+
+  @Test(arguments: ["codex", "claude", "agy"])
+  func doctorUsesProviderAuthentication(_ provider: String) throws {
+    let fixture = try CLIFixture()
+    let id = try #require(ProviderID(rawValue: provider))
+    try fixture.provider(provider, script: providerAuthenticationScript(id))
+    try #require(try fixture.cli(["login", provider, "work"]).status == 0)
+    let account = fixture.credentials.appendingPathComponent("profiles/\(provider)/work")
+    let authPath: String
+    switch id {
+    case .codex: authPath = ".codex/auth.json"
+    case .claude: authPath = ".claude/.credentials.json"
+    case .agy: authPath = ".gemini/antigravity-cli/antigravity-oauth-token"
+    }
+    try Data("rotated-private-sentinel".utf8).write(to: account.appendingPathComponent(authPath))
+    try FileManager.default.createSymbolicLink(
+      atPath: account.appendingPathComponent("cli.log").path,
+      withDestinationPath: "/nonexistent")
+    let doctor = try fixture.success(["credentials", "doctor", provider, "--json"])
+    #expect(!doctor.stdout.contains("private-sentinel") && !doctor.stdout.contains("fingerprint"))
+    let cli = try #require(try doctor.json()["cli"] as? [String: Any])
+    let checks = try #require(cli["checks"] as? [[String: Any]])
+    #expect(
+      checks.contains {
+        $0["item"] as? String == "\(provider)-work auth" && $0["status"] as? String == "ok"
+      })
   }
 
   @Test func busyProfileAndLauncherAliases() throws {
     let fixture = try CLIFixture()
-    try fixture.provider("claude", script: #"echo auth > "$CLAUDE_CONFIG_DIR/auth""#)
+    try fixture.provider("claude", script: providerAuthenticationScript(.claude))
     try #require(try fixture.cli(["login", "claude", "work"]).status == 0)
     let link = fixture.credentials.appendingPathComponent("bin/claude-work")
     let executable = try FileManager.default.destinationOfSymbolicLink(atPath: link.path)
@@ -172,14 +251,14 @@ struct CredentialExecutableTests {
     let rejected = try fixture.cli(["exec", "claude", "work", "--dry-run", "--", alias.path])
     #expect(rejected.status == 1 && rejected.stdout.isEmpty)
 
-    // The outer child holds the only lease while the inner command selects a profile.
+    // The outer child holds the profile lease while the inner command tries to use it.
     let busy = try fixture.cli([
       "exec", "claude", "work", "--", "/bin/sh", "-c",
-      #""$1" credentials cli exec claude --auto --json -- true"#, "test", executable,
+      #""$1" credentials cli exec claude work --json -- true"#, "test", executable,
     ])
-    #expect(busy.status == 2 && busy.stdout.isEmpty)
-    #expect(busy.stderr.contains(#""busyCount" : 1"#))
-    #expect(try fixture.cli(["exec", "claude", "--auto", "--", "true"]).status == 0)
+    #expect(busy.status == 1 && busy.stdout.isEmpty)
+    #expect(busy.stderr.contains("The profile is in use."))
+    #expect(try fixture.cli(["exec", "claude", "work", "--", "true"]).status == 0)
   }
 
   @Test func rejectedArgumentsAreNeverEchoed() throws {
@@ -188,6 +267,9 @@ struct CredentialExecutableTests {
     for args in [
       ["--", "credentials", "app", "save", "agy", "work", "--hint", token],
       ["--", "usage", "ingest", "agy", token],
+      ["--hint", token, "credentials", "app", "save", "agy", "work"],
+      ["--profile", "install", "--hint", token, "credentials", "app", "save", "agy", "work"],
+      ["--profile", token, "usage", "--cached"],
       ["credentials", token], ["help", "credentials", "cli", token],
       ["credentials", "status", token], ["credentials", "cli", "list", "--" + token],
       ["credentials", "app", "save", "agy", "bad/name", "--hint", token],
@@ -196,7 +278,7 @@ struct CredentialExecutableTests {
       ["credentials", "cli", "exec", "codex", token],
       ["credentials", "cli", "shim", "sync", token],
       ["credentials", "cli", "cooldown", "codex", "one", "--for", token],
-      ["credentials", "cli", "resolve", token], ["usage", token, "--help"],
+      ["credentials", "cli", "alias", "resolve", token], ["usage", token, "--help"],
       ["usage", "show", "codex", "--domain", token], ["usage", "--profile", token + "/bad"],
       ["usage", "ingest", "claude", "../" + token],
       ["usage", "refresh", "agy", token, "--" + token],
@@ -209,11 +291,14 @@ struct CredentialExecutableTests {
           let object = try #require(
             JSONSerialization.jsonObject(with: Data(result.stderr.utf8)) as? [String: Any])
           #expect(
-            object["schemaVersion"] as? Int == 1 && object["kind"] as? String == "accountError")
+            object["schemaVersion"] as? Int == 1 && object["kind"] as? String == "accountError"
+              && object["code"] as? Int == 64)
+        } else {
+          #expect(result.stderr.hasPrefix("Error: "))
         }
       }
     }
-    let runtime = try fixture.cli(["resolve", "claude-" + token, "--json"])
+    let runtime = try fixture.cli(["alias", "resolve", "claude-" + token, "--json"])
     #expect(runtime.status == 1 && !runtime.stderr.contains(token))
     #expect(!FileManager.default.fileExists(atPath: fixture.credentials.path))
   }
@@ -224,7 +309,7 @@ struct CredentialExecutableTests {
     for path in [
       ["credentials", secret], ["credentials", "cli", secret],
       ["credentials", "app", secret], ["usage", secret],
-      ["credentials", "cli", "shim", secret],
+      ["credentials", "cli", "alias", secret],
     ] {
       for suffix in [[], ["--json"]] {
         let result = try fixture.run(path + suffix)
@@ -240,40 +325,26 @@ struct CredentialExecutableTests {
   }
 
   @Test(arguments: ["codex", "claude", "agy"])
-  func shimPropagatesExitAndSignal(provider: String) throws {
+  func aliasPropagatesExitAndSignal(provider: String) throws {
     let fixture = try CLIFixture()
-    let login: String
-    let directory: String
-    switch provider {
-    case "codex":
-      login = #"-c cli_auth_credentials_store="file" login"#
-      directory = "CODEX_HOME"
-    case "claude":
-      login = ""
-      directory = "CLAUDE_CONFIG_DIR"
-    default:
-      login = "acp --login"
-      directory = "GEMINI_HOME"
-    }
+    let id = try #require(ProviderID(rawValue: provider))
     try fixture.provider(
       provider,
       script: """
-        if test "$*" = '\(login)'; then echo auth > "$\(directory)/auth"; exit 0; fi
         for arg; do
           case "$arg" in
             exit) exit 37 ;;
             signal) kill -TERM $$ ;;
           esac
         done
+        \(providerAuthenticationScript(id))
         """)
     try #require(try fixture.cli(["login", provider, "work"]).status == 0)
-    for name in [provider + "-work", provider + "-auto"] {
-      let shim = fixture.credentials.appendingPathComponent("bin/" + name)
-      for (argument, code) in [("exit", Int32(37)), ("signal", Int32(143))] {
-        let result = try fixture.process(
-          shim, [argument], directory: fixture.project, overrides: fixture.providerEnvironment)
-        #expect(result.status == code)
-      }
+    let alias = fixture.credentials.appendingPathComponent("bin/" + provider + "-work")
+    for (argument, code) in [("exit", Int32(37)), ("signal", Int32(143))] {
+      let result = try fixture.process(
+        alias, [argument], directory: fixture.project, overrides: fixture.providerEnvironment)
+      #expect(result.status == code)
     }
   }
 
@@ -286,7 +357,17 @@ struct CredentialExecutableTests {
         #expect(!result.stdout.contains("sentinel") && !result.stderr.contains("sentinel"))
       }
     }
-    #expect(try fixture.run(["credentials", "migrate"]).status == 64)
+    for args in [
+      ["migrate"], ["list"], ["cli", "status"], ["app", "list"], ["app", "status"],
+      ["cli", "cooldown", "codex", "work", "--for", "1h"],
+      ["cli", "clear-cooldown", "codex", "work"], ["cli", "shim", "sync"],
+      ["cli", "init", "zsh"], ["cli", "resolve", "codex-work"],
+      ["cli", "exec", "codex", "--auto", "--", "true"],
+      ["cli", "exec", "codex", "--", "true"],
+      ["cli", "exec", "codex", "work", "--print-env", "--", "true"],
+    ] {
+      #expect(try fixture.run(["credentials"] + args).status == 64)
+    }
   }
 
   @Test func shellInitialization() throws {
@@ -294,7 +375,7 @@ struct CredentialExecutableTests {
     for shell in ["bash", "zsh"] {
       let path = "/bin/" + shell
       guard FileManager.default.isExecutableFile(atPath: path) else { continue }
-      let hook = try fixture.cli(["init", shell])
+      let hook = try fixture.cli(["alias", "init", shell])
       try #require(hook.status == 0)
       let script = #"""
         set -eu
@@ -334,9 +415,9 @@ extension CredentialExecutableTests {
       script: #"""
         case "$*" in
           'credentials status --json')
-            echo '{"schemaVersion":1,"kind":"credentialStatus","app":{"supported":true,"profiles":[{"provider":"agy","profile":"work","available":true}]},"cli":{"profiles":[{"provider":"agy","profile":"work","ready":true,"available":true}]}}' ;;
+            echo '{"schemaVersion":2,"kind":"credentialStatus","app":{"supported":true,"profiles":[{"provider":"agy","profile":"work","available":true}]},"cli":{"profiles":[{"provider":"agy","profile":"work","ready":true,"available":true}]}}' ;;
           'usage --cached --json')
-            echo '{"schemaVersion":1,"kind":"usage","profiles":[{"domain":"cli","provider":"agy","profile":"work","capabilities":{"officialRefresh":true},"quota":[{"label":"weekly","remainingPercent":40,"freshness":"cached"}]},{"domain":"app","provider":"agy","profile":"work","quota":[{"label":"weekly","remainingPercent":70,"freshness":"fresh"}]}]}' ;;
+            echo '{"schemaVersion":2,"kind":"usage","profiles":[{"domain":"cli","provider":"agy","profile":"work","capabilities":{"officialRefresh":true},"quota":[{"label":"weekly","remainingPercent":40,"freshness":"cached"}]},{"domain":"app","provider":"agy","profile":"work","quota":[{"label":"weekly","remainingPercent":70,"freshness":"fresh"}]}]}' ;;
           *) exit 99 ;;
         esac
         """#)
@@ -347,6 +428,9 @@ extension CredentialExecutableTests {
     #expect(result.stdout.contains("70% left · fresh"))
     #expect(result.stdout.contains("40% left · cached"))
     #expect(result.stdout.contains("param1=credentials param2=app param3=use"))
-    #expect(result.stdout.contains("param1=usage param2=refresh"))
+    #expect(
+      result.stdout.contains(
+        "param1=usage param2=agy param3=--domain param4=cli param5=--profile param6=work param7=--latest"
+      ))
   }
 }

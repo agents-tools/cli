@@ -12,7 +12,6 @@
     "code": {
       "enum": [
         1,
-        2,
         64
       ]
     },
@@ -21,16 +20,6 @@
     },
     "status": {
       "type": "string"
-    },
-    "busyCount": {
-      "type": "integer"
-    },
-    "coolingCount": {
-      "type": "integer"
-    },
-    "earliestRecovery": {
-      "type": "string",
-      "format": "date-time"
     }
   },
   "required": [

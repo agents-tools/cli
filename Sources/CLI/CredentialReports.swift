@@ -2,8 +2,8 @@ import AgentsCredentials
 import Foundation
 
 struct CredentialReport: Encodable {
-  let schemaVersion = 1
-  let kind: String
+  let schemaVersion = 2
+  let kind = "credentialStatus"
   let app: AppSection?
   let cli: CLISection?
 
@@ -18,9 +18,6 @@ struct CredentialReport: Encodable {
     let ready: Bool
     let activeLease: Bool
     let available: Bool
-    let cooldownUntil: String?
-    let remainingCooldownSeconds: Int
-    let cooldownReason: String?
     let lastLoginAt: String?
     let lastUsedAt: String?
 
@@ -30,10 +27,7 @@ struct CredentialReport: Encodable {
       aliasCommand = row.aliasCommand
       ready = row.ready
       activeLease = row.activeLease
-      available = row.available
-      cooldownUntil = row.cooldownUntil?.ISO8601Format()
-      remainingCooldownSeconds = row.remainingCooldownSeconds
-      cooldownReason = row.cooldownReason
+      available = ready && !activeLease
       lastLoginAt = row.lastLoginAt?.ISO8601Format()
       lastUsedAt = row.lastUsedAt?.ISO8601Format()
     }
@@ -83,11 +77,7 @@ struct CredentialReport: Encodable {
     if let cli {
       print("cli")
       for row in cli.profiles {
-        let state =
-          !row.ready
-          ? "unavailable"
-          : row.activeLease
-            ? "busy" : row.available ? "available" : "cooldown \(row.remainingCooldownSeconds)s"
+        let state = !row.ready ? "unavailable" : row.activeLease ? "busy" : "available"
         print("  \(row.provider)  \(row.profile)  \(state)")
       }
       if cli.profiles.isEmpty { print("  No registered profiles.") }
@@ -149,8 +139,7 @@ struct AccountAction: Encodable {
   let domain: String?
   let provider: String?
   let profile: String?
-  var cooldownUntil: String?
-  var shims: [String]?
+  var aliases: [String]?
 
   init(
     _ action: String, domain: CredentialDomain?, provider: ProviderID? = nil,
@@ -166,29 +155,27 @@ struct AccountAction: Encodable {
   func render(json: Bool) throws {
     if json { return try Terminal.json(self) }
     print(
-      [domain, action, provider, profile, cooldownUntil, shims?.joined(separator: " "), outcome]
+      [domain, action, provider, profile, aliases?.joined(separator: " "), outcome]
         .compactMap { $0 }.joined(separator: "  "))
   }
 }
 
 struct CredentialLaunchReport: Encodable {
-  let schemaVersion = 1
+  let schemaVersion = 2
   let kind = "credentialLaunch"
   let provider: String
   let profile: String
-  let shim: String?
-  let source: String
+  let alias: String?
   let executablePath: String
   let accountDirectory: String
   let workdir: String
   let env: [String: String]
   let unsetEnv: [String]
 
-  init(_ plan: ExecEnvironmentPlan, requested: ProfileRequest, shim: String?) {
+  init(_ plan: ExecEnvironmentPlan, alias: String?) {
     provider = plan.provider.rawValue
     profile = plan.profile
-    self.shim = shim
-    source = requested == .auto ? "auto" : "fixed"
+    self.alias = alias
     executablePath = plan.executablePath
     accountDirectory = plan.accountDirectory
     workdir = plan.workdir

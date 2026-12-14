@@ -7,8 +7,8 @@ struct BundleCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "bundle", abstract: "Share selected instructions, skills and MCP servers.",
     subcommands: [
-      CreateAuthorProject.self, PackAuthorProject.self, ExportNativePlugin.self,
-      ExportBundle.self, InspectBundle.self, ImportBundle.self,
+      CreateAuthorProject.self, PackAuthorProject.self, InspectBundle.self,
+      ImportBundle.self, ExportBundle.self, ExportNativePlugin.self,
     ])
 }
 
@@ -18,7 +18,7 @@ struct ExportBundle: ParsableCommand {
   @Argument(help: "Destination archive path.") var output: String
   @Option(help: "Package name.") var name: String
   @Option(help: "Package version.") var packageVersion: String
-  @Option(help: "Component identity from components list --json. Repeat to combine components.")
+  @Option(help: "Component identity from component list --json. Repeat to combine components.")
   var component: [String]
   @Option(help: "Require [CATALOG:]PACKAGE@REQUIREMENT. Repeat for multiple packages.")
   var dependency: [String] = []
@@ -102,7 +102,7 @@ struct ImportBundle: AsyncParsableCommand {
 }
 
 struct BundleInstallOptions: ParsableArguments {
-  @Option(help: "Entry ID from bundle inspect. Omit to include the whole package.")
+  @Option(help: "Entry ID from package bundle inspect. Omit to include the whole package.")
   var component: [String] = []
   @Option(help: "Destination client. Repeat for multiple clients.", transform: AgentID.parse)
   var agent: [AgentID]

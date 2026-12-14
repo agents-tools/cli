@@ -88,16 +88,16 @@ To run from this checkout, use `.build/release/agents` or `swift run agents`.
 ## Usage
 
 ```sh
-agents skills add https://github.com/anthropics/skills.git --all --agent codex
-agents skills list
-agents skills list --scope user --json
-agents instructions add /path/to/rules canonical-artifacts
-agents instructions init review
-agents instructions add . review
-agents instructions list
-agents instructions update --apply
-agents instructions export --json
-agents instructions render chatgpt weekly | pbcopy
+agents skill add https://github.com/anthropics/skills.git --all --agent codex
+agents skill list
+agents skill list --scope user --json
+agents instruction add /path/to/rules canonical-artifacts
+agents instruction init review
+agents instruction add . review
+agents instruction list
+agents instruction update --apply
+agents instruction export --json
+agents instruction render chatgpt weekly | pbcopy
 agents watch add https://github.com/anthropics/skills.git
 agents watch
 agents watch diff https://github.com/anthropics/skills.git
@@ -105,24 +105,29 @@ agents watch seen https://github.com/anthropics/skills.git
 agents install
 agents update
 agents update --apply
-agents skills remove pdf
-agents skills init my-skill
+agents skill remove pdf
+agents skill init my-skill
 agents doctor --root /path/to/project-a /path/to/project-b --json
-agents manifest dump --json
-agents components list --json
-agents components list /path/to/source --alias team --group tools --json
-agents components add /path/to/source --alias team --group tools
-agents components remove review --kind command
-agents import review.md --root /path/to/source --format claudeCommandV1
-agents import review.md --root /path/to/source --format claudeCommandV1 --apply
+agents doctor --source team
+agents manifest
+agents manifest --json
+agents component list --json
+agents component list /path/to/source --alias team --group tools --json
+agents component add-group /path/to/source --alias team --group tools
+agents component remove review --kind command
+agents component import review.md --root /path/to/source --format claudeCommandV1
+agents component import review.md --root /path/to/source --format claudeCommandV1 --apply
 agents mcp test local-tools --binding token=TOOLS_TOKEN --json
-agents plugins list --scope user --json
-agents plugins sync --scope user
-agents plugins sync --scope user --apply
+agents plugin list --scope user --json
+agents plugin sync --scope user
+agents plugin sync --scope user --apply
+agents package catalog list
+agents package list
 agents credentials cli login codex work
+agents credentials cli alias list
 agents credentials cli exec codex work -- codex
-agents credentials status --json
-agents usage show codex --domain cli --profile work
+agents credentials status codex --domain cli --json
+agents usage codex --domain cli --profile work --latest
 agents usage --cached --json
 ```
 
@@ -135,11 +140,12 @@ uses cached quota for polling and requires `jq`.
 
 Declarations live in `.agent/agents.yaml` for project scope or
 `~/.agents/agents.yaml` for user scope. The [manifest format](https://github.com/agents-tools/agents-core/blob/0.3.8/Documentation/Reference/Manifest.md)
-uses a versioned YAML mapping. `agents manifest dump --json` prints the
-local declaration as a JSON object with source locations without resolving sources.
+uses a versioned YAML mapping. `agents manifest` summarizes local declarations.
+Add `--json` for the manifest object and source locations.
 
 Project scope is the default and uses the current directory. User scope is
-selected with `--scope user`. Agents never prompts for confirmation. Provider login can be interactive.
+selected with `--scope user`. Interactive `agents lifecycle trust --apply`
+prompts for confirmation. Provider login can also be interactive.
 
 `watch` subscribes to sources without installing content, reports upstream
 changes since the last `watch seen`, and previews file differences. Removing a
@@ -150,35 +156,35 @@ Instructions are Markdown files with front matter, discovered in a source's
 `.agent/instructions/` as source `.`. For shared Markdown targets, a section
 with `paths` goes to the nested file of the directory its patterns share, and
 Claude is forwarded where needed. A file that agents did not generate is
-taken over only with `--replace`. Use `--agent antigravity` on `instructions add`
+taken over only with `--replace`. Use `--agent antigravity` on `instruction add`
 to install one Markdown rule per selected section in `.agents/rules/` (project)
 or `~/.gemini/config/rules/` (user). Cursor uses `~/.cursor/rules/` for user
 instructions and `.cursor/rules/` for project rules that aren't shared through
 `AGENTS.md`.
-`agents instructions init <name>` creates `.agent/instructions/<name>.md`, and
-`agents instructions export` maps locked targets to their sections.
+`agents instruction init <name>` creates `.agent/instructions/<name>.md`, and
+`agents instruction export` maps locked targets to their sections.
 
 Named ChatGPT prompts are declared in `agents.yaml` and locked with
-`agents instructions update --apply`; render emits only their locked sections
+`agents instruction update --apply`; render emits only their locked sections
 and optional custom content. Updates identify changed prompts to re-paste.
 Top-level `update` previews all declared components and applies them in one
 transaction. `install` restores the exact locked components in one transaction;
 `doctor` audits managed deployments without recovery or writes. All three
 support combined `--json` reports.
 
-`components list` inspects current components or discovers an exported source
-group. `components add` applies that group; `components remove` uses an exact
+`component list` inspects current components or discovers an exported source
+group. `component add-group` applies that group. `component remove` uses an exact
 managed identity and optional occurrence when names are ambiguous. Producer-owned
-members remain editable at their declaring source. `import` previews an explicit
+members remain editable at their declaring source. `component import` previews an explicit
 producer document and applies its canonical intent only with `--apply`.
 
 `mcp test` explicitly starts or contacts one selected managed MCP server and
 discovers its tools. Runtime bindings use repeated `--binding NAME=ENV_VAR`
 mappings on apply or test commands. Values are read only when Core requests that
-symbolic binding and are not included in reports. `plugins list` compares
+symbolic binding and are not included in reports. `plugin list` compares
 declared `kind: hostPlugin` entries against observed Codex, Claude Code,
 Antigravity, and Cursor plugin state without running host commands.
-`plugins sync` previews installs, refreshes, and enablement changes and applies
+`plugin sync` previews installs, refreshes, and enablement changes and applies
 them only with `--apply`. See the [CLI reference](Documentation/Reference/CLI.md)
 for supported profiles, selection options and report schemas.
 

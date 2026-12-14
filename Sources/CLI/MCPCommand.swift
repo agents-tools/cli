@@ -7,6 +7,8 @@ struct MCPCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "mcp",
     abstract: "Discover, configure and test MCP servers.",
+    discussion:
+      "Use 'agents component list' and 'agents component remove' to manage local servers.",
     subcommands: [SearchMCP.self, ShowMCP.self, AddRegistryMCP.self, TestMCP.self])
 }
 

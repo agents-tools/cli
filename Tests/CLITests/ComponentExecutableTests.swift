@@ -30,9 +30,9 @@ struct ComponentExecutableTests {
     #expect(preview["schemaVersion"] as? Int == 2 && preview["changed"] as? Bool == true)
     #expect(try Data(contentsOf: fixture.state("agents.yaml", scope: scope)) == authored)
     try fixture.success(["update", "--apply"] + args)
-    let listed = try fixture.success(["components", "list", "--json"] + args).json()
+    let listed = try fixture.success(["component", "list", "--json"] + args).json()
     #expect((listed["components"] as? [[String: Any]])?.count == 1)
-    let inventory = try fixture.success(["components", "inventory"] + args).json()
+    let inventory = try fixture.success(["component", "inventory"] + args).json()
     #expect(inventory["bomFormat"] as? String == "CycloneDX")
     #expect(inventory["specVersion"] as? String == "1.6")
     let packages = try #require(inventory["components"] as? [[String: Any]])
@@ -59,7 +59,7 @@ struct ComponentExecutableTests {
     #expect(try Data(contentsOf: fixture.state("agents.yaml", scope: scope)) == authored)
     let noOp = try fixture.success(["update", "--json"] + args).json()
     #expect(noOp["changed"] as? Bool == false)
-    try fixture.success(["components", "remove", "review"] + args)
+    try fixture.success(["component", "remove", "review"] + args)
     #expect(
       try String(contentsOf: fixture.state("agents.yaml", scope: scope), encoding: .utf8).contains(
         "# Preserve this comment"))
@@ -73,10 +73,10 @@ struct ComponentExecutableTests {
     let revision = try fixture.git(["rev-parse", "HEAD"]).stdout.trimmingCharacters(
       in: .whitespacesAndNewlines)
     try fixture.success([
-      "skills", "add", fixture.source.path, "review", "--exact", "1.2.3", "--agent", "codex",
+      "skill", "add", fixture.source.path, "review", "--exact", "1.2.3", "--agent", "codex",
     ])
 
-    let inventory = try fixture.success(["components", "inventory"])
+    let inventory = try fixture.success(["component", "inventory"])
     let packages = try #require(try inventory.json()["components"] as? [[String: Any]])
     let package = try #require(
       packages.first { package in
@@ -102,27 +102,27 @@ struct ComponentExecutableTests {
       + "\nexports: [tools]\n"
     try Data(producer.utf8).write(to: fixture.source.appendingPathComponent(".agent/agents.yaml"))
     let selection = [fixture.source.path, "--alias", "tools", "--group", "tools"]
-    let listed = try fixture.success(["components", "list"] + selection + ["--json"]).json()
+    let listed = try fixture.success(["component", "list"] + selection + ["--json"]).json()
     #expect((listed["components"] as? [[String: Any]])?.first?["name"] as? String == "review")
     #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.yaml").path))
-    try fixture.success(["components", "add"] + selection)
+    try fixture.success(["component", "add-group"] + selection)
     #expect(try fixture.declaration().uses.contains { $0.name == "tools" && $0.source == "tools" })
     let before = try Data(contentsOf: fixture.state("agents.yaml"))
-    let refused = try fixture.run(["components", "remove", "review"])
+    let refused = try fixture.run(["component", "remove", "review"])
     #expect(refused.status == 1 && refused.stderr.contains("notEditableHere"))
     #expect(try Data(contentsOf: fixture.state("agents.yaml")) == before)
   }
 
   @Test func missingAndPendingInspectionDoesNotCreateOrRecoverState() throws {
     let fixture = try CLIFixture()
-    try fixture.success(["components", "list", "--json"])
+    try fixture.success(["component", "list", "--json"])
     #expect(!FileManager.default.fileExists(atPath: fixture.state("").path))
     try fixture.writeManifest("version: 1")
     let pending = fixture.state("transaction.new")
     try Data("pending".utf8).write(to: pending)
     let before = try Data(contentsOf: pending)
     for command in [
-      ["components", "list"], ["components", "inventory"], ["mcp", "test", "server"],
+      ["component", "list"], ["component", "inventory"], ["mcp", "test", "server"],
     ] {
       let result = try fixture.run(command)
       #expect(result.status == 1 && result.stdout.isEmpty)
@@ -149,17 +149,17 @@ struct ComponentExecutableTests {
       """)
     try fixture.success(["update", "--apply"])
     let before = try Data(contentsOf: fixture.state("agents.yaml"))
-    let ambiguous = try fixture.run(["components", "remove", "same"])
+    let ambiguous = try fixture.run(["component", "remove", "same"])
     #expect(ambiguous.status == 1 && ambiguous.stderr.contains("ambiguous"))
     #expect(try Data(contentsOf: fixture.state("agents.yaml")) == before)
-    let report = try fixture.success(["components", "list", "--json"]).json()
+    let report = try fixture.success(["component", "list", "--json"]).json()
     let items = try #require(report["components"] as? [[String: Any]])
     let selected = try #require(items.first { $0["kind"] as? String == "command" })
     let identity = try #require(selected["identity"] as? String)
     let occurrences = try #require(selected["occurrences"] as? [[String: Any]])
     let occurrence = try #require(occurrences.first?["id"] as? Int)
     try fixture.success([
-      "components", "remove", "same", "--identity", identity, "--occurrence", String(occurrence),
+      "component", "remove", "same", "--identity", identity, "--occurrence", String(occurrence),
     ])
     #expect(try fixture.declaration().components.contains { $0.kind == .subagent })
   }
@@ -170,7 +170,8 @@ struct ComponentExecutableTests {
     let input = fixture.source.appendingPathComponent("review.md")
     try Data("---\ndescription: Review changes\n---\nReview exact changes.\n".utf8).write(to: input)
     let args = [
-      "import", "review.md", "--root", fixture.source.path, "--format", "claudeCommandV1",
+      "component", "import", "review.md", "--root", fixture.source.path, "--format",
+      "claudeCommandV1",
     ]
     let authored = try Data(contentsOf: fixture.state("agents.yaml"))
     let preview = try fixture.success(args + ["--json"]).json()
@@ -227,13 +228,13 @@ struct ComponentExecutableTests {
     try fixture.skill()
     try fixture.commit()
     try fixture.success([
-      "skills", "add", fixture.source.path, "--mode", "copy", "--agent", "codex",
+      "skill", "add", fixture.source.path, "--mode", "copy", "--agent", "codex",
     ])
     try fixture.writeManifest(
       "version: 1\nsources:\n  source: {path: \(fixture.source.path.debugDescription)}\ncomponents:\n- kind: skills\n  source: source\n  select: [demo]\n  mode: copy\n  agents: [codex]\n"
         + command())
     try fixture.success(["update", "--apply"])
-    let skills = try fixture.success(["skills", "list", "--json"]).json()
+    let skills = try fixture.success(["skill", "list", "--json"]).json()
     let rows = try #require(skills["skills"] as? [[String: Any]])
     let path = try #require(rows.first?["path"] as? String)
     let diagnosis = try fixture.run(["doctor", "--json"])
