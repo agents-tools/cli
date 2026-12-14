@@ -6,7 +6,7 @@ import Testing
 @testable import CLI
 
 struct UpdateReportingTests {
-  @Test(arguments: [["skills", "update"], ["update"]], ["link", "copy"])
+  @Test(arguments: [["skill", "update"], ["update"]], ["link", "copy"])
   func versionsAndExecutableChanges(command: [String], mode: String) throws {
     let fixture = try CLIFixture()
     try fixture.skill("pdf")
@@ -17,7 +17,7 @@ struct UpdateReportingTests {
     try fixture.git(["tag", "1.2.0"])
     let oldRevision = try fixture.git(["rev-parse", "HEAD"]).stdout.trimmingCharacters(
       in: .whitespacesAndNewlines)
-    try fixture.success(["skills", "add", fixture.source.path, "pdf", "--mode", mode])
+    try fixture.success(["skill", "add", fixture.source.path, "pdf", "--mode", mode])
     try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
     try fixture.commit()
     try fixture.git(["tag", "1.3.0"])
@@ -77,11 +77,11 @@ struct UpdateReportingTests {
     #expect(removed.hasSuffix("Removed pdf for claude-code, codex.\n"))
   }
 
-  @Test(arguments: [["skills", "update"], ["update"]])
+  @Test(arguments: [["skill", "update"], ["update"]])
   func liveMembershipIncludesAddedRemovedAndUnchanged(_ command: [String]) throws {
     let fixture = try CLIFixture()
     try fixture.skill("pdf")
-    try fixture.success(["skills", "add", fixture.source.path, "pdf", "--mode", "edit"])
+    try fixture.success(["skill", "add", fixture.source.path, "pdf", "--mode", "edit"])
     let steady = try fixture.success(command + ["--json"]).json()
     let steadySkill = try #require((steady["skills"] as? [[String: Any]])?.first)
     #expect(steadySkill["changed"] as? Bool == false)
@@ -116,12 +116,12 @@ struct UpdateReportingTests {
         atPath: fixture.project.appendingPathComponent(".agents/skills/pdf").path))
   }
 
-  @Test(arguments: [["skills", "update"], ["update"]])
+  @Test(arguments: [["skill", "update"], ["update"]])
   func missingLockReportsUnrecordedMembershipWithoutAdoption(_ command: [String]) throws {
     let fixture = try CLIFixture()
     try fixture.skill("pdf")
     try fixture.success([
-      "skills", "add", fixture.source.path, "pdf", "--mode", "edit", "--agent", "codex",
+      "skill", "add", fixture.source.path, "pdf", "--mode", "edit", "--agent", "codex",
     ])
     try FileManager.default.removeItem(at: fixture.state("agents.resolved"))
     let report = try fixture.success(command + ["--json"]).json()
@@ -143,13 +143,13 @@ struct UpdateReportingTests {
     #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.resolved").path))
   }
 
-  @Test(arguments: [["skills", "update"], ["update"]], ["link", "copy", "edit"])
+  @Test(arguments: [["skill", "update"], ["update"]], ["link", "copy", "edit"])
   func addedSkillsUseMembershipAndAvailablePins(command: [String], mode: String) throws {
     let fixture = try CLIFixture()
     try fixture.skill("pdf")
     try fixture.commit()
     try fixture.git(["tag", "1.2.0"])
-    try fixture.success(["skills", "add", fixture.source.path, "--all", "--mode", mode])
+    try fixture.success(["skill", "add", fixture.source.path, "--all", "--mode", mode])
     try fixture.skill("new")
     try fixture.commit()
     try fixture.git(["tag", "1.3.0"])
@@ -172,8 +172,8 @@ struct UpdateReportingTests {
     try fixture.skill("pdf")
     try fixture.instruction()
     try fixture.commit()
-    try fixture.success(["skills", "add", fixture.source.path, "pdf"])
-    try fixture.success(["instructions", "add", fixture.source.path])
+    try fixture.success(["skill", "add", fixture.source.path, "pdf"])
+    try fixture.success(["instruction", "add", fixture.source.path])
     let before = try fixture.revision()
     try fixture.skill("pdf", body: "New skill")
     try fixture.instruction(body: "New instruction")
@@ -197,7 +197,7 @@ struct UpdateReportingTests {
     let fixture = try CLIFixture()
     try fixture.instruction()
     try fixture.commit()
-    try fixture.success(["instructions", "add", fixture.source.path])
+    try fixture.success(["instruction", "add", fixture.source.path])
     try fixture.declarePrompt()
     try fixture.writeManifest(
       """
@@ -237,7 +237,7 @@ struct UpdateReportingTests {
     try fixture.skill("pdf")
     try fixture.commit()
     try fixture.success([
-      "skills", "add", fixture.source.path, "pdf", "--mode", "copy", "--agent", "codex",
+      "skill", "add", fixture.source.path, "pdf", "--mode", "copy", "--agent", "codex",
     ])
     let target = fixture.project.appendingPathComponent(".agents/skills/pdf")
     try FileManager.default.removeItem(at: target)
@@ -257,8 +257,8 @@ struct UpdateReportingTests {
     try fixture.skill("pdf")
     try fixture.instruction()
     try fixture.commit()
-    try fixture.success(["skills", "add", fixture.source.path, "pdf"])
-    try fixture.success(["instructions", "add", fixture.source.path])
+    try fixture.success(["skill", "add", fixture.source.path, "pdf"])
+    try fixture.success(["instruction", "add", fixture.source.path])
     let lock = try Data(contentsOf: fixture.state("agents.resolved"))
     let target = fixture.project.appendingPathComponent("AGENTS.md")
     try fixture.skill("pdf", body: "New skill")

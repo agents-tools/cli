@@ -12,10 +12,10 @@ struct ExecutableTests {
     let scopeArguments = ["--scope", scope]
     try fixture.success(
       [
-        "skills", "add", fixture.source.path, "demo", "--agent", "codex", "--mode", mode,
+        "skill", "add", fixture.source.path, "demo", "--agent", "codex", "--mode", mode,
         "--branch", "main", "--path", "skills",
       ] + scopeArguments)
-    let list = try fixture.success(["skills", "list", "--json"] + scopeArguments).json()
+    let list = try fixture.success(["skill", "list", "--json"] + scopeArguments).json()
     #expect(Set(list.keys) == ["schemaVersion", "kind", "scope", "skills"])
     #expect(list["schemaVersion"] as? Int == 1 && list["kind"] as? String == "installed")
     #expect(list["scope"] as? String == scope)
@@ -27,7 +27,7 @@ struct ExecutableTests {
     #expect(item["mode"] as? String == mode && item["installed"] as? Bool == true)
     let installed = URL(fileURLWithPath: try #require(item["path"] as? String))
     #expect(installed.path.hasPrefix(fixture.root.path))
-    let humanList = try fixture.success(["skills", "list"] + scopeArguments).stdout
+    let humanList = try fixture.success(["skill", "list"] + scopeArguments).stdout
     let displayPath = scope == "user" ? "~/.codex/skills/demo" : ".agents/skills/demo"
     #expect(humanList.contains(displayPath))
     #expect(!humanList.contains(installed.path))
@@ -81,9 +81,9 @@ struct ExecutableTests {
       try Data(contentsOf: file) == Data(base64Encoded: try #require(after["base64"] as? String)))
     let clean = try fixture.success(["update", "--json"] + scopeArguments).json()
     #expect(clean["changed"] as? Bool == false)
-    try fixture.success(["skills", "remove", "demo"] + scopeArguments)
+    try fixture.success(["skill", "remove", "demo"] + scopeArguments)
     #expect(!FileManager.default.fileExists(atPath: installed.path))
-    let empty = try fixture.success(["skills", "list", "--json"] + scopeArguments).json()
+    let empty = try fixture.success(["skill", "list", "--json"] + scopeArguments).json()
     #expect((empty["skills"] as? [Any])?.isEmpty == true)
   }
 
@@ -108,14 +108,14 @@ struct ExecutableTests {
     let scope = ["--scope", "user"]
     let recipients = targets.flatMap { agent, _ in ["--agent", agent] }
     try fixture.success(
-      ["skills", "add", fixture.source.path, "demo", "--mode", "copy"] + scope + recipients,
+      ["skill", "add", fixture.source.path, "demo", "--mode", "copy"] + scope + recipients,
       environment: environment)
     let shared = fixture.home.appendingPathComponent(".agents/skills")
     #expect(!FileManager.default.fileExists(atPath: shared.path))
 
-    let list = try fixture.success(["skills", "list"] + scope, environment: environment).stdout
+    let list = try fixture.success(["skill", "list"] + scope, environment: environment).stdout
     let installed = try fixture.success(
-      ["skills", "list", "--json"] + scope, environment: environment
+      ["skill", "list", "--json"] + scope, environment: environment
     ).json()
     let rows = try #require(installed["skills"] as? [[String: Any]])
     #expect(rows.count == targets.count)
@@ -135,13 +135,13 @@ struct ExecutableTests {
     }
 
     try fixture.success(
-      ["skills", "remove", "demo"] + scope + recipients, environment: environment)
+      ["skill", "remove", "demo"] + scope + recipients, environment: environment)
     for directory in directories {
       #expect(!FileManager.default.fileExists(atPath: directory.path))
     }
     #expect(!FileManager.default.fileExists(atPath: shared.path))
     let empty = try fixture.success(
-      ["skills", "list", "--json"] + scope, environment: environment
+      ["skill", "list", "--json"] + scope, environment: environment
     ).json()
     #expect((empty["skills"] as? [Any])?.isEmpty == true)
   }
@@ -151,30 +151,30 @@ struct ExecutableTests {
     try fixture.skill("one")
     try fixture.skill("two")
     try fixture.commit()
-    let available = try fixture.success(["skills", "add", fixture.source.path])
+    let available = try fixture.success(["skill", "add", fixture.source.path])
     #expect(available.stdout.contains("one") && available.stdout.contains("two"))
     #expect(available.stdout.contains("--all"))
     #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.yaml").path))
     let list = try fixture.success([
-      "skills", "list", fixture.source.path, "--full-depth", "--path", "skills", "--json",
+      "skill", "list", fixture.source.path, "--full-depth", "--path", "skills", "--json",
     ]).json()
     #expect(Set(list.keys) == ["schemaVersion", "kind", "scope", "source", "skills"])
     #expect(list["kind"] as? String == "source")
     let skills = try #require(list["skills"] as? [[String: Any]])
     #expect(skills.compactMap { $0["name"] as? String } == ["one", "two"])
     #expect(Set(try #require(skills.first).keys) == ["name", "description", "path", "skillFile"])
-    try fixture.success(["skills", "add", fixture.source.path, "--all", "--mode", "copy"])
+    try fixture.success(["skill", "add", fixture.source.path, "--all", "--mode", "copy"])
     try fixture.skill("three")
     try fixture.commit()
-    try fixture.success(["skills", "update", "--apply"])
-    let expanded = try fixture.success(["skills", "list", "--json"]).json()
+    try fixture.success(["skill", "update", "--apply"])
+    let expanded = try fixture.success(["skill", "list", "--json"]).json()
     #expect((expanded["skills"] as? [[String: Any]])?.count == 6)
-    try fixture.success(["skills", "remove", "one", "--agent", "codex"])
-    let filtered = try fixture.success(["skills", "list", "--agent", "codex", "--json"]).json()
+    try fixture.success(["skill", "remove", "one", "--agent", "codex"])
+    let filtered = try fixture.success(["skill", "list", "--agent", "codex", "--json"]).json()
     #expect((filtered["skills"] as? [[String: Any]])?.count == 2)
-    try fixture.success(["skills", "remove", "one"])
-    try fixture.success(["skills", "update", "--apply"])
-    let remaining = try fixture.success(["skills", "list", "--json"]).json()
+    try fixture.success(["skill", "remove", "one"])
+    try fixture.success(["skill", "update", "--apply"])
+    let remaining = try fixture.success(["skill", "list", "--json"]).json()
     #expect((remaining["skills"] as? [[String: Any]])?.count == 4)
   }
 
@@ -184,7 +184,7 @@ struct ExecutableTests {
     try fixture.skill("two")
     try fixture.commit()
     try fixture.success([
-      "skills", "add", fixture.source.path, "--all", "--mode", "copy", "--agent", "codex",
+      "skill", "add", fixture.source.path, "--all", "--mode", "copy", "--agent", "codex",
     ])
     let one = fixture.project.appendingPathComponent(".agents/skills/one/SKILL.md")
     let two = fixture.project.appendingPathComponent(".agents/skills/two/SKILL.md")
@@ -193,11 +193,11 @@ struct ExecutableTests {
     try fixture.skill("one", body: "New one")
     try fixture.skill("two", body: "New two")
     try fixture.commit()
-    let preview = try fixture.success(["skills", "update", "one"])
+    let preview = try fixture.success(["skill", "update", "one"])
     #expect(preview.stdout.contains("-Local drift"))
     #expect(preview.stdout.contains("+New one"))
     #expect(!preview.stdout.contains("+New two"))
-    try fixture.success(["skills", "update", "one", "--apply"])
+    try fixture.success(["skill", "update", "one", "--apply"])
     #expect(try Data(contentsOf: two) == oldTwo)
     #expect(try String(contentsOf: one, encoding: .utf8).contains("New one"))
   }
@@ -223,7 +223,7 @@ struct ExecutableTests {
     try fixture.skill()
     try fixture.commit()
     try fixture.success([
-      "skills", "add", fixture.source.path, "--mode", "copy", "--agent", "codex",
+      "skill", "add", fixture.source.path, "--mode", "copy", "--agent", "codex",
     ])
     try fixture.skill(body: "Dirty working tree")
     let dirty = try fixture.success(["doctor", "--json"]).json()
@@ -237,16 +237,16 @@ struct ExecutableTests {
 
   @Test func initializationAndEditableSource() throws {
     let fixture = try CLIFixture()
-    try fixture.success(["skills", "init", "demo"], directory: fixture.source)
+    try fixture.success(["skill", "init", "demo"], directory: fixture.source)
     try fixture.success([
-      "skills", "add", fixture.source.path, "--mode", "edit", "--agent", "codex",
+      "skill", "add", fixture.source.path, "--mode", "edit", "--agent", "codex",
     ])
     let target = fixture.project.appendingPathComponent(".agents/skills/demo")
     #expect(try target.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true)
-    try fixture.success(["skills", "init"], directory: fixture.home)
+    try fixture.success(["skill", "init"], directory: fixture.home)
     #expect(
       FileManager.default.fileExists(atPath: fixture.home.appendingPathComponent("SKILL.md").path))
-    let existing = try fixture.run(["skills", "init"], directory: fixture.home)
+    let existing = try fixture.run(["skill", "init"], directory: fixture.home)
     #expect(existing.status == 1 && existing.stderr.contains("already exists"))
   }
 
@@ -355,7 +355,7 @@ struct ExecutableTests {
     try Data("remove me".utf8).write(to: source.appendingPathComponent("obsolete"))
     try fixture.commit()
     try fixture.success([
-      "skills", "add", fixture.source.path, "--mode", "copy", "--agent", "codex",
+      "skill", "add", fixture.source.path, "--mode", "copy", "--agent", "codex",
     ])
     let target = fixture.project.appendingPathComponent(".agents/skills/demo")
     try FileManager.default.createDirectory(
@@ -366,7 +366,7 @@ struct ExecutableTests {
       atPath: source.appendingPathComponent("link").path, withDestinationPath: "binary")
     try FileManager.default.removeItem(at: source.appendingPathComponent("obsolete"))
     try fixture.commit()
-    let preview = try fixture.success(["skills", "update", "demo", "--json"]).json()
+    let preview = try fixture.success(["skill", "update", "demo", "--json"]).json()
     let updates = try #require(preview["skills"] as? [[String: Any]])
     let files = try #require(updates.first?["files"] as? [[String: Any]])
     let byName = Dictionary(
@@ -385,7 +385,7 @@ struct ExecutableTests {
       ])
     #expect((byName["empty"]?["before"] as? [String: String]) == ["kind": "directory"])
     #expect(byName["empty"]?["after"] == nil && byName["obsolete"]?["after"] == nil)
-    let apply = try fixture.success(["skills", "update", "demo", "--apply"])
+    let apply = try fixture.success(["skill", "update", "demo", "--apply"])
     #expect(apply.stdout.contains("Binary file demo/binary differs"))
     #expect(
       apply.stdout.contains("link demo/link: SKILL.md -> binary")
@@ -396,11 +396,11 @@ struct ExecutableTests {
   }
 
   @Test(arguments: [
-    ["--help"], ["skills", "--help"], ["skills", "add", "--help"],
-    ["skills", "list", "--help"], ["skills", "remove", "--help"],
-    ["skills", "update", "--help"], ["skills", "init", "--help"],
+    ["--help"], ["skill", "--help"], ["skill", "add", "--help"],
+    ["skill", "list", "--help"], ["skill", "remove", "--help"],
+    ["skill", "update", "--help"], ["skill", "init", "--help"],
     ["install", "--help"], ["update", "--help"], ["doctor", "--help"],
-    [], ["skills"], ["help"], ["help", "skills", "add"],
+    [], ["skill"], ["help"], ["help", "skill", "add"],
   ])
   func help(_ arguments: [String]) throws {
     let fixture = try CLIFixture()
@@ -411,10 +411,10 @@ struct ExecutableTests {
   }
 
   @Test(arguments: [
-    ["--help", "--", "unknown"], ["skills", "--help", "--", "unknown"],
-    ["skills", "-h", "--", "unknown"],
-    ["instructions", "render", "--help", "--", "unknown"],
-    ["instructions", "render", "-h", "--", "unknown"],
+    ["--help", "--", "unknown"], ["skill", "--help", "--", "unknown"],
+    ["skill", "-h", "--", "unknown"],
+    ["instruction", "render", "--help", "--", "unknown"],
+    ["instruction", "render", "-h", "--", "unknown"],
   ])
   func helpStopsCommandValidationAtTerminator(_ arguments: [String]) throws {
     let fixture = try CLIFixture()
@@ -422,7 +422,7 @@ struct ExecutableTests {
   }
 
   @Test(arguments: [
-    ["skills", "--", "unknown"], ["instructions", "render", "--", "unknown"],
+    ["skill", "--", "unknown"], ["instruction", "render", "--", "unknown"],
   ])
   func terminatedArgumentsAreNotCommands(_ arguments: [String]) throws {
     let fixture = try CLIFixture()
@@ -432,9 +432,9 @@ struct ExecutableTests {
   }
 
   @Test(arguments: [
-    ["help", "skills", "list", "--scope", "user"],
-    ["help", "skills", "list", "--scope=user"],
-    ["help", "instructions", "render", "chatgpt", "--scope", "user"],
+    ["help", "skill", "list", "--scope", "user"],
+    ["help", "skill", "list", "--scope=user"],
+    ["help", "instruction", "render", "chatgpt", "--scope", "user"],
   ])
   func helpOptionValuesAreNotCommands(_ arguments: [String]) throws {
     let fixture = try CLIFixture()
@@ -448,13 +448,13 @@ struct ExecutableTests {
     try fixture.skill("unknown")
     try fixture.commit()
     let listing = try fixture.success([
-      "skills", "list", "--json", "--path", "skills", fixture.source.path,
+      "skill", "list", "--json", "--path", "skills", fixture.source.path,
       "--scope=user", "--full-depth",
     ]).json()
     let skills = try #require(listing["skills"] as? [[String: Any]])
     #expect(skills.compactMap { $0["name"] as? String } == ["unknown"])
     try fixture.success([
-      "skills", "add", "--scope", "user", "--agent", "codex", "--mode=copy",
+      "skill", "add", "--scope", "user", "--agent", "codex", "--mode=copy",
       fixture.source.path, "unknown",
     ])
     #expect(
@@ -472,10 +472,10 @@ struct ExecutableTests {
       result.stdout.contains(
         """
         Examples:
-          agents skills add github.com/owner/skills pdf-forms
-          agents skills list
-          agents instructions add <source> canonical-artifacts
-          agents instructions render chatgpt <prompt> | pbcopy
+          agents skill add github.com/owner/skills pdf-forms
+          agents skill list
+          agents instruction add <source> canonical-artifacts
+          agents instruction render chatgpt <prompt> | pbcopy
           agents install
           agents update               Preview what re-resolving would change
           agents update --apply       Write the updates and the new lock
@@ -485,30 +485,30 @@ struct ExecutableTests {
   @Test(arguments: [
     (
       [
-        ["skills", "add"], ["skills", "list"], ["skills", "remove"], ["skills", "update"],
+        ["skill", "add"], ["skill", "list"], ["skill", "remove"], ["skill", "update"],
         ["install"], ["update"], ["doctor"],
       ],
       "Where state lives: project (./.agent) or user (~/.agents). Default: project."
     ),
     (
-      [["skills", "add"]],
+      [["skill", "add"]],
       "Agent to install for: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: the agents already recorded for this skill or source, else the declaration's agents, else codex and claude-code."
     ),
     (
-      [["skills", "list"], ["skills", "remove"], ["doctor"]],
+      [["skill", "list"], ["skill", "remove"], ["doctor"]],
       "Limit to this agent: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: all recipients."
     ),
     (
-      [["skills", "add"]],
+      [["skill", "add"]],
       "How to install: link (default), copy, or edit (a live link to a local source)."
     ),
     (
-      [["skills", "add"], ["skills", "list"]],
+      [["skill", "add"], ["skill", "list"]],
       "Search this subdirectory of the source."
     ),
     ([["doctor"]], "Audit these project directories read-only. Repeat for several."),
     (
-      [["skills", "add"]],
+      [["skill", "add"]],
       "Skills to add. Omit to add the source's only skill, or to list the choices when it has several."
     ),
   ])
@@ -527,31 +527,31 @@ struct ExecutableTests {
   }
 
   @Test(arguments: [
-    ["unknown"], ["skills", "unknown"], ["help", "unknown"], ["skills", "remove"],
-    ["skills", "help", "unknown"], ["help", "skills", "unknown"],
+    ["unknown"], ["skill", "unknown"], ["help", "unknown"], ["skill", "remove"],
+    ["skill", "help", "unknown"], ["help", "skill", "unknown"],
     ["unknown", "--help"], ["--help", "unknown"], ["-h", "unknown"],
-    ["skills", "unknown", "--help"], ["skills", "--help", "unknown"],
-    ["skills", "unknown", "-h"], ["skills", "-h", "unknown"],
-    ["--help", "-"], ["skills", "--help", "-"], ["skills", "-", "-h"],
-    ["instructions", "unknown"], ["instructions", "unknown", "--help"],
-    ["instructions", "--help", "unknown"],
-    ["instructions", "render", "unknown"], ["instructions", "render", "unknown", "--help"],
-    ["instructions", "render", "--help", "unknown"],
-    ["instructions", "render", "unknown", "-h"], ["instructions", "render", "-h", "unknown"],
-    ["instructions", "render", "-h", "-"], ["instructions", "render", "-", "--help"],
-    ["instructions", "--help", "render", "unknown"],
-    ["help", "unknown", "--help"], ["skills", "help", "unknown", "--help"],
-    ["help", "instructions", "render", "unknown", "--help"],
-    ["help", "skills", "list", "--scope=user", "unknown"],
-    ["--version", "--help", "unknown"], ["skills", "--version", "--help", "unknown"],
-    ["instructions", "render", "--version", "-h", "unknown"],
+    ["skill", "unknown", "--help"], ["skill", "--help", "unknown"],
+    ["skill", "unknown", "-h"], ["skill", "-h", "unknown"],
+    ["--help", "-"], ["skill", "--help", "-"], ["skill", "-", "-h"],
+    ["instruction", "unknown"], ["instruction", "unknown", "--help"],
+    ["instruction", "--help", "unknown"],
+    ["instruction", "render", "unknown"], ["instruction", "render", "unknown", "--help"],
+    ["instruction", "render", "--help", "unknown"],
+    ["instruction", "render", "unknown", "-h"], ["instruction", "render", "-h", "unknown"],
+    ["instruction", "render", "-h", "-"], ["instruction", "render", "-", "--help"],
+    ["instruction", "--help", "render", "unknown"],
+    ["help", "unknown", "--help"], ["skill", "help", "unknown", "--help"],
+    ["help", "instruction", "render", "unknown", "--help"],
+    ["help", "skill", "list", "--scope=user", "unknown"],
+    ["--version", "--help", "unknown"], ["skill", "--version", "--help", "unknown"],
+    ["instruction", "render", "--version", "-h", "unknown"],
     ["install", "--agent", "codex"], ["install", "--mode", "copy"],
-    ["skills", "add", ".", "--exact", "bad"], ["update", "--json", "--apply"],
-    ["skills", "--version"], ["skills", "add", ".", "--version"],
-    ["skills", "list", "--version"], ["skills", "remove", "demo", "--version"],
-    ["skills", "update", "--version"], ["skills", "init", "--version"],
+    ["skill", "add", ".", "--exact", "bad"], ["update", "--json", "--apply"],
+    ["skill", "--version"], ["skill", "add", ".", "--version"],
+    ["skill", "list", "--version"], ["skill", "remove", "demo", "--version"],
+    ["skill", "update", "--version"], ["skill", "init", "--version"],
     ["install", "--version"], ["update", "--version"], ["doctor", "--version"],
-    ["--version", "skills", "list"],
+    ["--version", "skill", "list"],
   ])
   func usageFailures(_ arguments: [String]) throws {
     let fixture = try CLIFixture()
@@ -577,9 +577,66 @@ struct ExecutableTests {
       Set(fixture.environment.keys.filter { $0.hasPrefix("GIT_CONFIG_") }) == [
         "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL",
       ])
-    let result = try fixture.run(["skills", "remove", "missing\nname"])
+    let result = try fixture.run(["skill", "remove", "missing\nname"])
     #expect(result.status == 1 && result.stdout.isEmpty)
     #expect(result.stderr.split(separator: "\n").dropFirst().allSatisfy { $0.hasPrefix("  ") })
     #expect(result.stderr.hasSuffix("\n  Check the source, names, and paths.\n"))
+  }
+}
+
+extension ExecutableTests {
+  @Test func rootHelpShowsFiveCommandGroups() throws {
+    let fixture = try CLIFixture()
+    let help = try fixture.success(["--help"]).stdout
+    let groups = [
+      ("WORKSPACE", ["install", "update", "watch", "doctor", "audit", "manifest", "lifecycle"]),
+      ("COMPONENTS", ["skill", "instruction", "mcp", "plugin", "component"]),
+      ("PACKAGES", ["package"]),
+      ("MAINTENANCE & POLICY", ["cache", "policy"]),
+      ("PROVIDER ACCOUNTS", ["credentials", "usage"]),
+    ]
+    for (heading, commands) in groups {
+      let section = try #require(
+        help.components(separatedBy: heading + " SUBCOMMANDS:\n").dropFirst().first)
+      let rows = section.components(separatedBy: "\n\n")[0]
+      let names = rows.split(separator: "\n").filter { !$0.hasPrefix("   ") }.compactMap {
+        $0.split(whereSeparator: \.isWhitespace).first
+      }
+      #expect(names.map(String.init) == commands)
+    }
+  }
+
+  @Test(arguments: [
+    (
+      ["package"],
+      [
+        "install", "upgrade", "remove", "list", "outdated", "resolve", "deps", "why", "lock",
+        "deploy", "catalog", "bundle",
+      ]
+    ),
+    (["package", "catalog"], ["add", "list", "remove", "search", "verify", "publish", "stage"]),
+    (["package", "bundle"], ["init", "pack", "inspect", "import", "export", "export-plugin"]),
+    (["policy", "source"], ["show", "set"]),
+    (["component"], ["list", "add-group", "remove", "inventory", "import", "export-patch"]),
+    (["credentials", "cli", "alias"], ["list", "init", "sync", "resolve"]),
+  ])
+  func nestedCommandHelp(path: [String], commands: [String]) throws {
+    let fixture = try CLIFixture()
+    let help = try fixture.success(path + ["--help"]).stdout
+    for command in commands {
+      #expect(help.contains("\n  \(command) "))
+    }
+  }
+
+  @Test(arguments: [
+    ["skills"], ["instructions"], ["components"], ["components", "add"], ["plugins"],
+    ["marketplace"], ["bundle"], ["import"], ["export-patch"], ["policy", "show"],
+    ["package", "registered"], ["package", "installed"], ["package", "catalog", "register"],
+    ["package", "bundle", "plugin"], ["usage", "refresh"], ["usage", "unknown"],
+  ])
+  func oldAndUnknownPathsAreUsageErrors(path: [String]) throws {
+    let fixture = try CLIFixture()
+    let result = try fixture.run(path + ["--help"])
+    #expect(result.status == 64 && result.stdout.isEmpty)
   }
 }

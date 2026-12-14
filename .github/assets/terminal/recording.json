@@ -2,11 +2,11 @@
   "title": "agents",
   "steps": [
     {
-      "command": "agents skills add ~/team-rules pdf",
+      "command": "agents skill add ~/team-rules pdf",
       "output": "Installed pdf for claude-code, codex (link)."
     },
     {
-      "command": "agents instructions add ~/team-rules code-review commits",
+      "command": "agents instruction add ~/team-rules code-review commits",
       "output": "Added code-review, commits to AGENTS.md (claude-code, codex)."
     },
     {

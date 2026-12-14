@@ -1,6 +1,6 @@
 # Manifest Dump Contract
 
-`agents manifest dump --json [--scope project|user]` exposes the manifest
+`agents manifest --json [--scope project|user]` exposes the manifest
 format's JSON contract. The authoritative schema and byte contract
 are core's [Bounds and Dump](https://github.com/agents-tools/agents-core/blob/0.3.8/Documentation/Reference/Manifest.md#bounds-and-dump),
 including its semantic records and evolution rules. The CLI prints

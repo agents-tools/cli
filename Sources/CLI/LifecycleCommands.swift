@@ -137,11 +137,27 @@ struct UpdateSkills: AsyncParsableCommand {
 struct Doctor: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "doctor",
-    abstract: "Compare all managed components with the lock and report problems.",
-    discussion:
-      "The --agent filter limits skill installation and governance checks. Instructions are audited across the scope's physical targets."
+    abstract: "Check workspace state or inspect source credentials.",
+    discussion: """
+      The --agent filter limits workspace skill installation and governance checks.
+      Instructions are audited across the scope's physical targets.
+
+      Use --source or --host for source credentials. Inspection is offline unless
+      --validate is passed with --source.
+      """
   )
-  @OptionGroup var location: ScopeOptions
+  @Option(help: ScopeOptions.help, transform: parseScope)
+  var scope: InstallScope?
+  @Option(
+    help: ArgumentHelp("Inspect credentials for an install selector.", valueName: "selector"))
+  var source: String?
+  @Option(
+    help: ArgumentHelp(
+      "Inspect host-wide credentials. The default port is 443.", valueName: "host[:port]"),
+    transform: SourceCredentialDiagnostics.parseAuthority)
+  var host: SourceAuthority?
+  @Flag(name: .customLong("validate"), help: "Validate at the source's authorized endpoint.")
+  var validateCredential = false
   @OptionGroup var agents: AgentOptions
   @Option(
     name: .long, parsing: .upToNextOption,
@@ -154,12 +170,31 @@ struct Doctor: ParsableCommand {
   @Flag(help: "Print the versioned JSON report.") var json = false
 
   func validate() throws {
-    if !root.isEmpty && location.scope == .user {
+    if source != nil && host != nil {
+      throw ValidationError("Choose either --source or --host")
+    }
+    if validateCredential && source == nil {
+      throw ValidationError("--validate requires --source")
+    }
+    if source != nil || host != nil {
+      guard agents.agent.isEmpty, root.isEmpty, !ci, !requireOrganizationPolicy else {
+        throw ValidationError("--source and --host cannot be combined with workspace audit options")
+      }
+    }
+    if host != nil && scope != nil {
+      throw ValidationError("--scope is available for workspace and --source diagnostics")
+    }
+    if !root.isEmpty && scope == .user {
       throw ValidationError("--root audits projects; use --scope project or omit --root")
     }
   }
 
   func run() throws {
+    let scope = scope ?? .project
+    if source != nil || host != nil {
+      return try SourceCredentialDiagnostics.run(
+        source: source, host: host, scope: scope, validate: validateCredential, json: json)
+    }
     let environment = RuntimeEnvironment()
     let directories = root.isEmpty ? [environment.projectDirectory.path] : root
     var reports: [DoctorRoot] = []
@@ -176,11 +211,11 @@ struct Doctor: ParsableCommand {
         projectDirectory: project, homeDirectory: environment.homeDirectory,
         environment: environment.environment)
       let report = try SkillOperations.doctor(
-        scope: location.scope, agents: agents.recipients,
+        scope: scope, agents: agents.recipients,
         environment: runtime)
       let instructions = try InstructionOperations.doctor(
-        scope: location.scope, environment: runtime)
-      let inventory = try UpdateOperations.inspect(scope: location.scope, environment: runtime)
+        scope: scope, environment: runtime)
+      let inventory = try UpdateOperations.inspect(scope: scope, environment: runtime)
       let pendingRecovery =
         inventory.recovery.pending
         || report.checks.contains {
@@ -197,7 +232,7 @@ struct Doctor: ParsableCommand {
       } else {
         do {
           governance = try SkillGovernance.inspect(
-            scope: location.scope, agents: agents.recipients, environment: runtime)
+            scope: scope, agents: agents.recipients, environment: runtime)
           governanceChecks = []
         } catch {
           governance = nil
@@ -215,12 +250,12 @@ struct Doctor: ParsableCommand {
         do {
           let hasSelection =
             runtime.userOrganizationPolicy != nil
-            || (location.scope == .project && runtime.projectOrganizationPolicy != nil)
+            || (scope == .project && runtime.projectOrganizationPolicy != nil)
           var checks: [CheckItem]
           var loadedGovernance = false
           if hasSelection {
             let audit = try OrganizationPolicyOperations.audit(
-              scope: location.scope, environment: runtime)
+              scope: scope, environment: runtime)
             loadedGovernance = audit.organization.policies.contains { $0.outcome == .loaded }
             var findings = audit.organization.findings
             for finding in audit.pendingMarketplacePolicy?.findings ?? []
@@ -232,12 +267,12 @@ struct Doctor: ParsableCommand {
               + findings.map(CheckItem.init)
           } else {
             let audit = try SourcePolicyOperations.audit(
-              scope: location.scope, environment: runtime)
+              scope: scope, environment: runtime)
             checks = audit.violations.map(CheckItem.init)
           }
           if requireOrganizationPolicy && !loadedGovernance {
             let layers = try SourcePolicyOperations.inspect(
-              scope: location.scope, environment: runtime
+              scope: scope, environment: runtime
             ).effective.layers
             if !layers.contains(where: { $0.scope == .organization }) {
               checks.append(
@@ -257,8 +292,8 @@ struct Doctor: ParsableCommand {
       }
       reports.append(
         DoctorRoot(
-          root: location.scope == .user ? environment.homeDirectory.path : project.path,
-          scope: location.scope.rawValue, report: report, instructions: instructions,
+          root: scope == .user ? environment.homeDirectory.path : project.path,
+          scope: scope.rawValue, report: report, instructions: instructions,
           environment: runtime, inventory: inventory, policyChecks: policyChecks,
           governance: governance, governanceChecks: governanceChecks, ci: ci))
     }
@@ -266,11 +301,12 @@ struct Doctor: ParsableCommand {
     if json {
       try Terminal.json(report)
     } else {
+      let paths = HumanPaths(scope: scope)
       for root in reports {
-        Terminal.write("\(location.paths.path(root.root)) (\(root.scope))\n")
+        Terminal.write("\(paths.path(root.root)) (\(root.scope))\n")
         if root.checks.isEmpty { Terminal.write("  No problems found.\n") }
         for check in root.checks {
-          let path = check.path.map { " (\(location.paths.path($0)))" } ?? ""
+          let path = check.path.map { " (\(paths.path($0)))" } ?? ""
           Terminal.write(
             "  \(check.kind) \(check.status): \(Terminal.line(check.message))\(path)\n")
         }

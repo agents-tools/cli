@@ -7,9 +7,13 @@ import Foundation
 struct PolicyCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "policy", abstract: "Inspect organization policy and configure allowed sources.",
-    subcommands: [
-      ShowSourcePolicy.self, SetSourcePolicy.self, OrganizationPolicyStatusCommand.self,
-    ])
+    subcommands: [Source.self, OrganizationPolicyStatusCommand.self])
+
+  struct Source: ParsableCommand {
+    static let configuration = CommandConfiguration(
+      commandName: "source", abstract: "Inspect and configure source allowlists.",
+      subcommands: [ShowSourcePolicy.self, SetSourcePolicy.self])
+  }
 }
 
 struct ShowSourcePolicy: ParsableCommand {

@@ -95,9 +95,9 @@ enum Terminal {
         "run 'agents install' in the same scope (add --scope user for user state) to finish recovery"
     case CoreError.missingDeclaration:
       action = "restore agents.yaml from version control before retrying"
-    case CoreError.notFound where command is DumpManifest:
+    case CoreError.notFound where command is Manifest:
       action =
-        "create agents.yaml in the selected scope before running 'agents manifest dump --json'"
+        "create agents.yaml in the selected scope before running 'agents manifest'"
     case CoreError.transactionRecovered:
       action = "retry the command after other writers finish"
     case CoreError.notFound(let message) where message.hasPrefix("source is not subscribed:"):
@@ -135,13 +135,13 @@ enum Terminal {
           "move those files aside and retry, then put what they need into instructions files"
       } else {
         action =
-          "move what those files need into instructions files, then run 'agents instructions update --apply --replace'"
+          "move what those files need into instructions files, then run 'agents instruction update --apply --replace'"
       }
     case InstructionError.invalidLockedBlock:
       action =
-        "run 'agents instructions update --apply' to regenerate the targets, adding --replace to take over files that agents did not generate"
+        "run 'agents instruction update --apply' to regenerate the targets, adding --replace to take over files that agents did not generate"
     case InstructionError.ownChanged:
-      action = "run 'agents instructions update --apply' to regenerate targets from the edited file"
+      action = "run 'agents instruction update --apply' to regenerate targets from the edited file"
     case InstructionError.invalidLinks:
       action =
         "link only to files in the checkout being written, or name the file in text without a link"
@@ -149,10 +149,10 @@ enum Terminal {
       action = "resolve the reported rule conflicts before retrying"
     case HumanOutputError.undeclaredPrompt:
       action =
-        "declare it under chatgpt in the instructions component of agents.yaml and run 'agents instructions update --apply'"
+        "declare it under chatgpt in the instructions component of agents.yaml and run 'agents instruction update --apply'"
     case InstructionError.emptyPrompt:
       action =
-        "declare the ChatGPT prompt in agents.yaml and run 'agents instructions update --apply'"
+        "declare the ChatGPT prompt in agents.yaml and run 'agents instruction update --apply'"
     case is InstructionError:
       action = "check the instruction source and target Markdown with 'agents doctor'"
     case is SourceAccessSettingsError:
@@ -452,7 +452,7 @@ enum Terminal {
     write("Re-paste changed ChatGPT prompts (removed prompts must be cleared):\n")
     for prompt in prompts {
       write(
-        "  \(line(prompt)) — render with 'agents instructions render chatgpt <prompt>' in the same scope.\n"
+        "  \(line(prompt)) — render with 'agents instruction render chatgpt <prompt>' in the same scope.\n"
       )
     }
   }

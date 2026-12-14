@@ -3,33 +3,39 @@ import AgentsUpdates
 import ArgumentParser
 import Foundation
 
-struct MarketplaceCommand: ParsableCommand {
+struct PackageCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "marketplace", abstract: "Browse team packages and manage their releases.",
+    commandName: "package", abstract: "Manage package dependencies, catalogs and bundles.",
     subcommands: [
-      RegisterMarketplace.self, ListMarketplaces.self, UnregisterMarketplace.self,
-      SearchMarketplace.self, VerifyMarketplace.self, PublishPackage.self,
-      StageHostedMarketplace.self,
-      InstallMarketPackage.self,
-      InstalledPackages.self, OutdatedPackages.self, UpgradeMarketPackage.self,
-      RemoveMarketPackage.self, ResolveMarketPackages.self, MarketplaceDependencies.self,
-      MarketplaceWhy.self, ResolvePendingMarketPackages.self, DeployLockedMarketPackages.self,
+      InstallMarketPackage.self, UpgradeMarketPackage.self, RemoveMarketPackage.self,
+      InstalledPackages.self, OutdatedPackages.self, ResolveMarketPackages.self,
+      MarketplaceDependencies.self, MarketplaceWhy.self, ResolvePendingMarketPackages.self,
+      DeployLockedMarketPackages.self, Catalog.self, BundleCommand.self,
     ])
+
+  struct Catalog: ParsableCommand {
+    static let configuration = CommandConfiguration(
+      commandName: "catalog", abstract: "Manage package release catalogs.",
+      subcommands: [
+        RegisterMarketplace.self, ListMarketplaces.self, UnregisterMarketplace.self,
+        SearchMarketplace.self, VerifyMarketplace.self, PublishPackage.self,
+        StageHostedMarketplace.self,
+      ])
+  }
 }
 
-struct CatalogOptions: ParsableArguments {
+struct CatalogOriginOptions: ParsableArguments {
   @Option(help: "Existing team marketplace directory.") var directory: String?
   @Option(help: "Hosted marketplace HTTPS index URL.") var index: String?
   @Option(help: "Git marketplace repository.") var git: String?
   @Option(help: "Git ref to browse.") var ref: String?
   @Option(help: "Marketplace directory within the Git repository.") var subpath: String?
 
-  @Option(help: "Registered marketplace name.") var catalog: String?
+  var specified: Bool {
+    directory != nil || git != nil || index != nil || ref != nil || subpath != nil
+  }
 
-  func directOrigin(anchorDirectory: Bool = false) throws -> MarketplaceOrigin {
-    guard catalog == nil else {
-      throw ValidationError("Choose a directory, Git repository or hosted index to register")
-    }
+  func origin(anchorDirectory: Bool = false) throws -> MarketplaceOrigin {
     let origin: MarketplaceOrigin
     switch (directory, git, index) {
     case (let path?, nil, nil) where ref == nil && subpath == nil:
@@ -48,20 +54,25 @@ struct CatalogOptions: ParsableArguments {
     return origin
   }
 
-  func registration(in scope: InstallScope) throws -> MarketplaceRegistration {
-    if let catalog {
-      guard directory == nil, git == nil, index == nil, ref == nil, subpath == nil else {
-        throw ValidationError("--catalog cannot be combined with an explicit marketplace address")
-      }
-      return try MarketplaceDirectory.lookup(catalog, scope: scope)
+}
+
+struct CatalogOptions: ParsableArguments {
+  @Option(help: "Registered catalog name.") var catalog: String?
+  @OptionGroup var explicit: CatalogOriginOptions
+
+  var specified: Bool { catalog != nil || explicit.specified }
+
+  func validate() throws {
+    if catalog != nil && explicit.specified {
+      throw ValidationError("--catalog cannot be combined with an explicit catalog address")
     }
-    return try MarketplaceRegistration(name: "catalog", origin: directOrigin(anchorDirectory: true))
   }
 
-  var specified: Bool {
-    catalog != nil || directory != nil || git != nil || index != nil || ref != nil || subpath != nil
+  func registration(in scope: InstallScope) throws -> MarketplaceRegistration {
+    if let catalog { return try MarketplaceDirectory.lookup(catalog, scope: scope) }
+    return try MarketplaceRegistration(
+      name: "catalog", origin: explicit.origin(anchorDirectory: true))
   }
-
 }
 
 struct HostedAccessOptions: ParsableArguments {
@@ -105,13 +116,13 @@ struct HostedAccessOptions: ParsableArguments {
 
 struct RegisterMarketplace: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "register", abstract: "Save a named marketplace in this scope.")
+    commandName: "add", abstract: "Save a named marketplace in this scope.")
   @Argument var name: String
-  @OptionGroup var source: CatalogOptions
+  @OptionGroup var source: CatalogOriginOptions
   @OptionGroup var location: ScopeOptions
   func run() throws {
     try MarketplaceDirectory.register(
-      MarketplaceRegistration(name: name, origin: source.directOrigin()), scope: location.scope)
+      MarketplaceRegistration(name: name, origin: source.origin()), scope: location.scope)
   }
 }
 
@@ -133,7 +144,7 @@ struct ListMarketplaces: ParsableCommand {
 
 struct UnregisterMarketplace: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "unregister", abstract: "Remove a marketplace name from this scope.")
+    commandName: "remove", abstract: "Remove a marketplace name from this scope.")
   @Argument var name: String
   @OptionGroup var location: ScopeOptions
   func run() throws { try MarketplaceDirectory.unregister(name, scope: location.scope) }
@@ -183,17 +194,32 @@ struct PublishPackage: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "publish", abstract: "Publish a bundle to a team marketplace directory.")
   @Argument(help: "Verified portable bundle to publish.") var archive: String
-  @OptionGroup var source: CatalogOptions
+  @Option(help: "Local catalog directory.") var directory: String?
+  @Option(help: "Registered local catalog name.") var catalog: String?
   @OptionGroup var location: ScopeOptions
   @Option(help: "Short description for the catalog.") var summary: String?
 
+  func validate() throws {
+    guard (directory != nil) != (catalog != nil) else {
+      throw ValidationError("Choose either --directory or --catalog")
+    }
+  }
+
   func run() throws {
-    let address = try source.registration(in: location.scope).origin
-    guard address.kind == .directory else {
-      throw ValidationError("Publishing requires a directory marketplace")
+    let destination: URL
+    if let catalog {
+      let address = try MarketplaceDirectory.lookup(catalog, scope: location.scope).origin
+      guard address.kind == .directory else {
+        throw ValidationError("Publishing requires a directory catalog")
+      }
+      destination = URL(fileURLWithPath: address.location)
+    } else if let directory {
+      destination = URL(fileURLWithPath: directory)
+    } else {
+      throw ValidationError("Choose either --directory or --catalog")
     }
     let published = try MarketplaceOperations.publishBundle(
-      Data(contentsOf: URL(fileURLWithPath: archive)), to: URL(fileURLWithPath: address.location),
+      Data(contentsOf: URL(fileURLWithPath: archive)), to: destination,
       summary: summary, scope: location.scope)
     Terminal.write(
       "\(Terminal.line(published.coordinate.package))  \(Terminal.line(published.coordinate.version))  \(published.archiveDigest)\n"
@@ -218,7 +244,7 @@ struct StageHostedMarketplace: ParsableCommand {
 
 struct InstalledPackages: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "installed", abstract: "List this scope's locked marketplace packages.")
+    commandName: "list", abstract: "List this scope's locked marketplace packages.")
   @OptionGroup var location: ScopeOptions
 
   func run() throws {
@@ -302,6 +328,11 @@ struct UpgradeMarketPackage: AsyncParsableCommand {
   @OptionGroup var options: UpdateOptions
   @OptionGroup var bindings: BindingOptions
 
+  func validate() throws {
+    _ = try version.requirement()
+    try bindings.validateDeployment(lockOnly: lockOnly)
+  }
+
   func run() async throws {
     let scope = options.location.scope
     let inspection = try committedMarketplaceInspection(scope)
@@ -349,7 +380,7 @@ struct UpgradeMarketPackage: AsyncParsableCommand {
     let selections = try bundle.retainedSelections(for: pin, in: inspection)
     guard !selections.isEmpty else {
       throw ValidationError(
-        "No installed components match this release. Choose its components with marketplace install."
+        "No installed components match this release. Choose its components with agents package install."
       )
     }
     if options.apply {
@@ -372,7 +403,7 @@ struct InstallMarketPackage: AsyncParsableCommand {
   var alias: String?
   @OptionGroup var source: CatalogOptions
   @OptionGroup var members: MarketplaceMemberOptions
-  @Option(help: "Root entry ID from bundle inspect. Repeat for several entries.")
+  @Option(help: "Root entry ID from package bundle inspect. Repeat for several entries.")
   var component: [String] = []
   @Flag(help: "Record a root with no selected native components.") var metadataOnly = false
   @Flag(help: "Replace conflicting instruction content shown by the preview.") var replace = false
@@ -382,6 +413,7 @@ struct InstallMarketPackage: AsyncParsableCommand {
   @OptionGroup var bindings: BindingOptions
 
   func validate() throws {
+    try bindings.validateDeployment(lockOnly: lockOnly)
     if lockOnly && replace { throw ValidationError("--replace applies during deployment") }
     if metadataOnly {
       guard members.agent.isEmpty, members.member.isEmpty, component.isEmpty else {
@@ -486,7 +518,8 @@ struct InstallMarketPackage: AsyncParsableCommand {
         hostedAccess: access
       ) { resolution in
         guard resolution.rootMembers(named: name)?.map(\.id) == available.map(\.id) else {
-          throw ValidationError("Available package members changed. Run marketplace install again")
+          throw ValidationError(
+            "Available package members changed. Run agents package install again")
         }
       }
     }
@@ -496,12 +529,16 @@ struct InstallMarketPackage: AsyncParsableCommand {
 struct RemoveMarketPackage: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "remove", abstract: "Preview or remove a package installed in this scope.")
-  @Argument(help: "Dependency name from marketplace installed.") var name: String
+  @Argument(help: "Dependency name from package list.") var name: String
   @Flag(help: "Save the resolution and selected recipients for later deployment.") var lockOnly =
     false
   @OptionGroup var hosted: HostedAccessOptions
   @OptionGroup var options: UpdateOptions
   @OptionGroup var bindings: BindingOptions
+
+  func validate() throws {
+    try bindings.validateDeployment(lockOnly: lockOnly)
+  }
 
   func run() async throws {
     let scope = options.location.scope

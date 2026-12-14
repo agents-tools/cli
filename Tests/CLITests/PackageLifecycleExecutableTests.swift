@@ -131,7 +131,7 @@ struct PackageLifecycleExecutableTests {
     let fixture = try CLIFixture()
     try fixture.skill()
     try fixture.commit()
-    try fixture.success(["skills", "add", fixture.source.path, "demo"])
+    try fixture.success(["skill", "add", fixture.source.path, "demo"])
     let manifest = fixture.state("agents.yaml")
     let contents = try String(contentsOf: manifest, encoding: .utf8)
     let events = [
@@ -145,17 +145,17 @@ struct PackageLifecycleExecutableTests {
     try fixture.grantLifecycleTrust()
 
     let log = fixture.project.appendingPathComponent("events")
-    try fixture.success(["manifest", "dump", "--json"])
+    try fixture.success(["manifest", "--json"])
     for arguments in [
-      ["update", "--json"], ["skills", "update", "--json"], ["instructions", "update", "--json"],
+      ["update", "--json"], ["skill", "update", "--json"], ["instruction", "update", "--json"],
     ] {
       try fixture.success(arguments)
     }
     #expect(!FileManager.default.fileExists(atPath: log.path))
     try fixture.success(["install"])
     try fixture.success(["update", "--apply"])
-    try fixture.success(["instructions", "update", "--apply"])
-    try fixture.success(["skills", "remove", "demo", "--agent", "codex"])
+    try fixture.success(["instruction", "update", "--apply"])
+    try fixture.success(["skill", "remove", "demo", "--agent", "codex"])
     let dispatched = try String(contentsOf: log, encoding: .utf8)
     #expect(dispatched.split(separator: "\n").map(String.init) == events)
     #expect(

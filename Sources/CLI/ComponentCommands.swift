@@ -5,11 +5,11 @@ import Foundation
 
 struct ComponentsCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "components",
+    commandName: "component",
     abstract: "Inspect, add and remove managed components.",
     subcommands: [
-      ListComponents.self, ComponentInventoryCommand.self, AddComponents.self,
-      RemoveComponents.self,
+      ListComponents.self, AddComponents.self, RemoveComponents.self,
+      ComponentInventoryCommand.self, ImportCommand.self, ExportPatchCommand.self,
     ])
 }
 
@@ -138,7 +138,7 @@ struct ListComponents: ParsableCommand {
 
 struct AddComponents: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "add",
+    commandName: "add-group",
     abstract: "Declare and apply an exported source group.")
   @Argument(help: "Source alias, local directory or repository URL.") var source: String
   @OptionGroup var selection: ComponentSourceOptions
@@ -170,9 +170,9 @@ struct ComponentSelector: ParsableArguments {
   @Argument(help: "Exact managed component name.") var name: String
   @Option(help: "Limit to a component kind.", transform: parseComponentKind) var kind:
     DeclaredComponentKind?
-  @Option(help: "Exact logical identity from components list; disambiguates duplicate names.")
+  @Option(help: "Exact logical identity from component list; disambiguates duplicate names.")
   var identity: String?
-  @Option(help: "Exact occurrence ID from components list.") var occurrence: Int?
+  @Option(help: "Exact occurrence ID from component list.") var occurrence: Int?
 
   func validate() throws {
     if let occurrence, occurrence < 0 {
@@ -189,13 +189,13 @@ struct ComponentSelector: ParsableArguments {
     }
     guard matches.count == 1, let component = matches.first else {
       throw CoreError.invalidState(
-        "component selection is missing or ambiguous; use components list and --kind/--identity")
+        "component selection is missing or ambiguous; use component list and --kind/--identity")
     }
     guard let occurrence else { return component.selection }
     let occurrences = component.occurrences.filter { $0.selection.occurrence == occurrence }
     guard occurrences.count == 1, let selected = occurrences.first else {
       throw CoreError.invalidState(
-        "component occurrence is missing or ambiguous; refresh components list")
+        "component occurrence is missing or ambiguous; refresh component list")
     }
     return selected.selection
   }

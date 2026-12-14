@@ -4,13 +4,13 @@ import Testing
 struct HostPluginCLITests {
   @Test func emptyListUsesVersionedReportAndLeavesStateAbsent() throws {
     let fixture = try CLIFixture()
-    let report = try fixture.success(["plugins", "list", "--json"]).json()
+    let report = try fixture.success(["plugin", "list", "--json"]).json()
     #expect(Set(report.keys) == ["schemaVersion", "kind", "scope", "plugins"])
     #expect(report["schemaVersion"] as? Int == 2)
     #expect(report["kind"] as? String == "hostPlugins")
     #expect(report["scope"] as? String == "project")
     #expect((report["plugins"] as? [Any])?.isEmpty == true)
-    let human = try fixture.success(["plugins", "list"]).stdout
+    let human = try fixture.success(["plugin", "list"]).stdout
     #expect(human == "No host plugins found.\n")
     #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.project.path).isEmpty)
     #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.home.path).isEmpty)
@@ -30,7 +30,7 @@ struct HostPluginCLITests {
     let bundle = fixture.home.appendingPathComponent(".codex/plugins/cache/work/other/1")
     try write(
       #"{"name":"other"}"#, to: bundle.appendingPathComponent(".codex-plugin/plugin.json"))
-    let args = ["plugins", "list", "--scope", "user"]
+    let args = ["plugin", "list", "--scope", "user"]
     let report = try fixture.success(args + ["--json"]).json()
     let plugins = try #require(report["plugins"] as? [[String: Any]])
     #expect(report["scope"] as? String == "user")
@@ -85,8 +85,8 @@ struct HostPluginCLITests {
       try shim(executable, body: "exit 9", fixture: fixture)
     }
     let environment = ["PATH": fixture.root.path]
-    try fixture.success(["plugins", "list", "--json"], environment: environment)
-    let args = ["plugins", "sync", "--agent", "codex", "--agent", "antigravity"]
+    try fixture.success(["plugin", "list", "--json"], environment: environment)
+    let args = ["plugin", "sync", "--agent", "codex", "--agent", "antigravity"]
     let report = try fixture.success(args + ["--json"], environment: environment).json()
     #expect(Set(report.keys) == ["schemaVersion", "kind", "scope", "applied", "ok", "results"])
     #expect(report["schemaVersion"] as? Int == 2)
@@ -193,7 +193,7 @@ struct HostPluginCLITests {
         """#, fixture: fixture)
 
     let environment = ["PATH": fixture.root.path]
-    let args = ["plugins", "sync", "--scope", "user", "--apply"]
+    let args = ["plugin", "sync", "--scope", "user", "--apply"]
     let report = try fixture.success(args + ["--json"], environment: environment).json()
     #expect(report["scope"] as? String == "user")
     #expect(report["applied"] as? Bool == true && report["ok"] as? Bool == true)
@@ -260,7 +260,7 @@ struct HostPluginCLITests {
       """)
     try shim("claude", body: "echo 'Authentication required' >&2\nexit 1", fixture: fixture)
     let environment = ["PATH": fixture.root.path]
-    let args = ["plugins", "sync", "--json"]
+    let args = ["plugin", "sync", "--json"]
     let preview = try fixture.success(args, environment: environment).json()
     #expect(preview["ok"] as? Bool == true)
     #expect(
@@ -317,7 +317,7 @@ struct HostPluginCLITests {
         esac
         """#, fixture: fixture)
     let environment = ["PATH": fixture.root.path]
-    let args = ["plugins", "sync", "--scope", "user"]
+    let args = ["plugin", "sync", "--scope", "user"]
     let apply = args + ["--apply"]
     #expect(
       try fixture.success(apply, environment: environment).stdout
@@ -325,7 +325,7 @@ struct HostPluginCLITests {
     #expect(try String(contentsOf: installed, encoding: .utf8) == "original")
 
     try write("revised", to: source)
-    let list = ["plugins", "list", "--scope", "user", "--declared-only"]
+    let list = ["plugin", "list", "--scope", "user", "--declared-only"]
     #expect(
       try fixture.success(list).stdout
         .contains("antigravity review [user]: outdated, installed, enabled"))
@@ -393,7 +393,7 @@ struct HostPluginCLITests {
     let helper = bundle.appendingPathComponent("helper")
     let deployed = destination.appendingPathComponent("helper")
     try write("original", to: helper)
-    let args = ["plugins", "sync", "--scope", scope]
+    let args = ["plugin", "sync", "--scope", scope]
     let environment = ["PATH": fixture.root.path]
     let label = "\(agent) review [\(scope)]"
     let destinationLabel =
@@ -506,7 +506,7 @@ struct HostPluginCLITests {
         /bin/cp "\#(bundle.path)/.claude-plugin/plugin.json" "$HOME/.claude/plugins/cache/work/review/1/.claude-plugin/"
         """#, fixture: fixture)
     let environment = ["PATH": fixture.root.path]
-    let args = ["plugins", "sync", "--scope", "user"]
+    let args = ["plugin", "sync", "--scope", "user"]
     let apply = args + ["--apply"]
     try write("same-version edit", to: bundle.appendingPathComponent("helper"))
     let preview = try fixture.success(args, environment: environment).stdout
@@ -556,7 +556,7 @@ struct HostPluginCLITests {
       components:
         - {kind: hostPlugin, name: review, pluginId: review@curated, agents: [cursor], enabled: false}
       """)
-    let args = ["plugins", "sync"]
+    let args = ["plugin", "sync"]
     let preview = try fixture.success(args).stdout
     #expect(preview.contains(".cursor/settings.json plugins.curated/review.enabled true → false"))
     #expect(preview.contains(previewFooter))
@@ -581,7 +581,7 @@ struct HostPluginCLITests {
       components:
         - {kind: hostPlugin, name: review, source: remote, path: ".", agents: [cursor]}
       """)
-    let args = ["plugins", "sync"]
+    let args = ["plugin", "sync"]
     let report = try fixture.success(args + ["--json"]).json()
     let results = try #require(report["results"] as? [[String: Any]])
     let preview = try #require(results.first?["preview"] as? [String: Any])
@@ -624,7 +624,7 @@ struct HostPluginCLITests {
     try fixture.skill()
     try fixture.commit()
     try fixture.success([
-      "skills", "add", fixture.source.path, "demo", "--scope", "user", "--agent", "codex",
+      "skill", "add", fixture.source.path, "demo", "--scope", "user", "--agent", "codex",
       "--mode", "copy",
     ])
     let shared = fixture.home.appendingPathComponent(".agents/skills")

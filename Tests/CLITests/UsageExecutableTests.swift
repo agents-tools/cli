@@ -9,7 +9,7 @@ import Testing
 struct UsageExecutableTests {
   @Test func cachedReportSkipsSessions() throws {
     let fixture = try CLIFixture()
-    try fixture.provider("claude", script: #"echo auth > "$CLAUDE_CONFIG_DIR/auth""#)
+    try fixture.provider("claude", script: providerAuthenticationScript(.claude))
     try #require(try fixture.cli(["login", "claude", "work"]).status == 0)
     let projects = fixture.credentials.appendingPathComponent(
       "profiles/claude/work/.claude/projects")
@@ -30,9 +30,19 @@ struct UsageExecutableTests {
     #expect(
       !FileManager.default.fileExists(
         atPath: fixture.credentials.appendingPathComponent("usage-snapshots.json").path))
-    #expect(try fixture.run(["usage", "claude", "--domain", "cli"]).status == 64)
-    let unsupported = try fixture.run(["usage", "refresh", "claude", "work"])
-    #expect(unsupported.status == 1 && unsupported.stderr.contains("not supported"))
+    let implicit = try fixture.success(["usage", "claude"] + flags)
+    #expect(try implicit.json()["kind"] as? String == "usage")
+    #expect(implicit.stdout.contains("totalTokens"))
+    #expect(!implicit.stdout.contains("refresh"))
+    #expect(try fixture.success(["usage"]).stdout.contains("claude  work"))
+    for arguments in [
+      ["claude", "--latest"], ["--domain", "app", "--latest"],
+      ["codex", "--profile", "unknown", "--latest"],
+    ] {
+      let unsupported = try fixture.run(["usage"] + arguments)
+      #expect(unsupported.status == 1 && unsupported.stderr.contains("Live refresh is unavailable"))
+    }
+    #expect(try fixture.run(["usage", "refresh", "claude", "work"]).status == 64)
   }
 
   @Test func boundedIngestionAndOfficialRefresh() throws {
@@ -41,7 +51,7 @@ struct UsageExecutableTests {
       "agy",
       script: #"""
         case "$*" in
-          'acp --login') echo auth > "$GEMINI_HOME/auth" ;;
+          'acp --login') \#(providerAuthenticationScript(.agy)) ;;
           'usage --json') echo '{"quota":{"gemini-weekly":{"remaining_fraction":0.25}},"email":"private-sentinel"}' ;;
           *) exit 99 ;;
         esac
@@ -81,13 +91,94 @@ struct UsageExecutableTests {
       #expect(ISO8601DateFormatter().date(from: stamp) != nil)
     }
     #expect(try Data(contentsOf: state) == before)
-    try fixture.success(
-      ["usage", "refresh", "agy", "work", "--json"], environment: fixture.providerEnvironment)
+    for path in [["usage", "agy"], ["usage", "show", "agy"]] {
+      let latest = try fixture.success(
+        path + ["--latest", "--domain", "cli", "--profile", "work", "--json"],
+        environment: fixture.providerEnvironment)
+      #expect(latest.stdout.contains("succeeded") && !latest.stdout.contains("private-sentinel"))
+      #expect(latest.stderr.isEmpty)
+    }
     let refreshed = try fixture.success(show + ["--json"])
     #expect(refreshed.stdout.contains("agyUsage") && !refreshed.stdout.contains("private-sentinel"))
     #expect(try fixture.cli(["remove", "agy", "work", "--yes"]).status == 0)
     #expect(try fixture.cli(["login", "agy", "work"]).status == 0)
     #expect(try !fixture.success(show + ["--json"]).stdout.contains("agyUsage"))
+  }
+
+  @Test func latestReportsMixedResultsAndPreservesSuccessfulWrites() throws {
+    let fixture = try CLIFixture()
+    try fixture.provider(
+      "agy",
+      script: #"""
+        case "$*" in
+          'acp --login') \#(providerAuthenticationScript(.agy)) ;;
+          'usage --json')
+            touch "$GEMINI_HOME/refresh-ran"
+            case "$GEMINI_HOME" in
+              */failed/.gemini)
+                echo 'private-sentinel' >&2
+                echo '{"error":"private-sentinel"}'
+                exit 1 ;;
+              *) echo '{"quota":{"gemini-weekly":{"remaining_fraction":0.25}},"email":"private-sentinel"}' ;;
+            esac ;;
+          *) exit 99 ;;
+        esac
+        """#)
+    try fixture.provider("claude", script: providerAuthenticationScript(.claude))
+    for (provider, profile) in [("agy", "failed"), ("agy", "healthy"), ("claude", "offline")] {
+      try #require(try fixture.cli(["login", provider, profile]).status == 0)
+    }
+    let input = fixture.root.appendingPathComponent("cached-usage.json")
+    try Data(#"{"quota":{"gemini-weekly":{"remaining_fraction":0.55}}}"#.utf8).write(to: input)
+    let handle = try FileHandle(forReadingFrom: input)
+    defer { try? handle.close() }
+    let ingest = try fixture.run(
+      ["usage", "ingest", "agy", "failed", "--domain", "cli"], input: handle)
+    #expect(ingest.status == 0)
+
+    let healthyMarker = fixture.credentials.appendingPathComponent(
+      "profiles/agy/healthy/.gemini/refresh-ran")
+    let conflicting = try fixture.run(
+      ["usage", "--latest", "--cached", "--json"], environment: fixture.providerEnvironment)
+    #expect(conflicting.status == 64 && conflicting.stdout.isEmpty)
+    #expect(!FileManager.default.fileExists(atPath: healthyMarker.path))
+
+    let latest = try fixture.run(
+      ["usage", "--latest", "--json"], environment: fixture.providerEnvironment)
+    #expect(latest.status == 1 && latest.stderr.isEmpty)
+    #expect(
+      !latest.stdout.contains("private-sentinel") && !latest.stdout.contains("registrationID"))
+    let report = try latest.json()
+    #expect(report["schemaVersion"] as? Int == 2 && report["kind"] as? String == "usage")
+    let rows = try #require(report["profiles"] as? [[String: Any]])
+    for (name, status, percent) in [
+      ("failed", "failed", 55), ("healthy", "succeeded", 25), ("offline", "unavailable", nil),
+    ] as [(String, String, Int?)] {
+      let row = try #require(
+        rows.first { $0["domain"] as? String == "cli" && $0["profile"] as? String == name })
+      let refresh = try #require(row["refresh"] as? [String: String])
+      #expect(refresh["status"] == status)
+      #expect(refresh["error"] == (status == "failed" ? "Live quota refresh failed." : nil))
+      let quota = try #require(row["quota"] as? [[String: Any]])
+      if let percent {
+        let actual = try #require(quota.first?["remainingPercent"] as? Double)
+        #expect(abs(actual - Double(percent)) < 0.00001)
+      } else {
+        #expect(quota.isEmpty)
+      }
+    }
+    #expect(FileManager.default.fileExists(atPath: healthyMarker.path))
+    let cached = try fixture.success([
+      "usage", "agy", "--domain", "cli", "--profile", "healthy", "--cached",
+    ])
+    #expect(cached.stdout.contains("25.0%"))
+    let human = try fixture.run(
+      ["usage", "agy", "--domain", "cli", "--profile", "failed", "--latest"],
+      environment: fixture.providerEnvironment)
+    #expect(
+      human.status == 1 && human.stdout.contains("Live quota refresh failed.")
+        && human.stdout.contains("55.0%"))
+    #expect(!human.stdout.contains("private-sentinel") && human.stderr.isEmpty)
   }
 
   @Test func sameNameRowsAndAmbiguousIngest() throws {
@@ -125,15 +216,17 @@ struct UsageExecutableTests {
       "codex",
       script: #"""
         for arg; do last="$arg"; done
-        if test "$last" = login; then echo auth > "$CODEX_HOME/auth"; exit 0; fi
+        if test "$last" = login; then \#(providerAuthenticationScript(.codex)); exit 0; fi
         read -r request
         echo '{"id":1,"error":{"message":"token_expired private-sentinel"}}'
         """#)
     try #require(try fixture.cli(["login", "codex", "work"]).status == 0)
     let failure = try fixture.run(
-      ["usage", "refresh", "codex", "work", "--json"],
+      ["usage", "codex", "--profile", "work", "--latest", "--json"],
       environment: fixture.providerEnvironment)
-    #expect(failure.status == 1 && failure.stdout.isEmpty)
-    #expect(failure.stderr.contains("expired") && !failure.stderr.contains("private-sentinel"))
+    #expect(failure.status == 1 && failure.stderr.isEmpty)
+    #expect(
+      failure.stdout.contains("Live quota refresh failed.")
+        && !failure.stdout.contains("private-sentinel"))
   }
 }

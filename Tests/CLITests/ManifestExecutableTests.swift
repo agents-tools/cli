@@ -4,6 +4,23 @@ import Foundation
 import Testing
 
 struct ManifestExecutableTests {
+  @Test func humanSummaryShowsLocalIntent() throws {
+    let fixture = try CLIFixture()
+    try fixture.writeManifest(
+      """
+      version: 1
+      sources:
+        rules: {url: 'https://example.invalid/team/rules.git'}
+      components:
+        - {kind: skills, source: rules}
+      """)
+    let result = try fixture.success(["manifest"])
+    #expect(result.stdout.contains(fixture.state("agents.yaml").path))
+    #expect(result.stdout.contains("Sources (1)") && result.stdout.contains("rules"))
+    #expect(result.stdout.contains("https://example.invalid/team/rules.git"))
+    #expect(result.stdout.contains("Components (1)") && result.stdout.contains("skills  1"))
+  }
+
   @Test(arguments: ["project", "user"])
   func dumpPrintsProducerBytesAndSymbolicValues(_ scope: String) throws {
     let fixture = try CLIFixture()
@@ -47,10 +64,10 @@ struct ManifestExecutableTests {
     let bytes = try Data(contentsOf: url)
     let before = try FileManager.default.subpathsOfDirectory(
       atPath: url.deletingLastPathComponent().path)
-    let result = try fixture.success(["manifest", "dump", "--json", "--scope", scope])
+    let result = try fixture.success(["manifest", "--json", "--scope", scope])
     #expect(Data(result.stdout.utf8) == Data(try ManifestDump(bytes: Array(bytes)).encodedJSON()))
     #expect(
-      try fixture.success(["manifest", "dump", "--json", "--scope", scope]).stdout == result.stdout)
+      try fixture.success(["manifest", "--json", "--scope", scope]).stdout == result.stdout)
     let dump = try result.json()
     #expect(
       Set(dump.keys) == [
@@ -99,7 +116,7 @@ struct ManifestExecutableTests {
     let fixture = try CLIFixture()
     try fixture.writeManifest(source)
     let before = try Data(contentsOf: fixture.state("agents.yaml"))
-    let result = try fixture.run(["manifest", "dump", "--json"])
+    let result = try fixture.run(["manifest", "--json"])
     #expect(result.status == 1 && result.stdout.isEmpty)
     #expect(result.stderr.contains("agents.yaml:") && result.stderr.contains("[\(code)]"))
     #expect(result.stderr.hasSuffix("\n  Fix the reported agents.yaml diagnostics and retry.\n"))
@@ -114,7 +131,7 @@ struct ManifestExecutableTests {
   @Test(arguments: ["project", "user"])
   func missingManifestDoesNotCreateState(_ scope: String) throws {
     let fixture = try CLIFixture()
-    let result = try fixture.run(["manifest", "dump", "--json", "--scope", scope])
+    let result = try fixture.run(["manifest", "--json", "--scope", scope])
     #expect(result.status == 1 && result.stdout.isEmpty)
     #expect(
       result.stderr.contains("Not found: declaration at")
@@ -123,9 +140,9 @@ struct ManifestExecutableTests {
   }
 
   @Test(arguments: [
-    ["manifest", "dump"], ["manifest", "dump", "--scope", "global", "--json"],
-    ["manifest", "dump", "--json", "--path", "other"], ["manifest", "dump", "other", "--json"],
-    ["manifest", "dump", "--json", "--apply"], ["manifest", "unknown", "--help"],
+    ["manifest", "dump"], ["manifest", "--scope", "global", "--json"],
+    ["manifest", "--json", "--path", "other"], ["manifest", "dump", "other", "--json"],
+    ["manifest", "--json", "--apply"], ["manifest", "unknown", "--help"],
   ])
   func usageErrors(_ arguments: [String]) throws {
     let fixture = try CLIFixture()
@@ -135,11 +152,11 @@ struct ManifestExecutableTests {
     #expect(!FileManager.default.fileExists(atPath: fixture.state("").path))
   }
 
-  @Test(arguments: [[], ["manifest"], ["manifest", "dump"]])
+  @Test(arguments: [[], ["manifest"]])
   func help(_ command: [String]) throws {
     let fixture = try CLIFixture()
     let result = try fixture.success(command + ["--help"])
-    let option = command.isEmpty ? "manifest" : command == ["manifest"] ? "dump" : "--json"
+    let option = command.isEmpty ? "manifest" : "--json"
     #expect(result.stdout.contains(option))
     #expect(!FileManager.default.fileExists(atPath: fixture.state("").path))
   }
@@ -153,7 +170,7 @@ struct ManifestExecutableTests {
       try fixture.success(["watch", "add", fixture.source.path, "--scope", scope])
     } else {
       try fixture.success([
-        "skills", "add", fixture.source.path, "--agent", "codex", "--scope", scope,
+        "skill", "add", fixture.source.path, "--agent", "codex", "--scope", scope,
       ])
     }
     try FileManager.default.removeItem(at: fixture.state("agents.yaml", scope: scope))
@@ -163,7 +180,7 @@ struct ManifestExecutableTests {
       atPath: fixture.state("", scope: scope).path
     ).sorted()
     for command in [
-      ["manifest", "dump"], ["skills", "list"], ["instructions", "list"], ["watch"], ["update"],
+      ["manifest"], ["skill", "list"], ["instruction", "list"], ["watch"], ["update"],
     ] {
       let result = try fixture.run(command + ["--json", "--scope", scope])
       #expect(result.status == 1 && result.stdout.isEmpty)
@@ -193,7 +210,7 @@ struct ManifestExecutableTests {
         atPath: fixture.state("", scope: scope).path
       ).sorted()
       for command in [
-        ["manifest", "dump"], ["skills", "list"], ["instructions", "list"], ["watch"], ["update"],
+        ["manifest"], ["skill", "list"], ["instruction", "list"], ["watch"], ["update"],
       ] {
         let result = try fixture.run(command + ["--json", "--scope", scope])
         #expect(result.status == 1 && result.stdout.isEmpty)
@@ -238,9 +255,9 @@ struct ManifestExecutableTests {
     try fixture.writeManifest(manifest, scope: scope)
     let options = ["--scope", scope]
     for command in [
-      ["skills", "add", "rules", "demo"], ["instructions", "add", "rules"],
+      ["skill", "add", "rules", "demo"], ["instruction", "add", "rules"],
       ["watch", "add", "rules"],
-      ["instructions", "update", "--agent", "codex", "--apply"],
+      ["instruction", "update", "--agent", "codex", "--apply"],
       ["watch", "seen", "rules"], ["watch", "remove", "rules"],
     ] {
       try fixture.success(command + options)
@@ -257,16 +274,16 @@ struct ManifestExecutableTests {
     }
     let before = try files.map { try Data(contentsOf: $0) }
     for command in [
-      ["update", "--apply"], ["install", "--json"], ["instructions", "update", "--apply"],
+      ["update", "--apply"], ["install", "--json"], ["instruction", "update", "--apply"],
     ] {
       try fixture.success(command + options)
       #expect(try files.map { try Data(contentsOf: $0) } == before)
     }
-    let absent = try fixture.run(["skills", "remove", "absent"] + options)
+    let absent = try fixture.run(["skill", "remove", "absent"] + options)
     #expect(absent.status == 1 && absent.stdout.isEmpty)
     #expect(try files.map { try Data(contentsOf: $0) } == before)
     for command in [
-      ["skills", "remove", "demo"], ["instructions", "remove", "canonical-artifacts"],
+      ["skill", "remove", "demo"], ["instruction", "remove", "canonical-artifacts"],
     ] {
       try fixture.success(command + options)
       let text = try String(
@@ -293,7 +310,7 @@ struct ManifestExecutableTests {
     #expect(
       checks.allSatisfy { ($0["message"] as? String)?.contains("owner action is required") == true }
     )
-    let dump = try fixture.run(["manifest", "dump", "--json", "--scope", scope])
+    let dump = try fixture.run(["manifest", "--json", "--scope", scope])
     #expect(dump.status == 1 && dump.stdout.isEmpty)
     #expect(
       dump.stderr.contains("Inspect the retained locations")

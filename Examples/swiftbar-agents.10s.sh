@@ -16,7 +16,7 @@ printf '%s\n' "$status" "$usage" | jq -sr --arg agents "$agents" '
     elif .remainingAmount != null then "\(.remainingAmount) \(.remainingUnit // "")"
     else "—" end;
   def identity: [.domain, .provider, .profile] | join(":");
-  if length != 2 or any(.[]; .schemaVersion != 1)
+  if length != 2 or any(.[]; .schemaVersion != 2)
     or .[0].kind != "credentialStatus" or .[1].kind != "usage"
   then error("Unsupported schema") else . end
   | .[0] as $status
@@ -29,14 +29,11 @@ printf '%s\n' "$status" "$usage" | jq -sr --arg agents "$agents" '
       | ($domain | ascii_upcase),
         (if (.profiles | length) == 0 then "--No profiles" else empty end),
         (.profiles[] | .domain = $domain | $usage[identity] as $row
-          | "--\(.provider) · \(.profile) · \(if .active then "active" elif .activeLease then "busy" elif .remainingCooldownSeconds > 0 then "cooling" elif .available then "available" else "unavailable" end)",
+          | "--\(.provider) · \(.profile) · \(if .active then "active" elif .activeLease then "busy" elif .available then "available" else "unavailable" end)",
             (if ($row.quota | length) == 0 then "----Quota unknown" else
               ($row.quota[] | "----\(.label) · \(remaining) left · \(.freshness)\(if .disabled then " · disabled" else "" end)\(if .resetsAt then " · resets " + .resetsAt else "" end)") end),
-            (if .remainingCooldownSeconds > 0 then
-              "----Clear cooldown (\(.remainingCooldownSeconds)s)" + action(["credentials", "cli", "clear-cooldown", .provider, .profile])
-             else empty end),
             (if .domain == "cli" and $row.capabilities.officialRefresh and .ready and (.activeLease | not) then
-              "----Refresh quota" + action(["usage", "refresh", .provider, .profile])
+              "----Refresh quota" + action(["usage", .provider, "--domain", "cli", "--profile", .profile, "--latest"])
              else empty end),
             (if .domain == "app" and .available and (.active | not) then
               "----Use login for app and bare CLI" + action(["credentials", "app", "use", .provider, .profile])

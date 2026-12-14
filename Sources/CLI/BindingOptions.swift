@@ -13,6 +13,12 @@ struct BindingOptions: ParsableArguments {
 
   func validate() throws { _ = try provider() }
 
+  func validateDeployment(lockOnly: Bool) throws {
+    if lockOnly && !binding.isEmpty {
+      throw ValidationError("--binding applies during deployment")
+    }
+  }
+
   func provider() throws -> EnvironmentBindings {
     try EnvironmentBindings(variables: Self.mappings(binding, option: "--binding"))
   }

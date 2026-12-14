@@ -6,50 +6,69 @@ import Foundation
 struct UsageCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "usage", abstract: "Read offline usage, refresh quota or ingest a status line.",
-    subcommands: [Show.self, Refresh.self, Ingest.self], defaultSubcommand: Show.self)
-
-  struct Domain: ExpressibleByArgument {
-    let value: CredentialDomain
-    static let allValueStrings = CredentialDomain.allCases.map(\.rawValue)
-    init?(argument: String) {
-      guard let domain = CredentialDomain(rawValue: argument) else { return nil }
-      value = domain
-    }
-  }
+    subcommands: [Show.self, Ingest.self], defaultSubcommand: Show.self)
 
   struct Show: ParsableCommand {
     static let configuration = CommandConfiguration(
-      commandName: "show", abstract: "Read local usage and quota offline.")
+      commandName: "show",
+      abstract: "Report usage and quota, optionally refreshing eligible CLI profiles.")
     @Argument var provider: ProviderArgument?
     @Option(help: "Limit the report to this profile.") var profile: String?
-    @Option(help: "Limit the report to one credential domain.") var domain: Domain?
+    @Option(help: "Limit the report to one credential domain.") var domain:
+      CredentialDomainArgument?
     @Flag(help: "Read persisted observations only. Skip session files.") var cached = false
+    @Flag(help: "Refresh quota for matching CLI profiles with official provider support.")
+    var latest = false
     @OptionGroup var output: AccountOutput
+
+    func validate() throws {
+      if cached && latest { throw ValidationError("Choose either --cached or --latest") }
+      if let profile, !ProviderID.isValidProfileName(profile) {
+        throw CredentialError.invalidProfileName
+      }
+    }
 
     func run() throws {
       let usage = try UsageOperations(credentials: CLIAccounts.operations())
-      let rows =
-        try cached
-        ? usage.cachedReport(provider: provider?.id, profile: profile, domain: domain?.value)
-        : usage.report(provider: provider?.id, profile: profile, domain: domain?.value)
-      try UsageReport(rows).render(json: output.json)
+      let provider = provider?.id
+      let domain = domain?.value
+      if cached {
+        let rows = try usage.cachedReport(provider: provider, profile: profile, domain: domain)
+        return try UsageReport(rows).render(json: output.json)
+      }
+      let refresh = try latest ? refreshQuota(usage, provider: provider, domain: domain) : nil
+      let rows = try usage.report(provider: provider, profile: profile, domain: domain)
+      try UsageReport(rows, refresh: refresh).render(json: output.json)
+      if refresh?.values.contains(.failed) == true { throw ExitCode.failure }
     }
-  }
 
-  struct Refresh: ParsableCommand {
-    static let configuration = CommandConfiguration(
-      commandName: "refresh", abstract: "Refresh quota for an agy or codex CLI profile.")
-    @OptionGroup var target: ProfileArguments
-    @OptionGroup var output: AccountOutput
+    private func refreshQuota(
+      _ usage: UsageOperations, provider: ProviderID?, domain: CredentialDomain?
+    ) throws -> [UUID: UsageReport.Refresh.Status] {
+      let unavailable = AccountFailure("Live refresh is unavailable for the selected target.")
+      let registered: [ProfileUsageReport]
+      do {
+        registered = try usage.cachedReport(provider: provider, profile: profile, domain: domain)
+      } catch CredentialError.unknownProfile {
+        throw unavailable
+      }
+      let eligible = registered.filter { $0.domain == .cli && $0.capabilities.officialRefresh }
+      if eligible.isEmpty && (provider != nil || profile != nil || domain != nil) {
+        throw unavailable
+      }
 
-    func run() throws {
-      let provider = target.provider.id
-      try UsageOperations(credentials: CLIAccounts.operations()).refresh(
-        provider: provider, profile: target.profile)
-      try AccountAction(
-        "refresh", domain: .cli, provider: provider,
-        profile: target.profile, kind: "usageAction"
-      ).render(json: output.json)
+      var outcomes: [UUID: UsageReport.Refresh.Status] = [:]
+      for row in eligible {
+        do {
+          try usage.refresh(
+            provider: row.provider, profile: row.profile, expectedRegistrationID: row.registrationID
+          )
+          outcomes[row.registrationID] = .succeeded
+        } catch {
+          outcomes[row.registrationID] = .failed
+        }
+      }
+      return outcomes
     }
   }
 
@@ -58,7 +77,8 @@ struct UsageCommand: ParsableCommand {
       commandName: "ingest",
       abstract: "Read up to 256 KiB of agy or claude status line JSON from stdin.")
     @OptionGroup var target: ProfileArguments
-    @Option(help: "Required if both domains contain this profile.") var domain: Domain?
+    @Option(help: "Required if both domains contain this profile.") var domain:
+      CredentialDomainArgument?
     @OptionGroup var output: AccountOutput
 
     func run() throws {

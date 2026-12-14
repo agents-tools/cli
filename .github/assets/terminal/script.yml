@@ -27,8 +27,8 @@ steps:
   - run: 'git init --quiet --initial-branch=main && git add . && git commit --quiet -m "docs: add team guidance"'
     cwd: ~/team-rules
     show: false
-  - run: agents skills add ~/team-rules pdf
-  - run: agents instructions add ~/team-rules code-review commits
+  - run: agents skill add ~/team-rules pdf
+  - run: agents instruction add ~/team-rules code-review commits
   - run: agents watch add ~/team-rules
   - write: ~/team-rules/instructions/code-review.md
     content: |

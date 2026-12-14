@@ -43,11 +43,7 @@
     "outcome": {
       "const": "success"
     },
-    "cooldownUntil": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "shims": {
+    "aliases": {
       "type": "array",
       "items": {
         "type": "string"
@@ -69,7 +65,6 @@
         "action": {
           "enum": [
             "login",
-            "clear-cooldown",
             "remove",
             "save",
             "use"
@@ -80,24 +75,6 @@
         "domain",
         "provider",
         "profile"
-      ]
-    },
-    {
-      "properties": {
-        "kind": {
-          "const": "credentialAction"
-        },
-        "action": {
-          "enum": [
-            "cooldown"
-          ]
-        }
-      },
-      "required": [
-        "domain",
-        "provider",
-        "profile",
-        "cooldownUntil"
       ]
     },
     {
@@ -123,31 +100,12 @@
           "const": "credentialAction"
         },
         "action": {
-          "enum": [
-            "shim sync"
-          ]
+          "const": "alias sync"
         }
       },
       "required": [
         "domain",
-        "shims"
-      ]
-    },
-    {
-      "properties": {
-        "kind": {
-          "const": "usageAction"
-        },
-        "action": {
-          "enum": [
-            "refresh"
-          ]
-        }
-      },
-      "required": [
-        "domain",
-        "provider",
-        "profile"
+        "aliases"
       ]
     },
     {

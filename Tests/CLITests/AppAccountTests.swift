@@ -50,7 +50,7 @@ private final class FakeAppAccounts: AppAccountBackend {
 struct AppAccountTests {
   @Test func appDispatchAndIndependentRemoval() throws {
     let fixture = try CLIFixture()
-    try fixture.provider("agy", script: #"echo auth > "$GEMINI_HOME/auth""#)
+    try fixture.provider("agy", script: providerAuthenticationScript(.agy))
     try #require(try fixture.cli(["login", "agy", "work"]).status == 0)
     let state = fixture.credentials.appendingPathComponent("state.json")
     let before = try Data(contentsOf: state)
@@ -67,7 +67,7 @@ struct AppAccountTests {
         for args in [
           ["save", "agy", "work", "--force", "--hint", "private-sentinel"],
           ["use", "agy", "work", "--reload"], ["rollback", "agy", "--reload"],
-          ["restore", "agy", "--reload"], ["list", "agy"], ["status", "agy"],
+          ["restore", "agy", "--reload"],
           ["remove", "agy", "work", "--yes"],
         ] {
           var command = try Agents.parseAsRoot(["credentials", "app"] + args)
@@ -96,18 +96,19 @@ struct AppAccountTests {
         var doctor = try Agents.parseAsRoot(["credentials", "doctor", "agy"])
         #expect(throws: ExitCode.failure) { try doctor.run() }
         #expect(!FileManager.default.fileExists(atPath: fixture.credentials.path))
-        try fixture.provider("agy", script: #"echo private-sentinel > "$GEMINI_HOME/auth""#)
+        try fixture.provider("agy", script: providerAuthenticationScript(.agy))
         try #require(try fixture.cli(["login", "agy", "work"]).status == 0)
         let state = fixture.credentials.appendingPathComponent("state.json")
         let before = try Data(contentsOf: state)
-        for verb in ["list", "status"] {
-          var command = try Agents.parseAsRoot(["credentials", verb, "agy"])
-          try command.run()
+        for domain in [nil, "cli", "app"] as [String?] {
+          let arguments =
+            ["credentials", "status", "agy"] + (domain.map { ["--domain", $0] } ?? [])
+          let command = try #require(
+            try Agents.parseAsRoot(arguments) as? CredentialsCommand.Status)
+          let report = try command.report()
+          #expect(report.app?.profiles.map(\.profile) == (domain == "cli" ? nil : ["work"]))
+          #expect(report.cli?.profiles.map(\.profile) == (domain == "app" ? nil : ["work"]))
         }
-        let query = try CredentialsCommand.Query.parse(["agy"])
-        let report = try query.report(nil, status: true)
-        #expect(report.app?.profiles.map(\.profile) == ["work"])
-        #expect(report.cli?.profiles.map(\.profile) == ["work"])
         try doctor.run()
         let checks = CredentialDoctorReport(app: [], cli: operations.doctor(provider: .agy))
         #expect(checks.ok && checks.cli.checks.allSatisfy { $0.status == "ok" })
@@ -131,7 +132,7 @@ struct AppAccountTests {
   #if os(Linux)
     @Test func unsupportedAppAndPortableOverview() throws {
       let fixture = try CLIFixture()
-      let failure = try fixture.run(["credentials", "app", "list", "--json"])
+      let failure = try fixture.run(["credentials", "status", "--domain", "app", "--json"])
       #expect(failure.status == 1 && failure.stderr.contains("unsupported"))
       let status = try fixture.success(["credentials", "status", "--json"]).json()
       #expect((status["app"] as? [String: Any])?["supported"] as? Bool == false)
