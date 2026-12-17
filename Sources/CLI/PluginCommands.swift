@@ -311,7 +311,7 @@ private struct HostPluginFormatting {
       : "Removed \(agents) from declaration '\(name)' in agents.yaml"
     if report.cleanup == "unmanage" {
       Terminal.write(
-        "\(action); host plugin unchanged. Use --disable or --uninstall to also update host state.\n"
+        "\(action); host plugin unchanged. Pass --disable or --uninstall when removing to also update host state.\n"
       )
     } else {
       Terminal.write("\(action).\n")
@@ -380,6 +380,7 @@ extension HostPluginItem {
 
 extension HostPluginSyncReport.ConfigurationChange {
   fileprivate func summary(paths: HumanPaths) -> String {
+    if before == nil, case .remove = after { return "remove" }
     if case .appendPath(let path) = after { return "append \(paths.path(path))" }
     return
       "\((before ?? .remove).description) → \(after.description)"

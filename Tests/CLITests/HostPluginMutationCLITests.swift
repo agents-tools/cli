@@ -160,11 +160,12 @@ struct HostPluginMutationCLITests {
     let removed = try fixture.success(["plugin", "remove", "review@work"]).stdout
     #expect(
       removed
-        == "Removed declaration 'review' from agents.yaml; host plugin unchanged. Use --disable or --uninstall to also update host state.\n"
+        == "Removed declaration 'review' from agents.yaml; host plugin unchanged. Pass --disable or --uninstall when removing to also update host state.\n"
     )
   }
 
-  @Test func bundleDerivesNameAndSupportsPartialUnmanage() throws {
+  @Test(arguments: [false, true])
+  func bundleDerivesNameAndSupportsPartialUnmanage(_ json: Bool) throws {
     let fixture = try CLIFixture()
     let bundle = fixture.home.appendingPathComponent(".agents/bundles/review")
     try write(#"{"name":"review"}"#, to: bundle.appendingPathComponent("plugin.json"))
@@ -184,31 +185,38 @@ struct HostPluginMutationCLITests {
       declaration["source"] as? String == "." && declaration["path"] as? String == "bundles/review")
     #expect(declaration["agents"] as? [String] == ["cursor", "antigravity"])
 
-    let arguments = [
-      "plugin", "remove", "review", "--scope", "user", "--agent", "antigravity", "--json",
-    ]
+    let arguments = ["plugin", "remove", "review", "--scope", "user", "--agent", "antigravity"]
     let before = try snapshot(fixture)
-    let preview = try fixture.success(arguments + ["--dry-run"]).json()
+    let preview = try fixture.success(arguments + ["--dry-run", "--json"]).json()
     #expect(preview["applied"] as? Bool == false && preview["ok"] as? Bool == true)
     #expect(preview["declarationAction"] as? String == "updated")
     #expect(try snapshot(fixture) == before)
-    let removed = try fixture.success(arguments).json()
-    #expect(
-      Set(removed.keys) == [
-        "schemaVersion", "kind", "scope", "applied", "cleanup", "ok", "declarationAction",
-        "declaration", "removedAgents", "remainingDeclaration", "results",
-      ])
-    #expect(
-      removed["schemaVersion"] as? Int == 1 && removed["kind"] as? String == "hostPluginRemove")
-    #expect(removed["scope"] as? String == "user" && removed["applied"] as? Bool == true)
-    #expect(removed["ok"] as? Bool == true && removed["declarationAction"] as? String == "updated")
-    #expect(removed["cleanup"] as? String == "unmanage")
-    #expect(try results(removed).isEmpty)
-    #expect(removed["removedAgents"] as? [String] == ["antigravity"])
-    let original = try #require(removed["declaration"] as? [String: Any])
-    let remaining = try #require(removed["remainingDeclaration"] as? [String: Any])
-    #expect(original["agents"] as? [String] == ["cursor", "antigravity"])
-    #expect(remaining["agents"] as? [String] == ["cursor"])
+    let applied = try fixture.success(arguments + (json ? ["--json"] : []))
+    if json {
+      let removed = try applied.json()
+      #expect(
+        Set(removed.keys) == [
+          "schemaVersion", "kind", "scope", "applied", "cleanup", "ok", "declarationAction",
+          "declaration", "removedAgents", "remainingDeclaration", "results",
+        ])
+      #expect(
+        removed["schemaVersion"] as? Int == 1 && removed["kind"] as? String == "hostPluginRemove")
+      #expect(removed["scope"] as? String == "user" && removed["applied"] as? Bool == true)
+      #expect(
+        removed["ok"] as? Bool == true && removed["declarationAction"] as? String == "updated")
+      #expect(removed["cleanup"] as? String == "unmanage")
+      #expect(try results(removed).isEmpty)
+      #expect(removed["removedAgents"] as? [String] == ["antigravity"])
+      let original = try #require(removed["declaration"] as? [String: Any])
+      let remaining = try #require(removed["remainingDeclaration"] as? [String: Any])
+      #expect(original["agents"] as? [String] == ["cursor", "antigravity"])
+      #expect(remaining["agents"] as? [String] == ["cursor"])
+    } else {
+      #expect(
+        applied.stdout
+          == "Removed antigravity from declaration 'review' in agents.yaml; host plugin unchanged. Pass --disable or --uninstall when removing to also update host state.\n"
+      )
+    }
     let final = try fixture.success(["plugin", "remove", "review", "--scope", "user", "--json"])
       .json()
     #expect(
@@ -416,8 +424,19 @@ struct HostPluginMutationCLITests {
         == original.replacingOccurrences(
           of: #""work/review":{"enabled":true}"#, with: #""work/review":{"enabled":false}"#))
     try fixture.success(args)
-    let removed = try fixture.success(["plugin", "remove", "review", "--uninstall", "--json"])
-      .json()
+    let uninstall = ["plugin", "remove", "review", "--uninstall"]
+    let beforePreview = try snapshot(fixture)
+    let preview = try fixture.success(uninstall + ["--dry-run"]).stdout
+    #expect(preview.contains("  .cursor/settings.json plugins.work/review remove\n"))
+    #expect(!preview.contains("(unset) → (unset)"))
+    let previewReport = try fixture.success(uninstall + ["--dry-run", "--json"]).json()
+    let plan = try #require(try firstResult(previewReport)["preview"] as? [String: Any])
+    let changes = try #require(plan["configurationChanges"] as? [[String: Any]])
+    try #require(changes.count == 1)
+    #expect(changes[0]["key"] as? [String] == ["plugins", "work/review"])
+    #expect(changes[0]["before"] == nil && changes[0]["after"] is NSNull)
+    #expect(try snapshot(fixture) == beforePreview)
+    let removed = try fixture.success(uninstall + ["--json"]).json()
     #expect(try firstResult(removed)["outcome"] as? String == "uninstalled")
     let after = try String(contentsOf: settings, encoding: .utf8)
     #expect(!after.contains("work/review"))
@@ -432,7 +451,7 @@ struct HostPluginMutationCLITests {
     #expect(try snapshot(fixture) == before)
   }
 
-  @Test func cursorUserRefusesMissingSourceAndDisablesVerifiedCopy() throws {
+  @Test func cursorUserDisablesVerifiedCopy() throws {
     let fixture = try CLIFixture()
     let source = fixture.home.appendingPathComponent(".agents/bundle")
     let copy = fixture.home.appendingPathComponent(".cursor/plugins/local/review")
@@ -445,22 +464,6 @@ struct HostPluginMutationCLITests {
     ])
     #expect(FileManager.default.fileExists(atPath: copy.path))
     #expect(FileManager.default.fileExists(atPath: receipt.path))
-    let moved = fixture.root.appendingPathComponent("moved")
-    try FileManager.default.moveItem(at: source, to: moved)
-    let before = try snapshot(fixture)
-    let refused = try fixture.run([
-      "plugin", "remove", "review", "--scope", "user", "--uninstall", "--dry-run", "--json",
-    ])
-    #expect(refused.status == 1 && refused.stderr.isEmpty)
-    let report = try refused.json()
-    #expect(report["ok"] as? Bool == false && report["applied"] as? Bool == false)
-    let refusal = try firstResult(report)
-    #expect(refusal["outcome"] == nil && refusal["commandsRun"] as? [[String]] == [])
-    let status = try #require(refusal["status"] as? [String: Any])
-    #expect(status["drift"] as? String == "unsupported")
-    #expect((status["diagnostic"] as? String)?.contains("Restore the declared source") == true)
-    #expect(try snapshot(fixture) == before)
-    try FileManager.default.moveItem(at: moved, to: source)
     let disabled = try fixture.success([
       "plugin", "remove", "review", "--scope", "user", "--disable", "--json",
     ]).json()
@@ -468,6 +471,85 @@ struct HostPluginMutationCLITests {
     #expect(!FileManager.default.fileExists(atPath: copy.path))
     #expect(!FileManager.default.fileExists(atPath: receipt.path))
     #expect(FileManager.default.fileExists(atPath: source.path))
+  }
+
+  @Test func cursorUserMissingSourceGuidanceOnlyUnmanagesUserDeclaration() throws {
+    let fixture = try CLIFixture()
+    let name = "review's $(pick)"
+    let source = fixture.home.appendingPathComponent(".agents/bundle")
+    let copy = fixture.home.appendingPathComponent(".cursor/plugins/local/review")
+    let manifest = source.appendingPathComponent(".cursor-plugin/plugin.json")
+    try write(#"{"name":"review"}"#, to: manifest)
+    try fixture.success([
+      "plugin", "add", "--source", ".", "--path", "bundle", "--name", name, "--agent", "cursor",
+      "--scope", "user",
+    ])
+    try fixture.success([
+      "plugin", "add", "review@work", "--name", name, "--agent", "cursor", "--no-sync",
+    ])
+    let projectManifest = fixture.state("agents.yaml")
+    let projectBefore = try Data(contentsOf: projectManifest)
+    let moved = fixture.root.appendingPathComponent("moved")
+    try FileManager.default.moveItem(at: source, to: moved)
+    let before = try snapshot(fixture)
+    let uninstall = ["plugin", "remove", name, "--scope", "user", "--uninstall", "--dry-run"]
+    let refused = try fixture.run(uninstall + ["--json"])
+    #expect(refused.status == 1 && refused.stderr.isEmpty)
+    let report = try refused.json()
+    #expect(report["ok"] as? Bool == false && report["applied"] as? Bool == false)
+    let refusal = try firstResult(report)
+    #expect(refusal["outcome"] == nil && refusal["commandsRun"] as? [[String]] == [])
+    let status = try #require(refusal["status"] as? [String: Any])
+    #expect(status["drift"] as? String == "unsupported")
+    let diagnostic = try #require(status["diagnostic"] as? String)
+    #expect(diagnostic.contains("Restore the declared source"))
+    #expect(diagnostic.contains("clean up ~/.cursor/plugins/local/review manually"))
+    let command = try #require(diagnostic.components(separatedBy: "\n").last)
+    try #require(command == #"agents plugin remove --scope user 'review'\''s $(pick)'"#)
+    let human = try fixture.run(uninstall)
+    #expect(human.status == 1 && human.stdout.contains(command))
+    #expect(try snapshot(fixture) == before)
+
+    let unmanage = try fixture.process(
+      URL(fileURLWithPath: "/bin/sh"), ["-c", command], directory: fixture.project,
+      overrides: ["PATH": try fixture.executable().deletingLastPathComponent().path])
+    #expect(unmanage.status == 0 && unmanage.stderr.isEmpty)
+    #expect(try fixture.declaration(scope: "user").components.isEmpty)
+    #expect(try Data(contentsOf: projectManifest) == projectBefore)
+    #expect(FileManager.default.fileExists(atPath: copy.path))
+  }
+
+  @Test func cursorUserUninstallRefusesUnownedCopyAndOffersQuotedUnmanage() throws {
+    let fixture = try CLIFixture()
+    let name = "-review's tools"
+    let source = fixture.home.appendingPathComponent(".agents/bundle/.cursor-plugin/plugin.json")
+    let file = fixture.home.appendingPathComponent(".cursor/plugins/local/review/unowned")
+    try write(#"{"name":"review"}"#, to: source)
+    try fixture.success([
+      "plugin", "add", "--source", ".", "--path", "bundle", "--name=\(name)", "--agent", "cursor",
+      "--scope", "user", "--no-sync",
+    ])
+    try write("untouched", to: file)
+    let manifest = fixture.state("agents.yaml", scope: "user")
+    let before = try Data(contentsOf: manifest)
+    let uninstall = ["plugin", "remove", "--scope", "user", "--uninstall", "--", name]
+    let refused = try fixture.run(
+      ["plugin", "remove", "--scope", "user", "--uninstall", "--json", "--", name])
+    #expect(refused.status == 1 && refused.stderr.isEmpty)
+    let report = try refused.json()
+    #expect(report["ok"] as? Bool == false && report["declarationAction"] as? String == "unchanged")
+    let result = try firstResult(report)
+    #expect(result["outcome"] as? String == "unsupported")
+    let diagnostic = try #require(result["diagnostic"] as? String)
+    #expect(diagnostic.contains("A different Cursor plugin"))
+    let command = #"agents plugin remove --scope user -- '-review'\''s tools'"#
+    #expect(diagnostic.hasSuffix("\n" + command))
+    #expect(!diagnostic.contains(".cursor/plugins/local") && !diagnostic.contains("manually"))
+    let human = try fixture.run(uninstall)
+    #expect(human.status == 1 && human.stdout.contains(command))
+    #expect(!human.stdout.contains(".cursor/plugins/local"))
+    #expect(try Data(contentsOf: manifest) == before)
+    #expect(try String(contentsOf: file, encoding: .utf8) == "untouched")
   }
 
   @Test func antigravityProjectMaterializesAndRemovesExternalBundle() throws {

@@ -48,6 +48,11 @@ final class CLIFixture {
     _ arguments: [String], directory: URL? = nil, environment overrides: [String: String] = [:],
     input: FileHandle = .nullDevice
   ) throws -> CLIResult {
+    try process(
+      executable(), arguments, directory: directory ?? project, overrides: overrides, input: input)
+  }
+
+  func executable() throws -> URL {
     let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
       .deletingLastPathComponent().deletingLastPathComponent()
     // SwiftPM builds the executable dependency for the active test configuration.
@@ -61,10 +66,8 @@ final class CLIFixture {
         .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("agents"),
       package.appendingPathComponent(".build/debug/agents"),
     ]
-    let executable = try #require(
+    return try #require(
       candidates.first { FileManager.default.isExecutableFile(atPath: $0.path) })
-    return try process(
-      executable, arguments, directory: directory ?? project, overrides: overrides, input: input)
   }
 
   @discardableResult

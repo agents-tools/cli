@@ -527,22 +527,35 @@ intact. Use repeatable `--agent` to remove only some hosts from a multi-host
 bundle. Partial removal reports `updated` and keeps the remaining hosts in
 the declaration. Removing all hosts reports `removed`.
 
-Use `--disable` to disable the selected managed plugins or `--uninstall` to
-remove their managed installations or scoped settings. Both apply cleanup
-before committing the declaration edit. When cleanup fails or the declaration
-changes concurrently, the command reports the completed host results and
-leaves the declaration in place. Rerun the same remove command to retry.
+Pass `--disable` with `plugin remove` to disable the selected managed plugins
+or `--uninstall` to remove their managed installations or scoped settings. Both
+apply cleanup before committing the declaration edit. When cleanup fails or
+the declaration changes concurrently, the command reports the completed host
+results and leaves the declaration in place. Rerun the same remove command to retry.
 Project cleanup can remove a project registration or a managed
 project copy while leaving a user installation intact.
 
 On Claude Code, `--uninstall` passes `--keep-data` to preserve the plugin
 data directory. Claude Code may still clear stored plugin options and secrets
-when uninstalling the last installation across scopes. On Cursor in user scope,
-`--disable` removes the verified managed local bundle copy. If Cursor user
-`--uninstall` cannot verify the declared source against the ownership receipt,
-restore the source and retry, or run
-`agents plugin remove <name> --scope user` to unmanage it and clean up
-`~/.cursor/plugins/local/<id>` manually.
+when uninstalling the last installation across scopes.
+
+On Cursor in user scope, `--disable` removes the verified managed local bundle
+copy. If `--uninstall` refuses because the source is missing or the copy has
+drifted, its diagnostic can offer manual cleanup of
+`~/.cursor/plugins/local/<id>` only when the ownership receipt still identifies
+that directory. You can restore the declared source and retry, or unmanage the
+user declaration and clean up the receipt-owned copy manually. For an unowned
+directory, the diagnostic offers unmanage and leaves the directory in place.
+
+Use the scope and shell quoting shown in the diagnostic when unmanaging.
+For a declaration named `review's tools`, it prints the following command.
+
+```sh
+agents plugin remove --scope user 'review'\''s tools'
+```
+
+The command includes `--` before a name that begins with a hyphen. It removes
+the user declaration and preserves any project declaration with the same name.
 
 Use `--dry-run` on add or remove to preview changes without writing files,
 creating directories, or running host commands. A removal preview that
