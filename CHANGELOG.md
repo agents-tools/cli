@@ -6,6 +6,21 @@ publication follows the [release checklist](Documentation/Reference/Release.md).
 
 ## Unreleased
 
+## 0.3.9
+
+### Added
+
+- Add `agents plugin add` and `agents plugin remove` to manage declarative
+  `hostPlugin` entries in `agents.yaml` for marketplace and bundle plugins,
+  applying directly by default with `--dry-run` previews, optional `--no-sync`
+  on add and default unmanage or ownership-checked `--disable` / `--uninstall`
+  cleanup on remove.
+- Add JSON output kinds `plugin.add` and `plugin.remove`.
+
+### Changed
+
+- Update the `agents-tools/agents-core` dependency to `"0.4.0"..<"0.5.0"`.
+
 ## 0.3.8
 
 ### Changed
