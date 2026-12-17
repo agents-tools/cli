@@ -25,14 +25,7 @@ struct HostPluginSyncReport: Encodable {
     self.scope = scope.rawValue
     self.applied = applied
     self.results = results.map(Result.init)
-    ok =
-      !applied
-      || results.allSatisfy { result in
-        switch result.outcome {
-        case .installed, .updated, .enabled, .disabled, .unchanged: true
-        case .unsupported, .cliUnavailable, .authRequired, .timeout, .failed, nil: false
-        }
-      }
+    ok = !applied || results.allSatisfy { $0.outcome?.isSuccess == true }
   }
 
   struct Result: Encodable {
@@ -125,6 +118,93 @@ struct HostPluginSyncReport: Encodable {
       case .strings(let values): try container.encode(values)
       }
     }
+  }
+}
+
+struct HostPluginDeclarationReport: Encodable {
+  enum Kind: String, Encodable { case marketplace, bundle }
+
+  let name: String
+  let kind: Kind
+  let pluginId: String?
+  let marketplace: String?
+  let source: String?
+  let path: String?
+  let agents: [String]
+  let enabled: Bool
+  let claudeScope: String?
+
+  init(_ declaration: HostPluginDeclaration) {
+    name = declaration.name
+    agents = declaration.agents.map(\.rawValue)
+    enabled = declaration.enabled
+    claudeScope = declaration.claudeScope?.rawValue
+    switch declaration.selector {
+    case .marketplace(let id, let location):
+      kind = .marketplace
+      pluginId = id
+      marketplace = location
+      source = nil
+      path = nil
+    case .bundle(let alias, let subpath):
+      kind = .bundle
+      pluginId = nil
+      marketplace = nil
+      source = alias
+      path = subpath
+    }
+  }
+}
+
+struct HostPluginAddReport: Encodable {
+  let schemaVersion = 1
+  let kind = "hostPluginAdd"
+  let scope: String
+  let applied: Bool
+  let synced: Bool
+  let ok: Bool
+  let declarationAction: String
+  let declaration: HostPluginDeclarationReport
+  let results: [HostPluginSyncReport.Result]
+  let diagnostic: String?
+
+  init(scope: InstallScope, result: HostPluginAddResult) {
+    self.scope = scope.rawValue
+    applied = result.applied
+    synced = result.synced
+    ok = result.ok
+    declarationAction = result.declarationAction.rawValue
+    declaration = HostPluginDeclarationReport(result.declaration)
+    results = result.syncResults.map(HostPluginSyncReport.Result.init)
+    diagnostic = result.diagnostic
+  }
+}
+
+struct HostPluginRemoveReport: Encodable {
+  let schemaVersion = 1
+  let kind = "hostPluginRemove"
+  let scope: String
+  let applied: Bool
+  let cleanup: String
+  let ok: Bool
+  let declarationAction: String
+  let declaration: HostPluginDeclarationReport
+  let removedAgents: [String]
+  let remainingDeclaration: HostPluginDeclarationReport?
+  let results: [HostPluginSyncReport.Result]
+  let diagnostic: String?
+
+  init(scope: InstallScope, result: HostPluginRemoveResult) {
+    self.scope = scope.rawValue
+    applied = result.applied
+    cleanup = result.cleanup.rawValue
+    ok = result.ok
+    declarationAction = result.declarationAction.rawValue
+    declaration = HostPluginDeclarationReport(result.declaration)
+    removedAgents = result.removedAgents.map(\.rawValue)
+    remainingDeclaration = result.remainingDeclaration.map(HostPluginDeclarationReport.init)
+    results = result.hostResults.map(HostPluginSyncReport.Result.init)
+    diagnostic = result.diagnostic
   }
 }
 

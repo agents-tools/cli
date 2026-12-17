@@ -62,6 +62,8 @@ agents mcp show <server> [--server-version <version>] [--registry <url>] [--toke
 agents mcp add <server> --name <name> --agent <client>… [--choice <number>] [--server-version <version>] [--registry <url>] [--token-env <variable>] [--input INPUT=ENV_VAR] [--package-command <command>] [--scope project|user] [--apply | --json] [component write options]
 agents mcp test <name> [--kind mcpServer] [--identity <id>] [--occurrence <id>] [--binding NAME=ENV_VAR] [--json] [--scope project|user]
 agents plugin list [--scope project|user] [--agent <agent>…] [--declared-only] [--json]
+agents plugin add (<pluginId> | --source <alias|.> --path <path>) --agent <agent>… [--name <name>] [--marketplace <location>] [--claude-scope user|project|local] [--disabled] [--scope project|user] [--no-sync] [--dry-run] [--json]
+agents plugin remove <name|pluginId> [--agent <agent>…] [--disable | --uninstall] [--scope project|user] [--dry-run] [--json]
 agents plugin sync [--scope project|user] [--agent <agent>…] [--apply] [--json]
 agents component list [<source> --group <group> [--alias <alias>] [--path <dir>] [requirement options]] [--json] [--scope project|user]
 agents component add-group <source> --group <group> [--alias <alias>] [--path <dir>] [requirement options] [--scope project|user] [component write options]
@@ -152,6 +154,7 @@ agents usage ingest <provider> <profile> [--domain cli|app] [--json]
 | `--scope project\|user` | Where state lives: project (./.agent) or user (~/.agents). Default: project. | Commands with a scope option. Lifecycle trust commands use the current project or the user trust store. |
 | `--agent <agent>` | Agent to install for: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: the agents already recorded for this skill or source, else the declaration's agents, else codex and claude-code. | `skill add` |
 | `--agent <agent>` | Limit to this agent: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: all recipients. | `skill list`, `skill remove`, `plugin list`, `plugin sync`, `doctor` |
+| `--agent <agent>` | Select `codex`, `claude-code`, `cursor`, or `antigravity`. Add requires one host for marketplace plugins and one or more for bundles. Remove defaults to all hosts in the declaration. | `plugin add`, `plugin remove` |
 | `--agent <agent>` | Select instruction recipients. `add` can select Antigravity rules for specific sections. `remove` and `update` set the scope's instruction recipient list. Repeat for several. | `instruction add`, `instruction remove`, `instruction update` |
 | `--path <subdir>` | Search this subdirectory of the source. | Both kinds' `add` and `list <source>`, `watch add` |
 | `--full-depth` | Discover recursively beyond conventional skill directories | `skill add`, `skill list <source>` |
@@ -159,8 +162,11 @@ agents usage ingest <provider> <profile> [--domain cli|app] [--json]
 | `--root <dir>…` | Audit or map these project directories read-only. Repeat for several. | `doctor`, `instruction export` |
 | `--replace` | Take over target files that agents did not generate. | `instruction add`, `instruction update --apply` |
 | `--declared-only` | Show only host plugins declared in the selected scope. | `plugin list` |
+| `--dry-run` | Preview the declaration and any host changes without writing files or running host commands. | `plugin add`, `plugin remove` |
+| `--no-sync` | Write the declaration without synchronizing host state. Combine with `--dry-run` to preview only the declaration. | `plugin add` |
+| `--disable`, `--uninstall` | Apply the selected host cleanup before changing the declaration. Choose at most one. | `plugin remove` |
 | `--apply` | Synchronize declared host plugins and verify the resulting state. | `plugin sync` |
-| `--json` | Emit a versioned JSON report on stdout | Both kinds' `list`, `install`, `doctor`, all update previews, `plugin list`, `plugin sync`, `instruction export`, `watch status`, `watch diff`, and `manifest`. |
+| `--json` | Emit a versioned JSON report on stdout | Both kinds' `list`, `install`, `doctor`, all update previews, all `plugin` subcommands, `instruction export`, `watch status`, `watch diff`, and `manifest`. |
 
 Skill and instruction recipients are `codex`, `claude-code`, `cursor`,
 `gemini-cli`, `opencode`, and `antigravity`. ChatGPT is a named render target.
@@ -485,18 +491,75 @@ Completion lines identify the component and target after a successful apply.
 
 ## Host Plugins
 
-Add a `kind: hostPlugin` component to the selected scope's `agents.yaml` with a
-name and either a `pluginId` (with exactly one explicit recipient in `agents`)
-or one bundle selected by `source` and `path` (with one or more explicit
-recipients in `agents`). Set `enabled: false` to request disabled state; the
-default is enabled. Core supports Codex, Claude Code, Antigravity, and Cursor.
-Claude Code defaults to the selected agents scope, with an optional
-`claudeScope` of `user`, `project`, or `local`.
-
 `plugin list` reads local host records for the selected scope and reports
 declared desired state, observed installation and enablement, locations and
 drift. It includes unmanaged host entries by default. Use `--declared-only`
 to show only declared entries.
+
+`plugin add` writes a `kind: hostPlugin` component to the selected scope's
+`agents.yaml` and synchronizes only that declaration. Give a marketplace
+plugin ID with one `--agent`, or select a bundle with `--source` (a declared
+source alias or `.` for the scope root) and `--path` (relative to the source
+discovery root). A bundle can target several hosts. `--marketplace` is available
+for Codex and Claude Code marketplace IDs. `--disabled` declares
+`enabled: false`. By default, the plugin is declared enabled. Claude Code uses
+the selected scope unless you set `--claude-scope`. Use `user` in user scope and
+`project` or `local` in project scope.
+
+The declaration name defaults to the marketplace ID before the first `@`, or
+the last segment of the bundle path. For a bundle at `--path .`, the default
+is the declared source alias. Provide `--name` when both `--source` and
+`--path` are `.`. For Cursor project Git bundles, the declaration name is
+also the Cursor plugin ID.
+
+An exact declaration match is idempotent. Add reports `added` for a new
+declaration and `unchanged` for an exact match. Conflicting declarations fail
+before saving. Use `--no-sync` to save a declaration without synchronizing the
+host. When synchronization fails after saving, the declaration remains. Retry
+with `agents plugin sync --apply` in the same scope or undo the declaration
+with `agents plugin remove <name>` in that scope.
+
+`plugin remove` accepts a top-level declaration name or its marketplace
+plugin ID. When a name matches, it takes precedence over an ID. Removal
+requires a matching declaration in the selected scope. By default, removal
+unmanages the selected hosts and leaves their installations and settings
+intact. Use repeatable `--agent` to remove only some hosts from a multi-host
+bundle. Partial removal reports `updated` and keeps the remaining hosts in
+the declaration. Removing all hosts reports `removed`.
+
+Pass `--disable` with `plugin remove` to disable the selected managed plugins
+or `--uninstall` to remove their managed installations or scoped settings. Both
+apply cleanup before committing the declaration edit. When cleanup fails or
+the declaration changes concurrently, the command reports the completed host
+results and leaves the declaration in place. Rerun the same remove command to retry.
+Project cleanup can remove a project registration or a managed
+project copy while leaving a user installation intact.
+
+On Claude Code, `--uninstall` passes `--keep-data` to preserve the plugin
+data directory. Claude Code may still clear stored plugin options and secrets
+when uninstalling the last installation across scopes.
+
+On Cursor in user scope, `--disable` removes the verified managed local bundle
+copy. If `--uninstall` refuses because the source is missing or the copy has
+drifted, its diagnostic can offer manual cleanup of
+`~/.cursor/plugins/local/<id>` only when the ownership receipt still identifies
+that directory. You can restore the declared source and retry, or unmanage the
+user declaration and clean up the receipt-owned copy manually. For an unowned
+directory, the diagnostic offers unmanage and leaves the directory in place.
+
+Use the scope and shell quoting shown in the diagnostic when unmanaging.
+For a declaration named `review's tools`, it prints the following command.
+
+```sh
+agents plugin remove --scope user 'review'\''s tools'
+```
+
+The command includes `--` before a name that begins with a hyphen. It removes
+the user declaration and preserves any project declaration with the same name.
+
+Use `--dry-run` on add or remove to preview changes without writing files,
+creating directories, or running host commands. A removal preview that
+predicts a cleanup refusal exits 1 and reports the reason.
 
 `plugin sync` previews host commands, settings edits, and file copies or
 removals for the selected scope. Listing and previewing run no host commands.
@@ -543,9 +606,42 @@ replacement lists, a string for a scalar setting or a path to append, and
 filesystem paths. Schema version 2 adds `drift: "content"`, `outcome: "updated"`,
 `preview.fileChanges`, and string or `null` configuration values.
 
-A dry run sets `applied: false` and `ok: true`, leaves `commandsRun` empty,
+A sync preview sets `applied: false` and `ok: true`, leaves `commandsRun` empty,
 and omits `outcome`. An applied report sets `applied: true` and uses `ok`
 to report whether every result succeeded.
+
+`plugin add --json` emits `schemaVersion: 1`, `kind: "hostPluginAdd"`,
+`scope`, `applied`, `synced`, `ok`, `declarationAction`, `declaration`,
+`results`, and an optional `diagnostic`. `synced` records whether host
+synchronization was requested, including in previews. With `--no-sync`,
+`synced` is false and `results` is empty.
+
+`plugin remove --json` emits `schemaVersion: 1`, `kind: "hostPluginRemove"`,
+`scope`, `applied`, `cleanup` (`unmanage`, `disable`, or `uninstall`),
+`ok`, `declarationAction`, the original `declaration`, `removedAgents`,
+`results`, and optional `remainingDeclaration` and `diagnostic`.
+`removedAgents` and `remainingDeclaration` describe the planned edit even
+when an apply fails with `declarationAction: "unchanged"`. Unmanage has
+an empty `results` array.
+
+A declaration object contains `name`, `kind` (`marketplace` or `bundle`),
+`agents`, and `enabled`, plus `claudeScope` if explicitly declared.
+Marketplace declarations include `pluginId` and an optional `marketplace`.
+Bundle declarations include `source` and `path`.
+
+Add and remove use the same result shape as sync. A removal result's
+`preview.status` describes the host before cleanup. Its `status` describes the
+observed state relative to the selected cleanup, with `drift: "current"` when
+that cleanup has converged. `desiredEnabled` is false for disable and omitted
+for uninstall. Installation and enablement properties reflect what the
+selected host and scope can verify. A project-only uninstall can leave a
+user installation present. Applied cleanup can report `disabled`,
+`uninstalled`, or `unchanged` on success.
+
+With `--dry-run`, `applied` is false, `commandsRun` is empty, and `outcome`
+is omitted. A removal preview reports `ok: false` for a refused or unverified
+cleanup. Without `--dry-run`, `applied` is true even when the operation reports
+`ok: false`. Usage and errors raised before a report use stderr.
 
 ## Import
 
@@ -1335,8 +1431,8 @@ final newline behavior; only diagnostics go to stderr.
 
 | Code | Meaning |
 | --- | --- |
-| `0` | Success, including help/version, completed plugin previews, unchanged update previews, and doctor warnings |
-| `1` | Operation failure, a failed live quota refresh, an applied plugin sync with a failed result, or a completed doctor report containing an error check |
+| `0` | Success, including help/version, plugin previews and applies with `ok: true`, unchanged update previews, and doctor warnings |
+| `1` | Operation failure, a failed live quota refresh, a plugin report with `ok: false` (including a refused removal preview), or a completed doctor report containing an error check |
 | Child status or `128 + signal` | Live credential execution and profile aliases |
 | `64` | Invalid usage, including unknown commands, options, or invalid option combinations |
 
@@ -1354,7 +1450,7 @@ the skill `unresolved-transaction` check and both pending-recovery findings
 are errors.
 Other instruction diagnostics, including drift and missing targets, are
 warnings. Other skill severities are supplied by core.
-A completed doctor or host plugin sync can emit a JSON report with `ok: false`
+A completed doctor or host plugin operation can emit a JSON report with `ok: false`
 and exit 1. JSON stdout contains only one object and a trailing newline.
 Recovery notices remain on stderr.
 
@@ -1399,6 +1495,8 @@ schema version. Diagnostic IDs are core-defined strings, not a closed enum.
 | `install --json` | [Install](Schemas/install.schema.json) | `schemaVersion`, `scope`, `skills`, `instructions`, `components` |
 | `doctor --json` | [Doctor](Schemas/doctor.schema.json) | `schemaVersion`, `ok`, `roots` |
 | `plugin list --json` | [Host plugin JSON contract](#host-plugin-json) | `schemaVersion`, `kind: "hostPlugins"`, `scope`, `plugins` |
+| `plugin add --json` | [Host plugin JSON contract](#host-plugin-json) | `schemaVersion`, `kind: "hostPluginAdd"`, `scope`, `applied`, `synced`, `ok`, `declarationAction`, `declaration`, `results` |
+| `plugin remove --json` | [Host plugin JSON contract](#host-plugin-json) | `schemaVersion`, `kind: "hostPluginRemove"`, `scope`, `applied`, `cleanup`, `ok`, `declarationAction`, `declaration`, `removedAgents`, `results` |
 | `plugin sync --json` | [Host plugin JSON contract](#host-plugin-json) | `schemaVersion`, `kind: "hostPluginSync"`, `scope`, `applied`, `ok`, `results` |
 | `component list --json` | [Components](Schemas/components-list.schema.json) | `schemaVersion`, `kind`, `scope`, `components` |
 | `component import --json` | [Import](Schemas/import.schema.json) | `schemaVersion`, `kind`, `format`, `sources`, `components`, `diagnostics`, `bindings`, `resources` |

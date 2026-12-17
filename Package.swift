@@ -8,7 +8,9 @@ let package = Package(
   products: [.executable(name: "agents", targets: ["CLI"])],
   dependencies: [
     .package(url: "https://github.com/apple/swift-argument-parser", from: "1.7.0"),
-    .package(url: "https://github.com/agents-tools/agents-core.git", "0.3.9"..<"0.4.0"),
+    .package(
+      url: "https://github.com/agents-tools/agents-core.git",
+      revision: "4990fa82a69a179097966bd323b409cf7fc536a3"),
   ],
   targets: [
     .executableTarget(
