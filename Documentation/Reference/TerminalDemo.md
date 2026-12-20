@@ -23,8 +23,7 @@ includes the recording check.
 
 ## Local rendering and checks
 
-Use the github-readme-design toolchain's
-[renderer reference](https://github.com/showxu/skills/blob/master/skills/github-readme-design/references/renderers.md)
+Use the local `github-readme-design` renderer reference
 for local recording, rendering, and check commands. Run them from a task
 worktree and keep temporary inputs under ignored `.build/`.
 
