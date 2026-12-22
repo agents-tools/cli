@@ -12,9 +12,33 @@ struct Install: AsyncParsableCommand {
 
   @OptionGroup var location: ScopeOptions
   @OptionGroup var bindings: BindingOptions
+  @Flag(help: "Preview restoration and stale deployment cleanup without writing.") var dryRun =
+    false
   @Flag(help: "Print the versioned JSON report.") var json = false
 
   func run() async throws {
+    if dryRun {
+      let report = try UpdateOperations.preview(
+        UpdateRequest(operation: .restore), scope: location.scope)
+      if json {
+        try Terminal.json(InstallReport(preview: report))
+      } else {
+        let paths = location.paths
+        Terminal.instructionNotes(report.instructions)
+        for skill in report.plannedSkills {
+          Terminal.write(
+            "Would restore skill \(Terminal.line(skill.name)) for \(skill.agent) (\(skill.mode)) at \(paths.path(skill.path)).\n"
+          )
+        }
+        for target in report.instructions.targets where target.changed && target.after != nil {
+          Terminal.write("Would restore instructions in \(paths.path(target.url.path)).\n")
+        }
+        Terminal.componentChanges(report.activeComponents, paths: paths, applied: false)
+        Terminal.cleanup(report, paths: paths, applied: false)
+        Terminal.write("Preview only. Run again without --dry-run to apply.\n")
+      }
+      return
+    }
     let review = try previewAfterRecovery(scope: location.scope) {
       try UpdateOperations.previewLifecycle(
         UpdateRequest(operation: .restore), intent: .install, scope: location.scope)
@@ -45,7 +69,34 @@ struct Install: AsyncParsableCommand {
           }
         }
       }
-      Terminal.componentChanges(result.report.components, paths: location.paths, applied: true)
+      Terminal.componentChanges(
+        result.report.activeComponents, paths: location.paths, applied: true)
+      Terminal.cleanup(result.report, paths: location.paths, applied: true)
+    }
+  }
+}
+
+extension CombinedUpdateReport {
+  fileprivate var activeComponents: [ComponentUpdateChange] {
+    components.filter { change in
+      !pruned.contains {
+        $0.path == change.path && $0.kind == change.kind && $0.name == change.name
+      }
+    }
+  }
+}
+
+extension Terminal {
+  static func cleanup(_ report: CombinedUpdateReport, paths: HumanPaths, applied: Bool) {
+    for item in report.pruned {
+      let verb = applied ? "Pruned" : "Would prune"
+      write("\(verb) stale \(line(item.kind)) \(line(item.name)) (\(paths.path(item.path))).\n")
+    }
+    for item in report.driftedOrphans {
+      let verb = applied ? "Kept" : "Would keep"
+      write(
+        "\(verb) modified orphan \(line(item.kind)) \(line(item.name)) (\(paths.path(item.path))).\n"
+      )
     }
   }
 }
@@ -85,9 +136,11 @@ struct Update: AsyncParsableCommand {
       }
       try await applyLifecycle(review, scope: scope, bindingProvider: writing.bindings.provider()) {
         receipt, _ in
-        Terminal.updatedSkills(receipt.report.skills)
+        Terminal.cleanup(receipt.report, paths: paths, applied: true)
+        Terminal.updatedSkills(
+          receipt.report.skills, keptPaths: Set(receipt.report.driftedOrphans.map(\.path)))
         Terminal.updatedInstructions(receipt.report.instructions, paths: paths)
-        Terminal.componentChanges(receipt.report.components, paths: paths, applied: true)
+        Terminal.componentChanges(receipt.report.activeComponents, paths: paths, applied: true)
         Terminal.promptReminder(receipt.report.instructions.changedPrompts)
       }
     } else {
@@ -96,6 +149,7 @@ struct Update: AsyncParsableCommand {
         try Terminal.json(UpdateReport(report))
       } else {
         Terminal.updateDifferences(report, paths: paths)
+        Terminal.cleanup(report, paths: paths, applied: false)
         options.previewNotice(changed: report.hasChanges && report.instructions.conflicts.isEmpty)
       }
     }
@@ -163,8 +217,7 @@ struct Doctor: ParsableCommand {
     name: .long, parsing: .upToNextOption,
     help: "Audit these project directories read-only. Repeat for several.")
   var root: [String] = []
-  @Flag(help: "Fail CI when locked skill or instruction outputs are missing or changed.") var ci =
-    false
+  @Flag(help: "Fail CI for missing, changed, or stale managed deployments.") var ci = false
   @Flag(help: "Require a readable organization source policy in the audit.")
   var requireOrganizationPolicy = false
   @Flag(help: "Print the versioned JSON report.") var json = false

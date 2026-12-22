@@ -364,7 +364,7 @@ enum Terminal {
       }
     }
     componentChanges(report.components, paths: paths, applied: false)
-    let skills = report.skills
+    let skills = report.skillUpdates
     missingSkillLock(report.lockMissing && !skills.isEmpty)
     let items = HumanItem.ordered(skillItems(skills) + instructionItems(instructions))
     for item in items {

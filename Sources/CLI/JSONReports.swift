@@ -77,6 +77,8 @@ struct UpdateReport: Encodable {
   let marketplaceChanges: [PackagePinChange]?
   let lockMissing: Bool?
   let components: [ComponentChangeItem]?
+  let pruned: [PrunedItem]?
+  let driftedOrphans: [DriftedOrphanItem]?
 
   init(scope: String, results: [UpdateResult]) {
     self.scope = scope
@@ -86,16 +88,36 @@ struct UpdateReport: Encodable {
     marketplaceChanges = nil
     lockMissing = nil
     components = nil
+    pruned = nil
+    driftedOrphans = nil
   }
 
   init(_ report: CombinedUpdateReport) {
     scope = report.scope.rawValue
     changed = report.hasChanges
-    skills = report.skills.map(UpdateItem.init)
+    skills = report.skillUpdates.map(UpdateItem.init)
     instructions = InstructionChanges(report.instructions)
     marketplaceChanges = report.marketplaceChanges?.compactMap(PackagePinChange.init)
     lockMissing = report.lockMissing
     components = report.components.map(ComponentChangeItem.init)
+    pruned = report.prunedItems
+    driftedOrphans = report.driftedOrphanItems
+  }
+}
+
+extension CombinedUpdateReport {
+  // Membership follows the lock. A preserved orphan has no corresponding file deletion.
+  var skillUpdates: [UpdateResult] {
+    let kept = driftedOrphans.filter { $0.kind == "skill" }.map(\.path)
+    guard !kept.isEmpty else { return skills }
+    return skills.map { result in
+      var update = result
+      update.changes.removeAll { change in
+        change.after == nil
+          && kept.contains { change.path == $0 || change.path.hasPrefix($0 + "/") }
+      }
+      return update
+    }
   }
 }
 
@@ -270,10 +292,16 @@ struct DoctorRoot: Encodable {
   ) {
     self.root = root
     self.scope = scope
-    checks =
+    let domainChecks =
       report.checks.map { CheckItem($0, environment: environment, ci: ci) }
       + instructions.diagnostics.map { CheckItem($0, environment: environment, ci: ci) }
-      + (inventory.map { CheckItem.inventory($0, environment: environment) } ?? [])
+    let inventoryChecks =
+      inventory.map {
+        CheckItem.inventory(
+          $0, environment: environment, ci: ci, reportedPaths: Set(domainChecks.compactMap(\.path)))
+      } ?? []
+    checks =
+      domainChecks + inventoryChecks
       + policyChecks
       + (governance?.checks.map(CheckItem.init) ?? [])
       + governanceChecks
@@ -303,6 +331,11 @@ struct SkillBudgetItem: Encodable {
 }
 
 struct CheckItem: Encodable {
+  private static let orphanIDs: Set<String> = [
+    "stale-link", "stale-broken-link", "stale-managed-entry", "stale-managed-region",
+    "drifted-orphan",
+  ]
+
   let kind: String
   let id: String
   let status: String
@@ -312,10 +345,16 @@ struct CheckItem: Encodable {
   init(_ check: DoctorCheck, environment: RuntimeEnvironment, ci: Bool = false) {
     kind = "skills"
     id = check.id
-    status =
-      (["pending-recovery", "unresolved-transaction"].contains(check.id)
-        || (ci && ["missing", "copy-drift", "broken-link"].contains(check.id)))
-      ? "error" : check.status.rawValue
+    switch check.id {
+    case "pending-recovery", "unresolved-transaction":
+      status = "error"
+    case "unmanaged-broken-link":
+      status = "warning"
+    case "missing", "copy-drift", "broken-link":
+      status = ci ? "error" : check.status.rawValue
+    default:
+      status = ci && Self.orphanIDs.contains(check.id) ? "error" : check.status.rawValue
+    }
     message =
       check.id == "pending-recovery"
       ? Self.pendingRecoveryMessage(path: check.path, environment: environment) : check.message
@@ -324,7 +363,10 @@ struct CheckItem: Encodable {
 
   init(_ diagnostic: InstructionDiagnostic, environment: RuntimeEnvironment, ci: Bool = false) {
     kind = "instructions"
-    id = diagnostic.kind.rawValue
+    // Instruction and rule retirements carry their specific code in a drift diagnostic.
+    id =
+      diagnostic.kind == .drift && Self.orphanIDs.contains(diagnostic.message)
+      ? diagnostic.message : diagnostic.kind.rawValue
     switch diagnostic.kind {
     case .invalidTarget, .foreignTarget, .invalidLink, .invalidConfiguration, .stateUnavailable,
       .pendingRecovery, .unresolvedTransaction:
@@ -373,9 +415,10 @@ struct CheckItem: Encodable {
     self.path = path
   }
 
-  static func inventory(_ inspection: ScopeInspection, environment: RuntimeEnvironment)
-    -> [CheckItem]
-  {
+  static func inventory(
+    _ inspection: ScopeInspection, environment: RuntimeEnvironment, ci: Bool = false,
+    reportedPaths: Set<String> = []
+  ) -> [CheckItem] {
     if inspection.recovery.pending {
       return [
         .init(
@@ -410,12 +453,27 @@ struct CheckItem: Encodable {
             path: nil)
         ]
       } ?? []
+    // The skill doctor also owns recipient filtering. Inventory covers all recipients.
+    let orphans = inspection.orphanedDeployments.filter {
+      $0.kind != "skills" && !reportedPaths.contains($0.location.path)
+    }
+    let orphanPaths = Set(orphans.map(\.location.path))
+    let deployments = inspection.deployments.filter {
+      !owners.isDisjoint(with: $0.ownerRecords)
+        && ($0.status != .current || !orphanPaths.contains($0.location.path))
+    }
     return packageChecks + pendingChecks
-      + inspection.deployments.filter { !owners.isDisjoint(with: $0.ownerRecords) }.map {
+      + deployments.map {
         .init(
           kind: "components", id: $0.format, status: $0.status == .current ? "ok" : "error",
           message: $0.diagnostic ?? "Managed deployment is \($0.status.rawValue)",
           path: $0.location.path)
+      }
+      + orphans.map {
+        .init(
+          kind: $0.kind == "instructions" ? "instructions" : "components",
+          id: $0.status, status: ci ? "error" : "warning",
+          message: "\($0.status) \($0.kind) \($0.name): \($0.diagnostic)", path: $0.location.path)
       }
   }
 

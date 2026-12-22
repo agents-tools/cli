@@ -49,6 +49,70 @@
       "items": {
         "$ref": "components.schema.json#/$defs/change"
       }
+    },
+    "dryRun": {
+      "const": true,
+      "description": "Present only for a read-only restoration preview."
+    },
+    "pruned": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "kind",
+          "name"
+        ]
+      }
+    },
+    "driftedOrphans": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "component": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "kind",
+          "component",
+          "name",
+          "reason"
+        ]
+      }
     }
   },
   "required": [
