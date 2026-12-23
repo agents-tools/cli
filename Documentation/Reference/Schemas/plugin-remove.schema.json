@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Plugin removal, version 2",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "kind": {
+      "const": "pluginRemove"
+    },
+    "scope": {
+      "enum": [
+        "project",
+        "user"
+      ]
+    },
+    "cleanup": {
+      "enum": [
+        "unmanage",
+        "disable",
+        "uninstall"
+      ]
+    },
+    "declarationAction": {
+      "enum": [
+        "removed",
+        "updated",
+        "unchanged"
+      ]
+    },
+    "removedAgents": {
+      "type": "array",
+      "items": {
+        "$ref": "plugins.schema.json#/$defs/agent"
+      }
+    },
+    "remainingDeclaration": {
+      "$ref": "plugins.schema.json#/$defs/declaration"
+    },
+    "applied": {
+      "type": "boolean"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "declaration": {
+      "$ref": "plugins.schema.json#/$defs/declaration"
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "$ref": "plugins.schema.json#/$defs/result"
+      }
+    },
+    "diagnostic": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "kind",
+    "scope",
+    "applied",
+    "ok",
+    "declarationAction",
+    "declaration",
+    "results",
+    "cleanup",
+    "removedAgents"
+  ]
+}

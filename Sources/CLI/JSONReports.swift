@@ -5,6 +5,16 @@ import AgentsUpdates
 import Foundation
 
 // These DTOs own the CLI schema independently of core's Codable representations.
+struct ManifestMigrationReport: Encodable {
+  let schemaVersion = 1
+  let kind = "manifestMigrate"
+  let scope: String
+  let dryRun: Bool
+  let changed: Bool
+  let changes: Int
+  let path: String
+}
+
 struct InstalledListReport: Encodable {
   let schemaVersion = 1
   let kind = "installed"

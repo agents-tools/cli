@@ -256,6 +256,7 @@ struct InstallReport: Encodable {
   let pruned: [PrunedItem]?
   let driftedOrphans: [DriftedOrphanItem]?
   let lifecycle: PackageLifecycleReport?
+  var plugins: [HostPluginSyncReport.Result]?
 
   init(_ result: UpdateApplyResult, lifecycle: PackageLifecycleReport?) {
     self.init(

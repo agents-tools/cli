@@ -113,6 +113,13 @@
           "reason"
         ]
       }
+    },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "$ref": "plugins.schema.json#/$defs/result"
+      },
+      "description": "Vendor plugin results requested with --sync-plugins, including previews."
     }
   },
   "required": [

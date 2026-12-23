@@ -1,0 +1,275 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Plugin report definitions",
+  "$defs": {
+    "agent": {
+      "enum": [
+        "codex",
+        "claude-code",
+        "cursor",
+        "gemini-cli",
+        "antigravity"
+      ]
+    },
+    "claudeScope": {
+      "enum": [
+        "user",
+        "project",
+        "local"
+      ]
+    },
+    "declaration": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "plugin"
+        },
+        "mode": {
+          "const": "host"
+        },
+        "name": {
+          "type": "string"
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/agent"
+          }
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "claudeScope": {
+          "$ref": "#/$defs/claudeScope"
+        },
+        "pluginId": {
+          "type": "string"
+        },
+        "marketplace": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "mode",
+        "name",
+        "agents",
+        "enabled"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "pluginId"
+          ]
+        },
+        {
+          "required": [
+            "source",
+            "path"
+          ]
+        }
+      ]
+    },
+    "status": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "plugin"
+        },
+        "mode": {
+          "const": "host"
+        },
+        "name": {
+          "type": "string"
+        },
+        "agent": {
+          "$ref": "#/$defs/agent"
+        },
+        "scope": {
+          "enum": [
+            "project",
+            "user"
+          ]
+        },
+        "claudeScope": {
+          "$ref": "#/$defs/claudeScope"
+        },
+        "pluginId": {
+          "type": "string"
+        },
+        "desiredEnabled": {
+          "type": "boolean"
+        },
+        "installed": {
+          "type": "boolean"
+        },
+        "explicitEnabled": {
+          "type": "boolean"
+        },
+        "effectiveEnabled": {
+          "type": "boolean"
+        },
+        "locations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "drift": {
+          "enum": [
+            "current",
+            "missing",
+            "enablement",
+            "content",
+            "unsupported",
+            "unverified"
+          ]
+        },
+        "diagnostic": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "mode",
+        "name",
+        "agent",
+        "scope",
+        "locations",
+        "drift"
+      ]
+    },
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "value": {
+      "type": [
+        "boolean",
+        "string",
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "preview": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "commands": {
+          "$ref": "#/$defs/commands"
+        },
+        "configurationChanges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "key": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "before": {
+                "$ref": "#/$defs/value"
+              },
+              "after": {
+                "$ref": "#/$defs/value"
+              }
+            },
+            "required": [
+              "file",
+              "key",
+              "after"
+            ]
+          }
+        },
+        "fileChanges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "enum": [
+                  "copy",
+                  "remove"
+                ]
+              },
+              "source": {
+                "type": "string"
+              },
+              "destination": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "destination"
+            ]
+          }
+        }
+      },
+      "required": [
+        "status",
+        "commands",
+        "configurationChanges",
+        "fileChanges"
+      ]
+    },
+    "result": {
+      "type": "object",
+      "properties": {
+        "preview": {
+          "$ref": "#/$defs/preview"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "commandsRun": {
+          "$ref": "#/$defs/commands"
+        },
+        "outcome": {
+          "enum": [
+            "installed",
+            "updated",
+            "enabled",
+            "disabled",
+            "uninstalled",
+            "unchanged",
+            "unsupported",
+            "cliUnavailable",
+            "authRequired",
+            "timeout",
+            "failed"
+          ]
+        },
+        "diagnostic": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "preview",
+        "status",
+        "commandsRun"
+      ]
+    }
+  }
+}

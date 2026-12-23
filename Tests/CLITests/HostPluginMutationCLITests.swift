@@ -5,7 +5,7 @@ struct HostPluginMutationCLITests {
   @Test func helpDescribesMutationCommandsAndCleanup() throws {
     let fixture = try CLIFixture()
     let group = try fixture.success(["plugin", "--help"]).stdout
-    #expect(group.contains("Inspect, declare, remove, and synchronize host-native plugins."))
+    #expect(group.contains("Inspect, declare, remove, and synchronize plugins in host mode."))
     for name in ["list", "add", "remove", "sync"] {
       #expect(group.contains("  \(name) "))
     }
@@ -44,7 +44,7 @@ struct HostPluginMutationCLITests {
       ),
       (["add", "demo"], "at least one --agent"),
       (["add", "demo", "--agent", "codex", "--agent", "codex"], "only once"),
-      (["add", "demo", "--agent", "gemini-cli"], "Invalid host plugin agent"),
+      (["add", "demo", "--agent", "opencode"], "Invalid host plugin agent"),
       (["add", "demo", "--agent", "claude"], "Invalid host plugin agent"),
       (["add", "demo", "--agent", "codex", "--agent", "claude-code"], "exactly one --agent"),
       (
@@ -97,15 +97,16 @@ struct HostPluginMutationCLITests {
         "schemaVersion", "kind", "scope", "applied", "synced", "ok", "declarationAction",
         "declaration", "results",
       ])
-    #expect(report["schemaVersion"] as? Int == 1 && report["kind"] as? String == "hostPluginAdd")
+    #expect(report["schemaVersion"] as? Int == 2 && report["kind"] as? String == "pluginAdd")
     #expect(
       report["scope"] as? String == "project" && report["declarationAction"] as? String == "added")
     #expect(report["applied"] as? Bool == false && report["synced"] as? Bool == true)
     #expect(report["ok"] as? Bool == true)
     let declaration = try #require(report["declaration"] as? [String: Any])
-    #expect(Set(declaration.keys) == ["name", "kind", "pluginId", "agents", "enabled"])
+    #expect(Set(declaration.keys) == ["name", "kind", "mode", "pluginId", "agents", "enabled"])
     #expect(
-      declaration["name"] as? String == "github" && declaration["kind"] as? String == "marketplace")
+      declaration["name"] as? String == "github" && declaration["kind"] as? String == "plugin")
+    #expect(declaration["mode"] as? String == "host")
     #expect(declaration["pluginId"] as? String == "github@curated")
     #expect(
       declaration["agents"] as? [String] == ["codex"] && declaration["enabled"] as? Bool == true)
@@ -178,9 +179,11 @@ struct HostPluginMutationCLITests {
     #expect(
       report["declarationAction"] as? String == "added" && report["scope"] as? String == "user")
     let declaration = try #require(report["declaration"] as? [String: Any])
-    #expect(Set(declaration.keys) == ["name", "kind", "source", "path", "agents", "enabled"])
     #expect(
-      declaration["name"] as? String == "review" && declaration["kind"] as? String == "bundle")
+      Set(declaration.keys) == ["name", "kind", "mode", "source", "path", "agents", "enabled"])
+    #expect(
+      declaration["name"] as? String == "review" && declaration["kind"] as? String == "plugin")
+    #expect(declaration["mode"] as? String == "host")
     #expect(
       declaration["source"] as? String == "." && declaration["path"] as? String == "bundles/review")
     #expect(declaration["agents"] as? [String] == ["cursor", "antigravity"])
@@ -200,7 +203,7 @@ struct HostPluginMutationCLITests {
           "declaration", "removedAgents", "remainingDeclaration", "results",
         ])
       #expect(
-        removed["schemaVersion"] as? Int == 1 && removed["kind"] as? String == "hostPluginRemove")
+        removed["schemaVersion"] as? Int == 2 && removed["kind"] as? String == "pluginRemove")
       #expect(removed["scope"] as? String == "user" && removed["applied"] as? Bool == true)
       #expect(
         removed["ok"] as? Bool == true && removed["declarationAction"] as? String == "updated")
@@ -322,7 +325,7 @@ struct HostPluginMutationCLITests {
   func claudeUninstallPreservesDataAndReportsFailedCleanup(_ scenario: String) throws {
     let fixture = try CLIFixture()
     try fixture.writeManifest(
-      "version: 1\ncomponents:\n  - {kind: hostPlugin, name: review, pluginId: review@work, agents: [claude-code], claudeScope: project}"
+      "version: 1\ncomponents:\n  - {kind: plugin, mode: host, name: review, pluginId: review@work, agents: [claude-code], claudeScope: project}"
     )
     let manifest = fixture.state("agents.yaml")
     let original = try Data(contentsOf: manifest)
@@ -596,10 +599,15 @@ struct HostPluginMutationCLITests {
     try write(
       #"{"plugins":{"review":{"enabled":false}}}"#,
       to: fixture.home.appendingPathComponent(".gemini/config/config.json"))
+    try write(
+      #"{"name":"review"}"#, to: fixture.project.appendingPathComponent("review/plugin.json"))
     try shim("agy", body: "exit 2", fixture: fixture)
     let before = try snapshot(fixture)
     let result = try fixture.run(
-      ["plugin", "add", "review", "--agent", "antigravity", "--no-sync", "--json"],
+      [
+        "plugin", "add", "--source", ".", "--path", "review", "--agent", "antigravity", "--no-sync",
+        "--json",
+      ],
       environment: shims(fixture))
     #expect(result.status == 1 && result.stdout.isEmpty)
     #expect(result.stderr.contains("cannot re-enable a globally disabled Antigravity plugin"))
@@ -651,5 +659,131 @@ struct HostPluginMutationCLITests {
     try FileManager.default.createDirectory(
       at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
     try Data(text.utf8).write(to: file)
+  }
+}
+
+extension HostPluginMutationCLITests {
+  @Test func geminiUserExtensionUsesHostModeThroughout() throws {
+    let fixture = try CLIFixture()
+    let source = fixture.state("tools/gemini-extension.json", scope: "user")
+    let destination = fixture.home.appendingPathComponent(
+      ".gemini/extensions/tools/gemini-extension.json")
+    try write(#"{"name":"tools","version":"1.0.0"}"#, to: source)
+    let options = ["--agent", "gemini-cli", "--scope", "user", "--json"]
+    let add = try fixture.success(
+      ["plugin", "add", "--source", ".", "--path", "tools"] + options
+    ).json()
+    let declaration = try #require(add["declaration"] as? [String: Any])
+    #expect(declaration["kind"] as? String == "plugin")
+    #expect(declaration["mode"] as? String == "host")
+    #expect(declaration["agents"] as? [String] == ["gemini-cli"])
+    #expect(try firstResult(add)["outcome"] as? String == "installed")
+    #expect(try Data(contentsOf: destination) == Data(contentsOf: source))
+    let dump = try fixture.success(["manifest", "--scope", "user", "--json"]).json()
+    let yaml = try #require(dump["declaration"] as? [String: Any])
+    let component = try #require((yaml["components"] as? [[String: Any]])?.first)
+    #expect(component["kind"] as? String == "plugin" && component["mode"] as? String == "host")
+    let list = try fixture.success(["plugin", "list", "--declared-only"] + options).json()
+    let items = try #require(list["plugins"] as? [[String: Any]])
+    #expect(items.count == 1)
+    #expect(
+      items.first?["kind"] as? String == "plugin" && items.first?["mode"] as? String == "host")
+    #expect(items.first?["agent"] as? String == "gemini-cli")
+    #expect(items.first?["drift"] as? String == "current")
+    let sync = try fixture.success(["plugin", "sync", "--apply"] + options).json()
+    #expect(try firstResult(sync)["commandsRun"] as? [[String]] == [])
+    #expect(try firstResult(sync)["outcome"] as? String == "unchanged")
+    let removal = try fixture.success(["plugin", "remove", "tools", "--uninstall"] + options).json()
+    #expect(removal["removedAgents"] as? [String] == ["gemini-cli"])
+    #expect(!FileManager.default.fileExists(atPath: destination.path))
+    #expect(try fixture.declaration(scope: "user").components.isEmpty)
+  }
+
+  @Test(arguments: [false, true])
+  func installSynchronizesOnlyVendorPluginsAfterStaticCommit(json: Bool) throws {
+    let fixture = try CLIFixture()
+    try fixture.writeManifest(
+      """
+      version: 1
+      components:
+        - {kind: plugin, mode: host, name: tools, pluginId: tools@work, agents: [cursor]}
+        - {kind: plugin, name: docs, pluginId: docs@work, agents: [codex]}
+      """)
+    try shim(
+      "codex",
+      body: """
+        test -s .cursor/settings.json
+        test -s .agent/cache/installed.json
+        test ! -e .agent/transaction.json
+        echo committed > "$HOME/observed"
+        exit 9
+        """, fixture: fixture)
+    let environment = shims(fixture)
+    try fixture.success(["update", "--apply"], environment: environment)
+    let settings = fixture.project.appendingPathComponent(".cursor/settings.json")
+    let expected = try Data(contentsOf: settings)
+    try FileManager.default.removeItem(at: settings)
+    let before = try snapshot(fixture)
+    let arguments = ["install", "--sync-plugins"] + (json ? ["--json"] : [])
+    let preview = try fixture.success(arguments + ["--dry-run"], environment: environment)
+    let command = ["codex", "plugin", "add", "docs@work", "--json"]
+    if json {
+      let report = try preview.json()
+      #expect(report["dryRun"] as? Bool == true)
+      let plugins = try #require(report["plugins"] as? [[String: Any]])
+      #expect(plugins.count == 1)
+      let plan = try #require(plugins.first?["preview"] as? [String: Any])
+      #expect(plan["commands"] as? [[String]] == [command])
+      #expect(
+        plugins.first?["commandsRun"] as? [[String]] == [] && plugins.first?["outcome"] == nil)
+    } else {
+      #expect(preview.stdout.contains("Command " + command.joined(separator: " ")))
+      #expect(preview.stdout.contains("Preview only"))
+    }
+    #expect(try snapshot(fixture) == before)
+    let plain = try fixture.success(["install", "--json"], environment: environment).json()
+    #expect(plain["plugins"] == nil)
+    #expect(try Data(contentsOf: settings) == expected)
+    #expect(
+      !FileManager.default.fileExists(atPath: fixture.home.appendingPathComponent("calls").path))
+    try FileManager.default.removeItem(at: settings)
+    let result = try fixture.run(arguments, environment: environment)
+    #expect(result.status == 1 && result.stderr.isEmpty)
+    #expect(try Data(contentsOf: settings) == expected)
+    #expect(
+      try String(contentsOf: fixture.home.appendingPathComponent("observed"), encoding: .utf8)
+        == "committed\n")
+    if json {
+      let report = try result.json()
+      #expect(report["dryRun"] == nil && report["components"] != nil)
+      let plugins = try #require(report["plugins"] as? [[String: Any]])
+      #expect(plugins.count == 1)
+      #expect(plugins.first?["commandsRun"] as? [[String]] == [command])
+      #expect(plugins.first?["outcome"] as? String == "failed")
+      let status = try #require(plugins.first?["status"] as? [String: Any])
+      #expect(status["agent"] as? String == "codex")
+    } else {
+      #expect(result.stdout.contains("codex docs (docs@work) [project]: failed"))
+      #expect(
+        result.stdout.contains(
+          "Static installation succeeded. Vendor plugin synchronization failed."))
+    }
+  }
+
+  @Test func failedStaticInstallationSkipsVendorCommands() throws {
+    let fixture = try CLIFixture()
+    try fixture.writeManifest(
+      """
+      version: 1
+      components:
+        - {kind: plugin, name: docs, pluginId: docs@work, agents: [codex]}
+      """)
+    try shim("codex", body: "exit 9", fixture: fixture)
+    try write("invalid lock", to: fixture.state("agents.resolved"))
+    let result = try fixture.run(["install", "--sync-plugins"], environment: shims(fixture))
+    #expect(result.status == 1)
+    #expect(!result.stdout.contains("Static installation succeeded"))
+    #expect(
+      !FileManager.default.fileExists(atPath: fixture.home.appendingPathComponent("calls").path))
   }
 }

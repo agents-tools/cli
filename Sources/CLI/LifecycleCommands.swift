@@ -14,14 +14,21 @@ struct Install: AsyncParsableCommand {
   @OptionGroup var bindings: BindingOptions
   @Flag(help: "Preview restoration and stale deployment cleanup without writing.") var dryRun =
     false
+  @Flag(
+    name: .customLong("sync-plugins"),
+    help: "Synchronize vendor plugins after restoration. With --dry-run, preview both steps.")
+  var syncPlugins = false
   @Flag(help: "Print the versioned JSON report.") var json = false
 
   func run() async throws {
     if dryRun {
       let report = try UpdateOperations.preview(
         UpdateRequest(operation: .restore), scope: location.scope)
+      let plugins = try await vendorPlugins(apply: false)
       if json {
-        try Terminal.json(InstallReport(preview: report))
+        var output = InstallReport(preview: report)
+        output.plugins = plugins?.results
+        try Terminal.json(output)
       } else {
         let paths = location.paths
         Terminal.instructionNotes(report.instructions)
@@ -35,6 +42,9 @@ struct Install: AsyncParsableCommand {
         }
         Terminal.componentChanges(report.activeComponents, paths: paths, applied: false)
         Terminal.cleanup(report, paths: paths, applied: false)
+        if let plugins {
+          HostPluginFormatting(paths: paths).printResults(plugins.results, applied: false)
+        }
         Terminal.write("Preview only. Run again without --dry-run to apply.\n")
       }
       return
@@ -48,9 +58,32 @@ struct Install: AsyncParsableCommand {
       completed: finish)
   }
 
-  private func finish(_ result: UpdateApplyResult, _ lifecycle: PackageLifecycleReport?) throws {
+  private func vendorPlugins(apply: Bool) async throws -> HostPluginSyncReport? {
+    guard syncPlugins else { return nil }
+    let results = try await HostPluginExecutor.sync(
+      scope: location.scope, apply: apply, vendorOnly: true)
+    return HostPluginSyncReport(scope: location.scope, applied: apply, results: results)
+  }
+
+  private func finish(_ result: UpdateApplyResult, _ lifecycle: PackageLifecycleReport?)
+    async throws
+  {
+    // The lifecycle also reports committed results on interruption or pending recovery.
+    let plugins: HostPluginSyncReport?
+    if lifecycle?.interrupted == true || lifecycle?.recoveryPending == true {
+      plugins = nil
+    } else {
+      do {
+        plugins = try await vendorPlugins(apply: true)
+      } catch {
+        Terminal.notice("Static installation succeeded. Vendor plugin synchronization failed.")
+        throw error
+      }
+    }
     if json {
-      try Terminal.json(InstallReport(result, lifecycle: lifecycle))
+      var output = InstallReport(result, lifecycle: lifecycle)
+      output.plugins = plugins?.results
+      try Terminal.json(output)
     } else {
       Terminal.instructionNotes(result.report.instructions)
       if result.installedSkills.isEmpty {
@@ -72,7 +105,14 @@ struct Install: AsyncParsableCommand {
       Terminal.componentChanges(
         result.report.activeComponents, paths: location.paths, applied: true)
       Terminal.cleanup(result.report, paths: location.paths, applied: true)
+      if let plugins {
+        HostPluginFormatting(paths: location.paths).printResults(plugins.results, applied: true)
+        if !plugins.ok {
+          Terminal.write("Static installation succeeded. Vendor plugin synchronization failed.\n")
+        }
+      }
     }
+    if plugins?.ok == false { throw ExitCode.failure }
   }
 }
 

@@ -20,7 +20,7 @@ command, and the executable version lives in `Sources/CLI/EntryPoint.swift`.
 ### Workspace
 
 ```text
-agents install [--scope project|user] [--dry-run] [--json] [--binding NAME=ENV_VAR]
+agents install [--scope project|user] [--sync-plugins] [--dry-run] [--json] [--binding NAME=ENV_VAR]
 agents update [--scope project|user] [--apply | --json] [--binding NAME=ENV_VAR] [--replace] [--changing-access]
 agents watch [status] [--json] [--scope project|user]
 agents watch add <source> [--path <dir>] [requirement options] [--scope project|user]
@@ -32,7 +32,8 @@ agents doctor --source <selector> [--scope project|user] [--validate] [--json]
 agents doctor --host <host[:port]> [--json]
 agents audit [--scope project|user] [--file <path> | --agent <agent>…] [--ci] [--format markdown|json|sarif]
 agents audit --file <path> --strip [--scope project|user] [--apply]
-agents manifest [--scope project|user] [--json]
+agents manifest [inspect] [--scope project|user] [--json]
+agents manifest migrate [--scope project|user] [--dry-run] [--json]
 agents lifecycle list [--scope project|user] [--json]
 agents lifecycle validate [--scope project|user] [--json]
 agents lifecycle init [--scope project|user] [--force] [--apply [--reviewed-digest <digest> [--reviewed-original-digest <digest>]]] [--json]
@@ -153,8 +154,8 @@ agents usage ingest <provider> <profile> [--domain cli|app] [--json]
 | --- | --- | --- |
 | `--scope project\|user` | Where state lives: project (./.agent) or user (~/.agents). Default: project. | Commands with a scope option. Lifecycle trust commands use the current project or the user trust store. |
 | `--agent <agent>` | Agent to install for: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: the agents already recorded for this skill or source, else the declaration's agents, else codex and claude-code. | `skill add` |
-| `--agent <agent>` | Limit to this agent: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: all recipients. | `skill list`, `skill remove`, `plugin list`, `plugin sync`, `doctor` |
-| `--agent <agent>` | Select `codex`, `claude-code`, `cursor`, or `antigravity`. Add requires one host for marketplace plugins and one or more for bundles. Remove defaults to all hosts in the declaration. | `plugin add`, `plugin remove` |
+| `--agent <agent>` | Limit to this agent: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: all recipients. | `skill list`, `skill remove`, `doctor` |
+| `--agent <agent>` | Select `codex`, `claude-code`, `cursor`, `gemini-cli`, or `antigravity`. Add requires one host for marketplace plugins and one or more for bundles. Remove defaults to all hosts in the declaration. | All `plugin` commands |
 | `--agent <agent>` | Select instruction recipients. `add` can select Antigravity rules for specific sections. `remove` and `update` set the scope's instruction recipient list. Repeat for several. | `instruction add`, `instruction remove`, `instruction update` |
 | `--path <subdir>` | Search this subdirectory of the source. | Both kinds' `add` and `list <source>`, `watch add` |
 | `--full-depth` | Discover recursively beyond conventional skill directories | `skill add`, `skill list <source>` |
@@ -162,6 +163,8 @@ agents usage ingest <provider> <profile> [--domain cli|app] [--json]
 | `--root <dir>…` | Audit or map these project directories read-only. Repeat for several. | `doctor`, `instruction export` |
 | `--replace` | Take over target files that agents did not generate. | `instruction add`, `instruction update --apply` |
 | `--declared-only` | Show only host plugins declared in the selected scope. | `plugin list` |
+| `--sync-plugins` | Synchronize vendor plugins after static installation or include them in the preview. | `install` |
+| `--dry-run` | Preview plugin declaration changes without writing. | `manifest migrate` |
 | `--dry-run` | Preview locked restorations and stale deployment cleanup without writing. | `install` |
 | `--dry-run` | Preview the declaration and any host changes without writing files or running host commands. | `plugin add`, `plugin remove` |
 | `--no-sync` | Write the declaration without synchronizing host state. Combine with `--dry-run` to preview only the declaration. | `plugin add` |
@@ -452,6 +455,23 @@ code on stderr; related locations follow when available. Invalid
 arguments exit 64. See the [dump contract](ManifestDump.md) for encoding and
 schema ownership.
 
+`agents manifest inspect` is the explicit form of `agents manifest`.
+Use `agents manifest migrate --dry-run` to count plugin declarations that
+need migration in the selected scope. Remove `--dry-run` to validate and
+atomically write the changes to `agents.yaml`. Migration preserves comments,
+quoting and group structure. It marks host registrations and supported user
+extensions with `mode: host` and makes implicit bundle expansion explicit
+with `mode: components`. A second run leaves the migrated file unchanged.
+
+A standalone Claude Code bundle needs a matching entry in
+`.claude-plugin/marketplace.json`. Without a verified match, migration exits 1
+and leaves the manifest and ownership records intact. Add the mapping or review
+the bundle members and select `mode: components` before retrying.
+
+With `--json`, `kind: "manifestMigrate"` reports the absolute manifest `path`,
+`scope`, `dryRun`, the number of affected declarations in `changes`, and
+`changed` (true when that count is positive, including in previews).
+
 ## Components
 
 Use `agents component inventory > inventory.cdx.json` to export the current project's
@@ -492,12 +512,39 @@ Completion lines identify the component and target after a successful apply.
 
 ## Host Plugins
 
+All plugins use `kind: plugin`. A marketplace `pluginId` implies `mode: host`.
+Bundles with `source` and `path` require an explicit mode. Use `mode: host`
+to register the plugin with a host or `mode: components` to expand selected
+members into the component graph. The `plugin` commands manage host mode.
+
+```yaml
+version: 1
+components:
+  - {kind: plugin, name: docs, pluginId: docs@work, agents: [codex]}
+  - {kind: plugin, mode: host, name: tools, source: ".", path: tools, agents: [gemini-cli]}
+  - {kind: plugin, mode: components, name: review, source: ".", path: review, select: [command]}
+```
+
+The example uses user scope. To add the Gemini CLI extension from
+`~/.agents/tools`, run
+`agents plugin add --scope user --agent gemini-cli --source . --path tools`.
+
+| Host | Scope | Installation |
+| --- | --- | --- |
+| `gemini-cli` | user | Copy a bundle with `gemini-extension.json` into `~/.gemini/extensions/<id>/`. |
+| `cursor` | user | Publish a local bundle under `~/.cursor/plugins/local/<id>/` with an ownership receipt. |
+| `cursor` | project | Edit `.cursor/settings.json` for a catalog ID or a Git bundle pinned to the locked commit. |
+| `antigravity` | project | Register a live workspace path for `source: "."` or a read-only copy of an external bundle under `.agents/local-plugins/`. Marketplace IDs require user scope. |
+| `antigravity` | user | Use the vendor CLI for a marketplace ID or bundle. |
+| `codex` | project, user | Use the vendor CLI for marketplace installation and apply scoped settings. |
+| `claude-code` | project, local, user | Use the vendor CLI with a marketplace ID or matching marketplace bundle. |
+
 `plugin list` reads local host records for the selected scope and reports
 declared desired state, observed installation and enablement, locations and
 drift. It includes unmanaged host entries by default. Use `--declared-only`
 to show only declared entries.
 
-`plugin add` writes a `kind: hostPlugin` component to the selected scope's
+`plugin add` writes a `kind: plugin` component in `mode: host` to the selected scope's
 `agents.yaml` and synchronizes only that declaration. Give a marketplace
 plugin ID with one `--agent`, or select a bundle with `--source` (a declared
 source alias or `.` for the scope root) and `--path` (relative to the source
@@ -565,12 +612,10 @@ predicts a cleanup refusal exits 1 and reports the reason.
 `plugin sync` previews host commands, settings edits, and file copies or
 removals for the selected scope. Listing and previewing run no host commands.
 Use `--apply` to execute the plan and read back the resulting state.
-Antigravity project registration can use local bundles through workspace
-discovery settings. Cursor user scope copies or removes managed local bundles;
-project scope edits `.cursor/settings.json` for catalog IDs or remote Git
-bundles. A catalog ID such as `plugin@marketplace` is written as
-`marketplace/plugin`. The ordinary `agents install` and `agents update`
-lifecycle manages `kind: plugin` components separately.
+Cursor writes a catalog ID such as `plugin@marketplace` as
+`marketplace/plugin`. Removing a vendor-managed declaration leaves the
+installation visible as unmanaged unless you request cleanup. A project
+Codex toggle can be retired independently of the global cache.
 
 Completed previews exit 0. Applied sync exits 0 when every result is
 `installed`, `updated`, `enabled`, `disabled`, or `unchanged`. When several
@@ -581,8 +626,8 @@ and exits 1 if any outcome is `unsupported`, `cliUnavailable`,
 
 ### Host Plugin JSON
 
-`plugin list --json` emits `schemaVersion: 2`, `kind: "hostPlugins"`,
-`scope`, and `plugins`. Each plugin has `agent`, `scope`, `name`,
+`plugin list --json` emits `schemaVersion: 3`, `kind: "plugins"`,
+`scope`, and `plugins`. Each plugin has `kind: "plugin"`, `mode: "host"`, `agent`, `scope`, `name`,
 `locations` (absolute filesystem paths), and `drift` (`current`, `missing`,
 `enablement`, `content`, `unsupported`, or `unverified`). Human output displays
 `content` as `outdated`. Each plugin includes `claudeScope`,
@@ -590,7 +635,7 @@ and exits 1 if any outcome is `unsupported`, `cliUnavailable`,
 `effectiveEnabled`, and `diagnostic` where available. Unmanaged entries omit
 `desiredEnabled`.
 
-`plugin sync --json` emits `schemaVersion: 2`, `kind: "hostPluginSync"`,
+`plugin sync --json` emits `schemaVersion: 3`, `kind: "pluginSync"`,
 `scope`, `applied`, `ok`, and `results`. Each result has `preview`, current
 `status` in the same shape as a list entry, `commandsRun`, and optional
 `outcome` and `diagnostic`. The outcome is one of the applied outcomes above,
@@ -604,20 +649,19 @@ Configuration values use a boolean for enablement, a string array for
 replacement lists, a string for a scalar setting or a path to append, and
 `null` for a setting to remove. Each file change has an `action` (`copy` or
 `remove`), a `source` for copies, and a `destination`. These are absolute
-filesystem paths. Schema version 2 adds `drift: "content"`, `outcome: "updated"`,
-`preview.fileChanges`, and string or `null` configuration values.
+filesystem paths.
 
 A sync preview sets `applied: false` and `ok: true`, leaves `commandsRun` empty,
 and omits `outcome`. An applied report sets `applied: true` and uses `ok`
 to report whether every result succeeded.
 
-`plugin add --json` emits `schemaVersion: 1`, `kind: "hostPluginAdd"`,
+`plugin add --json` emits `schemaVersion: 2`, `kind: "pluginAdd"`,
 `scope`, `applied`, `synced`, `ok`, `declarationAction`, `declaration`,
 `results`, and an optional `diagnostic`. `synced` records whether host
 synchronization was requested, including in previews. With `--no-sync`,
 `synced` is false and `results` is empty.
 
-`plugin remove --json` emits `schemaVersion: 1`, `kind: "hostPluginRemove"`,
+`plugin remove --json` emits `schemaVersion: 2`, `kind: "pluginRemove"`,
 `scope`, `applied`, `cleanup` (`unmanage`, `disable`, or `uninstall`),
 `ok`, `declarationAction`, the original `declaration`, `removedAgents`,
 `results`, and optional `remainingDeclaration` and `diagnostic`.
@@ -625,7 +669,7 @@ synchronization was requested, including in previews. With `--no-sync`,
 when an apply fails with `declarationAction: "unchanged"`. Unmanage has
 an empty `results` array.
 
-A declaration object contains `name`, `kind` (`marketplace` or `bundle`),
+A declaration object contains `kind: "plugin"`, `mode: "host"`, `name`,
 `agents`, and `enabled`, plus `claudeScope` if explicitly declared.
 Marketplace declarations include `pluginId` and an optional `marketplace`.
 Bundle declarations include `source` and `path`.
@@ -1240,7 +1284,7 @@ and its diff. Instruction removal prints target diffs before its completion
 lines, and `Left <path> in place because it differs from its generated version`
 for an edited target it keeps.
 
-`install` restores all components in one transaction, using exact locked pins,
+`install` restores static components and file-based plugins in one transaction, using exact locked pins,
 hashes, modes, and recipients. It does not resolve newer versions and takes no
 source argument. Unavailable pins and content that fails digest verification cause
 failure. Own instructions are restored from their locked content; edits to their
@@ -1251,6 +1295,15 @@ source files remain untouched and doctor reports them as changed. Run
 would be pruned or kept. It takes no write lock, runs no lifecycle actions
 and leaves pending recovery untouched. If recovery is pending, the preview
 exits 1. Run `agents install` in the affected scope to recover and restore.
+
+Plain `install` and `update --apply` reconcile file-based plugins without
+running vendor plugin commands. Use `agents install --sync-plugins` to
+synchronize Codex, Claude Code and user-scope Antigravity plugins after
+static installation succeeds. If a vendor command fails, the static files
+stay committed. The command reports all results and exits 1. Retry with
+`agents plugin sync --apply` in the same scope.
+`agents install --sync-plugins --dry-run` previews both steps without
+writing files or running vendor commands.
 
 With a valid lock, top-level `install` and `update --apply` prune stale managed
 deployments in the current checkout. Cleanup removes unchanged entries or
@@ -1505,9 +1558,9 @@ The [manifest dump contract](ManifestDump.md) is produced by core and printed
 byte-for-byte, with no CLI wrapper or scope field. The remaining schemas are
 CLI-owned reports, independent of core's state encodings.
 
-Every report has an integer `schemaVersion`: 2 for the manifest dump, update,
-instruction update, install, host plugin list, host plugin sync, credential status, launch previews and
-usage reports, and 1 for the others. Object keys are sorted. Arrays
+Plugin list and sync use `schemaVersion` 3. Plugin add and remove, the manifest
+dump, update, instruction update, install, credential status, launch previews and
+usage reports use version 2. Other reports use version 1. Object keys are sorted. Arrays
 follow core's deterministic ordering; instruction section lists preserve
 selection order, targets and prompt names are sorted, and doctor roots retain
 input order.
@@ -1526,6 +1579,7 @@ schema version. Diagnostic IDs are core-defined strings, not a closed enum.
 
 | Command | Schema | Required root fields |
 | --- | --- | --- |
+| `manifest migrate --json` | [Manifest migration](Schemas/manifest-migrate.schema.json) | `schemaVersion`, `kind: "manifestMigrate"`, `scope`, `dryRun`, `changed`, `changes`, `path` |
 | `manifest --json` | [Manifest dump contract](ManifestDump.md) | Producer-owned manifest object |
 | `skill list --json` | [Installed list](Schemas/installed-list.schema.json) | `schemaVersion`, `kind: "installed"`, `scope`, `skills` |
 | `skill list <source> --json` | [Source list](Schemas/source-list.schema.json) | `schemaVersion`, `kind: "source"`, `scope`, `source`, `skills` |
@@ -1537,12 +1591,12 @@ schema version. Diagnostic IDs are core-defined strings, not a closed enum.
 | `watch status --json`, `watch --json` | [Watch status](Schemas/watch-status.schema.json) | `schemaVersion`, `scope`, `sources` |
 | `watch diff --json` | [Watch diff](Schemas/watch-diff.schema.json) | `schemaVersion`, `scope`, `source` |
 | `lifecycle … --json` | [Lifecycle reports](Schemas/lifecycle.schema.json) | `schemaVersion`, `kind` and fields for each command |
-| `install [--dry-run] --json` | [Install](Schemas/install.schema.json) | `schemaVersion`, `scope`, `skills`, `instructions`, `components` |
+| `install [--dry-run] [--sync-plugins] --json` | [Install](Schemas/install.schema.json) | `schemaVersion`, `scope`, `skills`, `instructions`, `components` |
 | `doctor --json` | [Doctor](Schemas/doctor.schema.json) | `schemaVersion`, `ok`, `roots` |
-| `plugin list --json` | [Host plugin JSON contract](#host-plugin-json) | `schemaVersion`, `kind: "hostPlugins"`, `scope`, `plugins` |
-| `plugin add --json` | [Host plugin JSON contract](#host-plugin-json) | `schemaVersion`, `kind: "hostPluginAdd"`, `scope`, `applied`, `synced`, `ok`, `declarationAction`, `declaration`, `results` |
-| `plugin remove --json` | [Host plugin JSON contract](#host-plugin-json) | `schemaVersion`, `kind: "hostPluginRemove"`, `scope`, `applied`, `cleanup`, `ok`, `declarationAction`, `declaration`, `removedAgents`, `results` |
-| `plugin sync --json` | [Host plugin JSON contract](#host-plugin-json) | `schemaVersion`, `kind: "hostPluginSync"`, `scope`, `applied`, `ok`, `results` |
+| `plugin list --json` | [Plugin list](Schemas/plugin-list.schema.json) | `schemaVersion`, `kind: "plugins"`, `scope`, `plugins` |
+| `plugin add --json` | [Plugin add](Schemas/plugin-add.schema.json) | `schemaVersion`, `kind: "pluginAdd"`, `scope`, `applied`, `synced`, `ok`, `declarationAction`, `declaration`, `results` |
+| `plugin remove --json` | [Plugin remove](Schemas/plugin-remove.schema.json) | `schemaVersion`, `kind: "pluginRemove"`, `scope`, `applied`, `cleanup`, `ok`, `declarationAction`, `declaration`, `removedAgents`, `results` |
+| `plugin sync --json` | [Plugin sync](Schemas/plugin-sync.schema.json) | `schemaVersion`, `kind: "pluginSync"`, `scope`, `applied`, `ok`, `results` |
 | `component list --json` | [Components](Schemas/components-list.schema.json) | `schemaVersion`, `kind`, `scope`, `components` |
 | `component import --json` | [Import](Schemas/import.schema.json) | `schemaVersion`, `kind`, `format`, `sources`, `components`, `diagnostics`, `bindings`, `resources` |
 | `mcp search --json` | [MCP registry search](Schemas/mcp-registry-page.schema.json) | `schemaVersion`, `servers` |
@@ -1619,7 +1673,9 @@ Instruction file snapshots use the same `{ "kind": "file", "base64": "…" }`
 shape as skill files. `install --json` reports restored skills and instruction
 differences. `install --dry-run --json` adds `dryRun: true`, lists each planned
 skill recipient with its mode and path, and omits `lifecycle`. Apply omits
-`dryRun`.
+`dryRun`. With `--sync-plugins`, `plugins` contains vendor-only results in the
+[plugin sync format](#host-plugin-json). An empty array indicates no vendor
+targets. Without the flag the field is omitted.
 
 Version 2 of `install` and top-level `update` includes two optional arrays.
 `pruned` lists planned or completed removals with `path`, `kind`, `name` and
