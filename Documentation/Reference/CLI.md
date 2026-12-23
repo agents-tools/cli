@@ -1396,7 +1396,7 @@ agents install
 agents doctor --ci
 ```
 
-`agents.yaml` uses the [manifest format](https://github.com/agents-tools/agents-core/blob/0.3.8/Documentation/Reference/Manifest.md),
+`agents.yaml` uses the [manifest format](https://github.com/agents-tools/agents-core/blob/master/Documentation/Reference/Manifest.md),
 a versioned YAML mapping with required `version: 1`. Sources are named mappings;
 components are ordered sequences. Unknown structural fields produce located
 diagnostics. The declaration schema and parser are owned by core. Lifecycle

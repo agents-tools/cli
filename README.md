@@ -141,7 +141,7 @@ reports work offline. The [SwiftBar example](Examples/swiftbar-agents.10s.sh)
 uses cached quota for polling and requires `jq`.
 
 Declarations live in `.agent/agents.yaml` for project scope or
-`~/.agents/agents.yaml` for user scope. The [manifest format](https://github.com/agents-tools/agents-core/blob/0.3.8/Documentation/Reference/Manifest.md)
+`~/.agents/agents.yaml` for user scope. The [manifest format](https://github.com/agents-tools/agents-core/blob/master/Documentation/Reference/Manifest.md)
 uses a versioned YAML mapping. `agents manifest` summarizes local declarations.
 Add `--json` for the manifest object and source locations.
 
