@@ -23,7 +23,7 @@ struct ListHostPlugins: ParsableCommand {
   func run() throws {
     let runtime = RuntimeEnvironment()
     let scope = location.scope
-    let plugins = try HostPluginExecutor.inspect(
+    let plugins = try ScopeAuditOperations.inspectHostPlugins(
       scope: scope, agents: agents.recipients, environment: runtime, includeUnmanaged: !declaredOnly
     )
     let report = HostPluginListReport(scope: scope, plugins: plugins)

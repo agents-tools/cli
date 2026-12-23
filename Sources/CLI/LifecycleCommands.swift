@@ -1,5 +1,4 @@
 import AgentsCore
-import AgentsInstructions
 import AgentsSkills
 import AgentsUpdates
 import ArgumentParser
@@ -301,23 +300,11 @@ struct Doctor: ParsableCommand {
       let runtime = RuntimeEnvironment(
         projectDirectory: project, homeDirectory: environment.homeDirectory,
         environment: environment.environment)
-      let report = try SkillOperations.doctor(
-        scope: scope, agents: agents.recipients,
-        environment: runtime)
-      let instructions = try InstructionOperations.doctor(
-        scope: scope, environment: runtime)
-      let inventory = try UpdateOperations.inspect(scope: scope, environment: runtime)
-      let pendingRecovery =
-        inventory.recovery.pending
-        || report.checks.contains {
-          ["pending-recovery", "unresolved-transaction"].contains($0.id)
-        }
-        || instructions.diagnostics.contains {
-          $0.kind == .pendingRecovery || $0.kind == .unresolvedTransaction
-        }
+      let scopeAudit = try ScopeAuditOperations.audit(
+        scope: scope, agents: agents.recipients, environment: runtime)
       let governance: SkillGovernanceReport?
       let governanceChecks: [CheckItem]
-      if pendingRecovery {
+      if scopeAudit.pendingRecovery {
         governance = nil
         governanceChecks = []
       } else {
@@ -335,7 +322,7 @@ struct Doctor: ParsableCommand {
         }
       }
       let policyChecks: [CheckItem]
-      if inventory.recovery.pending {
+      if scopeAudit.inspection.recovery.pending {
         policyChecks = []
       } else {
         do {
@@ -384,8 +371,8 @@ struct Doctor: ParsableCommand {
       reports.append(
         DoctorRoot(
           root: scope == .user ? environment.homeDirectory.path : project.path,
-          scope: scope.rawValue, report: report, instructions: instructions,
-          environment: runtime, inventory: inventory, policyChecks: policyChecks,
+          scope: scope.rawValue, report: scopeAudit.skills, instructions: scopeAudit.instructions,
+          environment: runtime, inventory: scopeAudit.inspection, policyChecks: policyChecks,
           governance: governance, governanceChecks: governanceChecks, ci: ci))
     }
     let report = DoctorOutput(roots: reports)
