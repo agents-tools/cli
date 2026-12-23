@@ -55,9 +55,7 @@ func previewAfterRecovery<Review>(
     // A read-only review cannot repair a journal. Admit the scope's writer without applying
     // an update, then prepare a fresh review before any lifecycle action can start.
     do {
-      try UpdateOperations.withPreparedUpdate(UpdateRequest(operation: .restore), scope: scope) {
-        _ in
-      }
+      try UpdateOperations.withPreparedUpdate(.restore(), scope: scope) { _ in }
     } catch CoreError.transactionRecovered(let path) {
       Terminal.notice(
         "Recovered interrupted transaction at \(HumanPaths().path(path)); retrying once.")

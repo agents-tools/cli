@@ -228,8 +228,8 @@ struct RemoveComponents: AsyncParsableCommand {
     let review = try previewAfterRecovery(scope: scope) {
       let inspection = try UpdateOperations.inspect(scope: scope)
       let selected = try selection.select(in: inspection)
-      let request = UpdateRequest(
-        operation: .remove, selections: [selected], agents: agents.recipients)
+      let request = ExecutionIntent.remove(
+        .init(selections: [selected], agents: agents.recipients))
       return try UpdateOperations.previewLifecycle(
         writing.request(request), intent: .uninstall, scope: scope)
     }

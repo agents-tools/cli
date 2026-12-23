@@ -22,8 +22,7 @@ struct Install: AsyncParsableCommand {
 
   func run() async throws {
     if dryRun {
-      let report = try UpdateOperations.preview(
-        UpdateRequest(operation: .restore), scope: location.scope)
+      let report = try UpdateOperations.preview(.restore(), scope: location.scope)
       let plugins = try await vendorPlugins(apply: false)
       if json {
         var output = InstallReport(preview: report)
@@ -50,8 +49,7 @@ struct Install: AsyncParsableCommand {
       return
     }
     let review = try previewAfterRecovery(scope: location.scope) {
-      try UpdateOperations.previewLifecycle(
-        UpdateRequest(operation: .restore), intent: .install, scope: location.scope)
+      try UpdateOperations.previewLifecycle(.restore(), intent: .install, scope: location.scope)
     }
     try await applyLifecycle(
       review, scope: location.scope, bindingProvider: bindings.provider(), json: json,
@@ -207,7 +205,7 @@ struct UpdateSkills: AsyncParsableCommand {
     if options.apply {
       let review = try previewAfterRecovery(scope: scope) {
         try UpdateOperations.previewLifecycle(
-          UpdateRequest(kinds: [.skills], names: names), intent: .update, scope: scope)
+          .update(.init(kinds: [.skills], names: names)), intent: .update, scope: scope)
       }
       if review.ownershipConflict == nil {
         Terminal.differences(review.report.skills, paths: options.location.paths)

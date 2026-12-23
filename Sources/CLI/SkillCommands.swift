@@ -114,8 +114,8 @@ struct Remove: AsyncParsableCommand {
 
   func run() async throws {
     let selectedNames = names.map(PathSafety.sanitizeName)
-    let request = UpdateRequest(
-      operation: .remove, kinds: [.skills], names: selectedNames, agents: agents.recipients)
+    let request = ExecutionIntent.remove(
+      .init(kinds: [.skills], names: selectedNames, agents: agents.recipients))
     let review = try previewAfterRecovery(scope: location.scope) {
       try UpdateOperations.previewLifecycle(request, intent: .uninstall, scope: location.scope)
     }
