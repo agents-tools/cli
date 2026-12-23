@@ -321,3 +321,89 @@ struct ManifestExecutableTests {
         == "invalid manifest\n")
   }
 }
+
+extension ManifestExecutableTests {
+  @Test(arguments: [false, true])
+  func migratePreservesGroupsAndCommentsAndIsIdempotent(json: Bool) throws {
+    let fixture = try CLIFixture()
+    let source = """
+      version: 1
+      # Keep the catalog
+      components:
+        - kind: 'hostPlugin' # catalog
+          name: docs
+          pluginId: docs@work
+          agents: [codex]
+        - {kind: plugin, mode: native, name: tools, source: ".", path: tools, agents: [gemini-cli]}
+      groups:
+        shared:
+          components: [{kind: plugin, name: pack, source: ".", path: pack}] # expanded
+      """
+    try fixture.writeManifest(source, scope: "user")
+    let url = fixture.state("agents.yaml", scope: "user")
+    let expected =
+      source.replacingOccurrences(
+        of: "kind: 'hostPlugin'", with: "mode: host\n    kind: 'plugin'"
+      ).replacingOccurrences(of: "mode: native", with: "mode: host")
+      .replacingOccurrences(of: "[{kind: plugin", with: "[{mode: components, kind: plugin") + "\n"
+    let command = ["manifest", "migrate", "--scope", "user"] + (json ? ["--json"] : [])
+    for (dryRun, changes) in [(true, 3), (false, 3), (false, 0)] {
+      let result = try fixture.success(command + (dryRun ? ["--dry-run"] : []))
+      if json {
+        let report = try result.json()
+        #expect(report["schemaVersion"] as? Int == 1)
+        #expect(report["kind"] as? String == "manifestMigrate")
+        #expect(report["scope"] as? String == "user")
+        #expect(report["path"] as? String == url.path)
+        #expect(report["dryRun"] as? Bool == dryRun)
+        #expect(report["changed"] as? Bool == (changes > 0))
+        #expect(report["changes"] as? Int == changes)
+      } else {
+        let action = dryRun ? "Would migrate" : "Migrated"
+        #expect(
+          result.stdout.contains(
+            changes == 0 ? "No plugin declarations" : "\(action) 3 plugin declarations"))
+        #expect(result.stdout.contains("Preview only") == dryRun)
+      }
+      #expect(try String(contentsOf: url, encoding: .utf8) == (dryRun ? source + "\n" : expected))
+      if dryRun {
+        #expect(
+          try FileManager.default.contentsOfDirectory(atPath: fixture.state("", scope: "user").path)
+            == ["agents.yaml"])
+      }
+    }
+    let inspect = ["manifest", "--scope", "user"]
+    #expect(try fixture.success(inspect).stdout.contains("plugin  2"))
+    let dump = try fixture.success(inspect + ["--json"])
+    #expect(
+      Data(dump.stdout.utf8) == Data(try ManifestDump(bytes: Array(expected.utf8)).encodedJSON()))
+  }
+
+  @Test func migrateRefusesStandaloneClaudeBundleWithoutChangingState() throws {
+    let fixture = try CLIFixture()
+    try fixture.writeManifest(
+      """
+      version: 1
+      components:
+        - {kind: hostPlugin, name: docs, agents: [codex], pluginId: docs@work}
+        - {kind: plugin, mode: native, name: tools, source: ".", path: tools, agents: [claude-code]}
+      """)
+    let folder = fixture.project.appendingPathComponent("tools/.claude-plugin")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data(#"{"name":"tools"}"#.utf8).write(to: folder.appendingPathComponent("plugin.json"))
+    let checkout = fixture.state("cache/installed.json")
+    try FileManager.default.createDirectory(
+      at: checkout.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data("ownership".utf8).write(to: checkout)
+    let files = [fixture.state("agents.yaml"), checkout]
+    let before = try files.map { try Data(contentsOf: $0) }
+    for flags in [["--dry-run"], ["--json"]] {
+      let result = try fixture.run(["manifest", "migrate"] + flags)
+      #expect(result.status == 1 && result.stdout.isEmpty)
+      #expect(result.stderr.contains("[manifest.migration]"))
+      #expect(
+        result.stderr.contains("marketplace.json") && result.stderr.contains("mode: components"))
+      #expect(try files.map { try Data(contentsOf: $0) } == before)
+    }
+  }
+}

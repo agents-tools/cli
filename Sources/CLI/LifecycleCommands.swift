@@ -1,5 +1,4 @@
 import AgentsCore
-import AgentsInstructions
 import AgentsSkills
 import AgentsUpdates
 import ArgumentParser
@@ -12,21 +11,76 @@ struct Install: AsyncParsableCommand {
 
   @OptionGroup var location: ScopeOptions
   @OptionGroup var bindings: BindingOptions
+  @Flag(help: "Preview restoration and stale deployment cleanup without writing.") var dryRun =
+    false
+  @Flag(
+    name: .customLong("sync-plugins"),
+    help: "Synchronize vendor plugins after restoration. With --dry-run, preview both steps.")
+  var syncPlugins = false
   @Flag(help: "Print the versioned JSON report.") var json = false
 
   func run() async throws {
+    if dryRun {
+      let report = try UpdateOperations.preview(.restore(), scope: location.scope)
+      let plugins = try await vendorPlugins(apply: false)
+      if json {
+        var output = InstallReport(preview: report)
+        output.plugins = plugins?.results
+        try Terminal.json(output)
+      } else {
+        let paths = location.paths
+        Terminal.instructionNotes(report.instructions)
+        for skill in report.plannedSkills {
+          Terminal.write(
+            "Would restore skill \(Terminal.line(skill.name)) for \(skill.agent) (\(skill.mode)) at \(paths.path(skill.path)).\n"
+          )
+        }
+        for target in report.instructions.targets where target.changed && target.after != nil {
+          Terminal.write("Would restore instructions in \(paths.path(target.url.path)).\n")
+        }
+        Terminal.componentChanges(report.activeComponents, paths: paths, applied: false)
+        Terminal.cleanup(report, paths: paths, applied: false)
+        if let plugins {
+          HostPluginFormatting(paths: paths).printResults(plugins.results, applied: false)
+        }
+        Terminal.write("Preview only. Run again without --dry-run to apply.\n")
+      }
+      return
+    }
     let review = try previewAfterRecovery(scope: location.scope) {
-      try UpdateOperations.previewLifecycle(
-        UpdateRequest(operation: .restore), intent: .install, scope: location.scope)
+      try UpdateOperations.previewLifecycle(.restore(), intent: .install, scope: location.scope)
     }
     try await applyLifecycle(
       review, scope: location.scope, bindingProvider: bindings.provider(), json: json,
       completed: finish)
   }
 
-  private func finish(_ result: UpdateApplyResult, _ lifecycle: PackageLifecycleReport?) throws {
+  private func vendorPlugins(apply: Bool) async throws -> HostPluginSyncReport? {
+    guard syncPlugins else { return nil }
+    let results = try await HostPluginExecutor.sync(
+      scope: location.scope, apply: apply, vendorOnly: true)
+    return HostPluginSyncReport(scope: location.scope, applied: apply, results: results)
+  }
+
+  private func finish(_ result: UpdateApplyResult, _ lifecycle: PackageLifecycleReport?)
+    async throws
+  {
+    // The lifecycle also reports committed results on interruption or pending recovery.
+    let plugins: HostPluginSyncReport?
+    if lifecycle?.interrupted == true || lifecycle?.recoveryPending == true {
+      plugins = nil
+    } else {
+      do {
+        plugins = try await vendorPlugins(apply: true)
+      } catch {
+        Terminal.notice("Static installation succeeded. Vendor plugin synchronization failed.")
+        throw error
+      }
+    }
     if json {
-      try Terminal.json(InstallReport(result, lifecycle: lifecycle))
+      var output = InstallReport(result, lifecycle: lifecycle)
+      output.plugins = plugins?.results
+      try Terminal.json(output)
     } else {
       Terminal.instructionNotes(result.report.instructions)
       if result.installedSkills.isEmpty {
@@ -45,7 +99,41 @@ struct Install: AsyncParsableCommand {
           }
         }
       }
-      Terminal.componentChanges(result.report.components, paths: location.paths, applied: true)
+      Terminal.componentChanges(
+        result.report.activeComponents, paths: location.paths, applied: true)
+      Terminal.cleanup(result.report, paths: location.paths, applied: true)
+      if let plugins {
+        HostPluginFormatting(paths: location.paths).printResults(plugins.results, applied: true)
+        if !plugins.ok {
+          Terminal.write("Static installation succeeded. Vendor plugin synchronization failed.\n")
+        }
+      }
+    }
+    if plugins?.ok == false { throw ExitCode.failure }
+  }
+}
+
+extension CombinedUpdateReport {
+  fileprivate var activeComponents: [ComponentUpdateChange] {
+    components.filter { change in
+      !pruned.contains {
+        $0.path == change.path && $0.kind == change.kind && $0.name == change.name
+      }
+    }
+  }
+}
+
+extension Terminal {
+  static func cleanup(_ report: CombinedUpdateReport, paths: HumanPaths, applied: Bool) {
+    for item in report.pruned {
+      let verb = applied ? "Pruned" : "Would prune"
+      write("\(verb) stale \(line(item.kind)) \(line(item.name)) (\(paths.path(item.path))).\n")
+    }
+    for item in report.driftedOrphans {
+      let verb = applied ? "Kept" : "Would keep"
+      write(
+        "\(verb) modified orphan \(line(item.kind)) \(line(item.name)) (\(paths.path(item.path))).\n"
+      )
     }
   }
 }
@@ -85,9 +173,11 @@ struct Update: AsyncParsableCommand {
       }
       try await applyLifecycle(review, scope: scope, bindingProvider: writing.bindings.provider()) {
         receipt, _ in
-        Terminal.updatedSkills(receipt.report.skills)
+        Terminal.cleanup(receipt.report, paths: paths, applied: true)
+        Terminal.updatedSkills(
+          receipt.report.skills, keptPaths: Set(receipt.report.driftedOrphans.map(\.path)))
         Terminal.updatedInstructions(receipt.report.instructions, paths: paths)
-        Terminal.componentChanges(receipt.report.components, paths: paths, applied: true)
+        Terminal.componentChanges(receipt.report.activeComponents, paths: paths, applied: true)
         Terminal.promptReminder(receipt.report.instructions.changedPrompts)
       }
     } else {
@@ -96,6 +186,7 @@ struct Update: AsyncParsableCommand {
         try Terminal.json(UpdateReport(report))
       } else {
         Terminal.updateDifferences(report, paths: paths)
+        Terminal.cleanup(report, paths: paths, applied: false)
         options.previewNotice(changed: report.hasChanges && report.instructions.conflicts.isEmpty)
       }
     }
@@ -113,7 +204,7 @@ struct UpdateSkills: AsyncParsableCommand {
     if options.apply {
       let review = try previewAfterRecovery(scope: scope) {
         try UpdateOperations.previewLifecycle(
-          UpdateRequest(kinds: [.skills], names: names), intent: .update, scope: scope)
+          .update(.init(kinds: [.skills], names: names)), intent: .update, scope: scope)
       }
       if review.ownershipConflict == nil {
         Terminal.differences(review.report.skills, paths: options.location.paths)
@@ -163,8 +254,7 @@ struct Doctor: ParsableCommand {
     name: .long, parsing: .upToNextOption,
     help: "Audit these project directories read-only. Repeat for several.")
   var root: [String] = []
-  @Flag(help: "Fail CI when locked skill or instruction outputs are missing or changed.") var ci =
-    false
+  @Flag(help: "Fail CI for missing, changed, or stale managed deployments.") var ci = false
   @Flag(help: "Require a readable organization source policy in the audit.")
   var requireOrganizationPolicy = false
   @Flag(help: "Print the versioned JSON report.") var json = false
@@ -210,23 +300,11 @@ struct Doctor: ParsableCommand {
       let runtime = RuntimeEnvironment(
         projectDirectory: project, homeDirectory: environment.homeDirectory,
         environment: environment.environment)
-      let report = try SkillOperations.doctor(
-        scope: scope, agents: agents.recipients,
-        environment: runtime)
-      let instructions = try InstructionOperations.doctor(
-        scope: scope, environment: runtime)
-      let inventory = try UpdateOperations.inspect(scope: scope, environment: runtime)
-      let pendingRecovery =
-        inventory.recovery.pending
-        || report.checks.contains {
-          ["pending-recovery", "unresolved-transaction"].contains($0.id)
-        }
-        || instructions.diagnostics.contains {
-          $0.kind == .pendingRecovery || $0.kind == .unresolvedTransaction
-        }
+      let scopeAudit = try ScopeAuditOperations.audit(
+        scope: scope, agents: agents.recipients, environment: runtime)
       let governance: SkillGovernanceReport?
       let governanceChecks: [CheckItem]
-      if pendingRecovery {
+      if scopeAudit.pendingRecovery {
         governance = nil
         governanceChecks = []
       } else {
@@ -244,7 +322,7 @@ struct Doctor: ParsableCommand {
         }
       }
       let policyChecks: [CheckItem]
-      if inventory.recovery.pending {
+      if scopeAudit.inspection.recovery.pending {
         policyChecks = []
       } else {
         do {
@@ -293,8 +371,8 @@ struct Doctor: ParsableCommand {
       reports.append(
         DoctorRoot(
           root: scope == .user ? environment.homeDirectory.path : project.path,
-          scope: scope.rawValue, report: report, instructions: instructions,
-          environment: runtime, inventory: inventory, policyChecks: policyChecks,
+          scope: scope.rawValue, report: scopeAudit.skills, instructions: scopeAudit.instructions,
+          environment: runtime, inventory: scopeAudit.inspection, policyChecks: policyChecks,
           governance: governance, governanceChecks: governanceChecks, ci: ci))
     }
     let report = DoctorOutput(roots: reports)

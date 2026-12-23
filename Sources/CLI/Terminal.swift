@@ -85,6 +85,9 @@ enum Terminal {
     }
     let action: String
     switch error {
+    case is ManifestFailure where command is MigrateManifest:
+      action =
+        "correct the reported declaration and retry 'agents manifest migrate --dry-run' in the same scope"
     case is ManifestFailure:
       action = "fix the reported agents.yaml diagnostics and retry"
     case CoreError.recoveryPending(let message)
@@ -95,7 +98,8 @@ enum Terminal {
         "run 'agents install' in the same scope (add --scope user for user state) to finish recovery"
     case CoreError.missingDeclaration:
       action = "restore agents.yaml from version control before retrying"
-    case CoreError.notFound where command is Manifest:
+    case CoreError.notFound
+    where command is Manifest || command is InspectManifest || command is MigrateManifest:
       action =
         "create agents.yaml in the selected scope before running 'agents manifest'"
     case CoreError.transactionRecovered:
@@ -364,7 +368,7 @@ enum Terminal {
       }
     }
     componentChanges(report.components, paths: paths, applied: false)
-    let skills = report.skills
+    let skills = report.skillUpdates
     missingSkillLock(report.lockMissing && !skills.isEmpty)
     let items = HumanItem.ordered(skillItems(skills) + instructionItems(instructions))
     for item in items {

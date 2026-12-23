@@ -71,6 +71,18 @@ struct ParsingTests {
     #expect(all.agents.recipients == nil)
   }
 
+  @Test(arguments: [false, true], [false, true])
+  func updateWritePermissions(replace: Bool, changingAccess: Bool) throws {
+    var arguments = ["update", "--apply"]
+    if replace { arguments.append("--replace") }
+    if changingAccess { arguments.append("--changing-access") }
+    let command = try #require(try Agents.parseAsRoot(arguments) as? Update)
+    let options = command.writing.request().options
+    #expect(options.replace == replace)
+    #expect(options.changingAccess == changingAccess)
+    #expect(options.pruneObsolete == nil)
+  }
+
   @Test func lifecycleOptions() throws {
     let install = try #require(try Agents.parseAsRoot(["install", "--scope", "user"]) as? Install)
     #expect(install.location.scope == .user)

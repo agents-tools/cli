@@ -147,8 +147,8 @@ struct RemoveInstructions: AsyncParsableCommand {
   }
 
   func run() async throws {
-    let request = UpdateRequest(
-      operation: .remove, kinds: [.instructions], names: names, agents: agents.recipients)
+    let request = ExecutionIntent.remove(
+      .init(kinds: [.instructions], names: names, agents: agents.recipients))
     let review = try previewAfterRecovery(scope: location.scope) {
       try UpdateOperations.previewLifecycle(request, intent: .uninstall, scope: location.scope)
     }

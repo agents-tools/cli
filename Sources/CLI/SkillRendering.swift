@@ -87,10 +87,12 @@ extension Terminal {
   }
 
   static func updatedSkills(
-    _ results: [UpdateResult], write: (String) -> Void = Terminal.write
+    _ results: [UpdateResult], keptPaths: Set<String> = [], write: (String) -> Void = Terminal.write
   ) {
     for result in results.sorted(by: { $0.skill < $1.skill }) where result.changed {
-      let removed = result.membership.filter { $0.after == .absent }.map(\.agent)
+      let removed = result.membership.filter {
+        $0.after == .absent && !keptPaths.contains($0.path)
+      }.map(\.agent)
       let added = result.membership.filter { $0.before == .absent && $0.after != .absent }.map(
         \.agent)
       let updated = result.membership.filter { $0.before != .absent && $0.after != .absent }.map(

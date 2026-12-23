@@ -5,7 +5,7 @@ import ArgumentParser
 struct PluginsCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "plugin",
-    abstract: "Inspect, declare, remove, and synchronize host-native plugins.",
+    abstract: "Inspect, declare, remove, and synchronize plugins in host mode.",
     subcommands: [
       ListHostPlugins.self, AddHostPlugin.self, RemoveHostPlugin.self, SyncHostPlugins.self,
     ])
@@ -16,14 +16,14 @@ struct ListHostPlugins: ParsableCommand {
     commandName: "list", abstract: "Inspect declared and observed host plugins.")
 
   @OptionGroup var location: ScopeOptions
-  @OptionGroup var agents: AgentOptions
+  @OptionGroup var agents: PluginAgentOptions
   @Flag(help: "Show only plugins declared in the selected scope.") var declaredOnly = false
   @Flag(help: "Print the versioned JSON report.") var json = false
 
   func run() throws {
     let runtime = RuntimeEnvironment()
     let scope = location.scope
-    let plugins = try HostPluginExecutor.inspect(
+    let plugins = try ScopeAuditOperations.inspectHostPlugins(
       scope: scope, agents: agents.recipients, environment: runtime, includeUnmanaged: !declaredOnly
     )
     let report = HostPluginListReport(scope: scope, plugins: plugins)
@@ -56,12 +56,23 @@ struct ListHostPlugins: ParsableCommand {
   }
 }
 
+struct PluginAgentOptions: ParsableArguments {
+  @Option(
+    help:
+      "Filter by host (codex, claude-code, cursor, gemini-cli, antigravity). Repeat for several.",
+    transform: parseHostPluginAgent)
+  var agent: [AgentID] = []
+
+  var recipients: [AgentID]? { agent.isEmpty ? nil : agent }
+}
+
 private func parseHostPluginAgent(_ value: String) throws -> AgentID {
   guard let agent = AgentID(rawValue: value),
-    [.codex, .claudeCode, .cursor, .antigravity].contains(agent)
+    [.codex, .claudeCode, .cursor, .geminiCLI, .antigravity].contains(agent)
   else {
     throw ValidationError(
-      "Invalid host plugin agent '\(value)'; choose codex, claude-code, cursor, or antigravity")
+      "Invalid host plugin agent '\(value)'; choose codex, claude-code, cursor, gemini-cli, or antigravity"
+    )
   }
   return agent
 }
@@ -87,7 +98,8 @@ struct AddHostPlugin: AsyncParsableCommand {
   var source: String?
   @Option(help: "Bundle path relative to the source discovery root.") var path: String?
   @Option(
-    help: "Target host: codex, claude-code, cursor, or antigravity. Repeat for multi-host bundles.",
+    help:
+      "Target host: codex, claude-code, cursor, gemini-cli, or antigravity. Repeat for multi-host bundles.",
     transform: parseHostPluginAgent)
   var agent: [AgentID] = []
   @Option(
@@ -182,7 +194,8 @@ struct RemoveHostPlugin: AsyncParsableCommand {
   )
   var target: String
   @Option(
-    help: "Limit removal to the selected host(s) of a multi-host bundle. Repeat for several.",
+    help:
+      "Limit removal to codex, claude-code, cursor, gemini-cli, or antigravity. Repeat for several.",
     transform: parseHostPluginAgent)
   var agent: [AgentID] = []
   @Flag(help: "Disable the managed plugin in the host before removing its declaration.")
@@ -228,7 +241,7 @@ struct SyncHostPlugins: AsyncParsableCommand {
     commandName: "sync", abstract: "Preview or apply declared host plugin changes.")
 
   @OptionGroup var location: ScopeOptions
-  @OptionGroup var agents: AgentOptions
+  @OptionGroup var agents: PluginAgentOptions
   @Flag(help: "Synchronize host plugins and verify the resulting state.") var apply = false
   @Flag(help: "Print the versioned JSON report.") var json = false
 
@@ -247,7 +260,7 @@ struct SyncHostPlugins: AsyncParsableCommand {
   }
 }
 
-private struct HostPluginFormatting {
+struct HostPluginFormatting {
   let paths: HumanPaths
 
   func printAdd(_ report: HostPluginAddReport) {
@@ -329,7 +342,7 @@ private struct HostPluginFormatting {
   }
 
   @discardableResult
-  private func printResults(_ results: [HostPluginSyncReport.Result], applied: Bool) -> Bool {
+  func printResults(_ results: [HostPluginSyncReport.Result], applied: Bool) -> Bool {
     var hasChanges = false
     for result in results {
       let status = result.status

@@ -249,17 +249,37 @@ struct PromptMapping: Encodable {
 struct InstallReport: Encodable {
   let schemaVersion = 2
   let scope: String
+  let dryRun: Bool?
   let skills: [RestoredSkill]
   let instructions: InstructionChanges
   let components: [ComponentChangeItem]
+  let pruned: [PrunedItem]?
+  let driftedOrphans: [DriftedOrphanItem]?
   let lifecycle: PackageLifecycleReport?
+  var plugins: [HostPluginSyncReport.Result]?
 
   init(_ result: UpdateApplyResult, lifecycle: PackageLifecycleReport?) {
+    self.init(
+      result.report, skills: result.installedSkills.map(RestoredSkill.init),
+      dryRun: nil, lifecycle: lifecycle)
+  }
+
+  init(preview report: CombinedUpdateReport) {
+    self.init(report, skills: report.plannedSkills, dryRun: true, lifecycle: nil)
+  }
+
+  private init(
+    _ report: CombinedUpdateReport, skills: [RestoredSkill], dryRun: Bool?,
+    lifecycle: PackageLifecycleReport?
+  ) {
+    scope = report.scope.rawValue
+    self.dryRun = dryRun
+    self.skills = skills
+    instructions = InstructionChanges(report.instructions)
+    components = report.components.map(ComponentChangeItem.init)
+    pruned = report.prunedItems
+    driftedOrphans = report.driftedOrphanItems
     self.lifecycle = lifecycle
-    scope = result.report.scope.rawValue
-    skills = result.installedSkills.map(RestoredSkill.init)
-    instructions = InstructionChanges(result.report.instructions)
-    components = result.report.components.map(ComponentChangeItem.init)
   }
 }
 
@@ -268,11 +288,55 @@ struct RestoredSkill: Encodable {
   let agent: String
   let mode: String
   let path: String
+}
 
+extension RestoredSkill {
   init(_ result: InstallResult) {
     name = result.skill
     agent = result.agent.rawValue
     mode = result.mode.rawValue
     path = result.path
+  }
+}
+
+struct PrunedItem: Encodable {
+  let path: String
+  let kind: String
+  let name: String
+  let region: String?
+}
+
+struct DriftedOrphanItem: Encodable {
+  let path: String
+  let kind: String
+  let component: String
+  let name: String
+  let reason: String
+  let region: String?
+}
+
+extension CombinedUpdateReport {
+  var plannedSkills: [RestoredSkill] {
+    skills.flatMap { skill in
+      skill.membership.compactMap { change -> RestoredSkill? in
+        guard case .installed(let mode) = change.after else { return nil }
+        return RestoredSkill(
+          name: skill.skill, agent: change.agent.rawValue, mode: mode.rawValue, path: change.path)
+      }
+    }
+  }
+
+  var prunedItems: [PrunedItem]? {
+    guard !pruned.isEmpty else { return nil }
+    return pruned.map { .init(path: $0.path, kind: $0.kind, name: $0.name, region: $0.region) }
+  }
+
+  var driftedOrphanItems: [DriftedOrphanItem]? {
+    guard !driftedOrphans.isEmpty else { return nil }
+    return driftedOrphans.map {
+      .init(
+        path: $0.path, kind: $0.kind, component: $0.component, name: $0.name,
+        reason: $0.reason, region: $0.region)
+    }
   }
 }

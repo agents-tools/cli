@@ -6,8 +6,8 @@ struct HostPluginCLITests {
     let fixture = try CLIFixture()
     let report = try fixture.success(["plugin", "list", "--json"]).json()
     #expect(Set(report.keys) == ["schemaVersion", "kind", "scope", "plugins"])
-    #expect(report["schemaVersion"] as? Int == 2)
-    #expect(report["kind"] as? String == "hostPlugins")
+    #expect(report["schemaVersion"] as? Int == 3)
+    #expect(report["kind"] as? String == "plugins")
     #expect(report["scope"] as? String == "project")
     #expect((report["plugins"] as? [Any])?.isEmpty == true)
     let human = try fixture.success(["plugin", "list"]).stdout
@@ -22,8 +22,8 @@ struct HostPluginCLITests {
       """
       version: 1
       components:
-        - {kind: hostPlugin, name: missing, pluginId: docs@work, agents: [codex]}
-        - {kind: hostPlugin, name: review, pluginId: review@work, agents: [claude-code], claudeScope: local}
+        - {kind: plugin, mode: host, name: missing, pluginId: docs@work, agents: [codex]}
+        - {kind: plugin, mode: host, name: review, pluginId: review@work, agents: [claude-code], claudeScope: local}
       """, scope: "user")
     let config = fixture.home.appendingPathComponent(".codex/config.toml")
     try write(#"[plugins."other@work"]"# + "\nenabled = false\n", to: config)
@@ -75,9 +75,9 @@ struct HostPluginCLITests {
       """
       version: 1
       components:
-        - {kind: hostPlugin, name: github, pluginId: github@curated, agents: [codex]}
-        - {kind: hostPlugin, name: review, pluginId: review@work, agents: [claude-code]}
-        - {kind: hostPlugin, name: local, source: ".", path: bundles/local, agents: [antigravity]}
+        - {kind: plugin, mode: host, name: github, pluginId: github@curated, agents: [codex]}
+        - {kind: plugin, mode: host, name: review, pluginId: review@work, agents: [claude-code]}
+        - {kind: plugin, mode: host, name: local, source: ".", path: bundles/local, agents: [antigravity]}
       """)
     try write(
       #"{"name":"local"}"#, to: fixture.project.appendingPathComponent("bundles/local/plugin.json"))
@@ -89,8 +89,8 @@ struct HostPluginCLITests {
     let args = ["plugin", "sync", "--agent", "codex", "--agent", "antigravity"]
     let report = try fixture.success(args + ["--json"], environment: environment).json()
     #expect(Set(report.keys) == ["schemaVersion", "kind", "scope", "applied", "ok", "results"])
-    #expect(report["schemaVersion"] as? Int == 2)
-    #expect(report["kind"] as? String == "hostPluginSync")
+    #expect(report["schemaVersion"] as? Int == 3)
+    #expect(report["kind"] as? String == "pluginSync")
     #expect(report["scope"] as? String == "project")
     #expect(report["applied"] as? Bool == false && report["ok"] as? Bool == true)
     let results = try #require(report["results"] as? [[String: Any]])
@@ -135,9 +135,9 @@ struct HostPluginCLITests {
     let manifest = """
       version: 1
       components:
-        - {kind: hostPlugin, name: github, pluginId: github@curated, agents: [codex], enabled: false}
-        - {kind: hostPlugin, name: review, pluginId: review@work, agents: [claude-code], enabled: false}
-        - {kind: hostPlugin, name: notes, pluginId: notes, agents: [antigravity], enabled: false}
+        - {kind: plugin, mode: host, name: github, pluginId: github@curated, agents: [codex], enabled: false}
+        - {kind: plugin, mode: host, name: review, pluginId: review@work, agents: [claude-code], enabled: false}
+        - {kind: plugin, mode: host, name: notes, pluginId: notes, agents: [antigravity], enabled: false}
       """
     try fixture.writeManifest(manifest, scope: "user")
     try shim(
@@ -254,9 +254,9 @@ struct HostPluginCLITests {
       """
       version: 1
       components:
-        - {kind: hostPlugin, name: github, pluginId: github@curated, agents: [codex]}
-        - {kind: hostPlugin, name: review, pluginId: review@work, agents: [claude-code]}
-        - {kind: hostPlugin, name: notes, pluginId: notes, agents: [antigravity]}
+        - {kind: plugin, mode: host, name: github, pluginId: github@curated, agents: [codex]}
+        - {kind: plugin, mode: host, name: review, pluginId: review@work, agents: [claude-code]}
+        - {kind: plugin, mode: host, name: notes, pluginId: notes, agents: [antigravity]}
       """)
     try shim("claude", body: "echo 'Authentication required' >&2\nexit 1", fixture: fixture)
     let environment = ["PATH": fixture.root.path]
@@ -271,11 +271,11 @@ struct HostPluginCLITests {
     #expect(report["applied"] as? Bool == true && report["ok"] as? Bool == false)
     let results = try #require(report["results"] as? [[String: Any]])
     #expect(
-      results.map { $0["outcome"] as? String } == ["cliUnavailable", "authRequired", "unsupported"])
+      results.map { $0["outcome"] as? String } == ["failed", "failed", "unsupported"])
     #expect(
       results.last?["diagnostic"] as? String
-        == "A project Antigravity plugin needs a local bundle or an existing installation.")
-    #expect(results.last?["commandsRun"] as? [[String]] == [])
+        == "Antigravity project plugins require source + path. Use --scope user for pluginId.")
+    #expect(results.allSatisfy { $0["commandsRun"] as? [[String]] == [] })
 
     for (agent, outcome) in [
       ("codex", "cliUnavailable"), ("claude-code", "authRequired"), ("antigravity", "unsupported"),
@@ -295,7 +295,7 @@ struct HostPluginCLITests {
       version: 1
       sources: {pack: {path: ./pack}}
       components:
-        - {kind: hostPlugin, name: review, source: pack, path: review, agents: [antigravity]}
+        - {kind: plugin, mode: host, name: review, source: pack, path: review, agents: [antigravity]}
       """, scope: "user")
     let bundle = fixture.project.appendingPathComponent("pack/review")
     try write(#"{"name":"review"}"#, to: bundle.appendingPathComponent("plugin.json"))
@@ -384,7 +384,7 @@ struct HostPluginCLITests {
       version: 1
       sources: {pack: {path: ../source}}
       components:
-        - {kind: hostPlugin, name: review, source: \(cursor ? "." : "pack"), path: \(cursor ? "bundle" : "review"), agents: [\(agent)], enabled: true}
+        - {kind: plugin, mode: host, name: review, source: \(cursor ? "." : "pack"), path: \(cursor ? "bundle" : "review"), agents: [\(agent)], enabled: true}
       """
     try fixture.writeManifest(manifest, scope: scope)
     try write(
@@ -462,7 +462,7 @@ struct HostPluginCLITests {
       version: 1
       sources: {pack: {path: ./pack}}
       components:
-        - {kind: hostPlugin, name: review, source: pack, path: review, agents: [codex, claude-code]}
+        - {kind: plugin, mode: host, name: review, source: pack, path: review, agents: [codex, claude-code]}
       """, scope: "user")
     let pack = fixture.project.appendingPathComponent("pack")
     let bundle = pack.appendingPathComponent("review")
@@ -554,7 +554,7 @@ struct HostPluginCLITests {
       """
       version: 1
       components:
-        - {kind: hostPlugin, name: review, pluginId: review@curated, agents: [cursor], enabled: false}
+        - {kind: plugin, mode: host, name: review, pluginId: review@curated, agents: [cursor], enabled: false}
       """)
     let args = ["plugin", "sync"]
     let preview = try fixture.success(args).stdout
@@ -570,42 +570,63 @@ struct HostPluginCLITests {
 
   @Test func cursorProjectGitSettingsReportStringAndRemovalEdits() throws {
     let fixture = try CLIFixture()
+    try write(#"{"name":"review"}"#, to: fixture.source.appendingPathComponent("plugin.json"))
+    try write(
+      #"{"name":"review"}"#, to: fixture.source.appendingPathComponent("nested/plugin.json"))
+    try fixture.commit()
+    let sha = try fixture.git(["rev-parse", "HEAD"]).stdout.trimmingCharacters(in: .newlines)
+    let environment = [
+      "GIT_CONFIG_COUNT": "1",
+      "GIT_CONFIG_KEY_0": "url.\(fixture.source.absoluteString).insteadOf",
+      "GIT_CONFIG_VALUE_0": "https://example.invalid/team/plugins.git",
+    ]
     let settings = fixture.project.appendingPathComponent(".cursor/settings.json")
     try write(
-      #"{"plugins":{"review":{"enabled":true,"gitUrl":"https://github.com/team/old","gitRef":"release","gitPath":"nested"}}}"#,
+      #"{"plugins":{"review":{"enabled":true,"gitUrl":"https://github.com/team/old","gitRef":"release"}}}"#,
       to: settings)
-    try fixture.writeManifest(
-      """
+    let manifest = """
       version: 1
-      sources: {remote: {url: https://github.com/team/plugins.git, requirement: {from: 1.2.3}}}
+      sources: {remote: {url: https://example.invalid/team/plugins.git, requirement: {branch: main}}}
       components:
-        - {kind: hostPlugin, name: review, source: remote, path: ".", agents: [cursor]}
-      """)
+        - {kind: plugin, mode: host, name: review, source: remote, path: nested, agents: [cursor]}
+      """
+    try fixture.writeManifest(manifest)
     let args = ["plugin", "sync"]
-    let report = try fixture.success(args + ["--json"]).json()
+    let report = try fixture.success(args + ["--json"], environment: environment).json()
     let results = try #require(report["results"] as? [[String: Any]])
     let preview = try #require(results.first?["preview"] as? [String: Any])
     let changes = try #require(preview["configurationChanges"] as? [[String: Any]])
     let byKey = Dictionary(grouping: changes) { ($0["key"] as? [String])?.last }
     #expect(byKey["gitUrl"]?.first?["before"] as? String == "https://github.com/team/old")
-    #expect(byKey["gitUrl"]?.first?["after"] as? String == "https://github.com/team/plugins.git")
+    #expect(
+      byKey["gitUrl"]?.first?["after"] as? String == "https://example.invalid/team/plugins.git")
     #expect(byKey["gitRef"]?.first?["before"] as? String == "release")
-    #expect(byKey["gitRef"]?.first?["after"] is NSNull)
-    #expect(byKey["gitPath"]?.first?["after"] is NSNull)
-    let human = try fixture.success(args).stdout
-    #expect(human.contains(#"plugins.review.gitRef "release" → (unset)"#))
+    #expect(byKey["gitRef"]?.first?["after"] as? String == sha)
+    #expect(byKey["gitPath"]?.first?["after"] as? String == "nested")
+    let human = try fixture.success(args, environment: environment).stdout
+    #expect(human.contains(#"plugins.review.gitRef "release" → "\#(sha)""#))
     #expect(
       human.contains(
-        #"plugins.review.gitUrl "https://github.com/team/old" → "https://github.com/team/plugins.git""#
+        #"plugins.review.gitUrl "https://github.com/team/old" → "https://example.invalid/team/plugins.git""#
       ))
     #expect(human.contains(previewFooter))
-    #expect(try fixture.success(args + ["--apply"]).stdout.contains("enabled (current)"))
+    #expect(
+      try fixture.success(args + ["--apply"], environment: environment).stdout.contains(
+        "enabled (current)"))
+    try fixture.writeManifest(manifest.replacingOccurrences(of: "path: nested", with: "path: '.'"))
+    let removal = try fixture.success(args + ["--json"], environment: environment).json()
+    let rows = try #require(removal["results"] as? [[String: Any]])
+    let plan = try #require(rows.first?["preview"] as? [String: Any])
+    let edits = try #require(plan["configurationChanges"] as? [[String: Any]])
+    #expect(edits.first?["key"] as? [String] == ["plugins", "review", "gitPath"])
+    #expect(edits.first?["after"] is NSNull)
+    try fixture.success(args + ["--apply"], environment: environment)
     let document = try #require(
       JSONSerialization.jsonObject(with: Data(contentsOf: settings))
         as? [String: Any])
     let plugins = try #require(document["plugins"] as? [String: [String: Any]])
-    #expect(plugins["review"]?["gitUrl"] as? String == "https://github.com/team/plugins.git")
-    #expect(plugins["review"]?["gitRef"] == nil && plugins["review"]?["gitPath"] == nil)
+    #expect(plugins["review"]?["gitUrl"] as? String == "https://example.invalid/team/plugins.git")
+    #expect(plugins["review"]?["gitRef"] as? String == sha && plugins["review"]?["gitPath"] == nil)
   }
 
   private let previewFooter = "Preview only. Run again with --apply to synchronize host plugins.\n"

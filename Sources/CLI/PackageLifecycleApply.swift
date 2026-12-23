@@ -55,9 +55,7 @@ func previewAfterRecovery<Review>(
     // A read-only review cannot repair a journal. Admit the scope's writer without applying
     // an update, then prepare a fresh review before any lifecycle action can start.
     do {
-      try UpdateOperations.withPreparedUpdate(UpdateRequest(operation: .restore), scope: scope) {
-        _ in
-      }
+      try UpdateOperations.withPreparedUpdate(.restore(), scope: scope) { _ in }
     } catch CoreError.transactionRecovered(let path) {
       Terminal.notice(
         "Recovered interrupted transaction at \(HumanPaths().path(path)); retrying once.")
@@ -69,7 +67,7 @@ func previewAfterRecovery<Review>(
 func applyLifecycle<Report, Value>(
   _ review: LifecyclePackageReview<Report, Value>,
   scope: InstallScope, bindingProvider: (any RuntimeBindingProvider)? = nil, json: Bool = false,
-  completed: (Value, PackageLifecycleReport?) throws -> Void = { _, _ in }
+  completed: (Value, PackageLifecycleReport?) async throws -> Void = { _, _ in }
 ) async throws {
   let paths = HumanPaths(scope: scope)
   let preview = LifecycleInspectionReport(scope: scope, inspection: review.lifecycle)
@@ -103,11 +101,11 @@ func applyLifecycle<Report, Value>(
       throw CoreError.invalidState("The package operation rolled back.")
     }
     if result.package.recovery.pending || result.package.disposition == .recoveryRequired {
-      if result.package.disposition == .committed { try completed(value, report) }
+      if result.package.disposition == .committed { try await completed(value, report) }
       reportPackageDisposition(result.package)
       throw CoreError.recoveryPending(result.package.recovery.diagnostic ?? "Recovery is pending")
     }
-    try completed(value, report)
+    try await completed(value, report)
     if interrupted {
       Terminal.notice(
         "Interrupted after package application (\(result.package.disposition.rawValue)).")

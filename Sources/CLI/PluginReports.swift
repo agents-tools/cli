@@ -2,8 +2,8 @@ import AgentsCore
 import AgentsUpdates
 
 struct HostPluginListReport: Encodable {
-  let schemaVersion = 2
-  let kind = "hostPlugins"
+  let schemaVersion = 3
+  let kind = "plugins"
   let scope: String
   let plugins: [HostPluginItem]
 
@@ -14,8 +14,8 @@ struct HostPluginListReport: Encodable {
 }
 
 struct HostPluginSyncReport: Encodable {
-  let schemaVersion = 2
-  let kind = "hostPluginSync"
+  let schemaVersion = 3
+  let kind = "pluginSync"
   let scope: String
   let applied: Bool
   let ok: Bool
@@ -121,11 +121,10 @@ struct HostPluginSyncReport: Encodable {
   }
 }
 
-struct HostPluginDeclarationReport: Encodable {
-  enum Kind: String, Encodable { case marketplace, bundle }
-
+struct PluginDeclarationReport: Encodable {
+  let kind = "plugin"
+  let mode = "host"
   let name: String
-  let kind: Kind
   let pluginId: String?
   let marketplace: String?
   let source: String?
@@ -134,20 +133,18 @@ struct HostPluginDeclarationReport: Encodable {
   let enabled: Bool
   let claudeScope: String?
 
-  init(_ declaration: HostPluginDeclaration) {
+  init(_ declaration: HostPluginSpec) {
     name = declaration.name
     agents = declaration.agents.map(\.rawValue)
     enabled = declaration.enabled
     claudeScope = declaration.claudeScope?.rawValue
     switch declaration.selector {
     case .marketplace(let id, let location):
-      kind = .marketplace
       pluginId = id
       marketplace = location
       source = nil
       path = nil
     case .bundle(let alias, let subpath):
-      kind = .bundle
       pluginId = nil
       marketplace = nil
       source = alias
@@ -157,14 +154,14 @@ struct HostPluginDeclarationReport: Encodable {
 }
 
 struct HostPluginAddReport: Encodable {
-  let schemaVersion = 1
-  let kind = "hostPluginAdd"
+  let schemaVersion = 2
+  let kind = "pluginAdd"
   let scope: String
   let applied: Bool
   let synced: Bool
   let ok: Bool
   let declarationAction: String
-  let declaration: HostPluginDeclarationReport
+  let declaration: PluginDeclarationReport
   let results: [HostPluginSyncReport.Result]
   let diagnostic: String?
 
@@ -174,23 +171,23 @@ struct HostPluginAddReport: Encodable {
     synced = result.synced
     ok = result.ok
     declarationAction = result.declarationAction.rawValue
-    declaration = HostPluginDeclarationReport(result.declaration)
+    declaration = PluginDeclarationReport(result.declaration)
     results = result.syncResults.map(HostPluginSyncReport.Result.init)
     diagnostic = result.diagnostic
   }
 }
 
 struct HostPluginRemoveReport: Encodable {
-  let schemaVersion = 1
-  let kind = "hostPluginRemove"
+  let schemaVersion = 2
+  let kind = "pluginRemove"
   let scope: String
   let applied: Bool
   let cleanup: String
   let ok: Bool
   let declarationAction: String
-  let declaration: HostPluginDeclarationReport
+  let declaration: PluginDeclarationReport
   let removedAgents: [String]
-  let remainingDeclaration: HostPluginDeclarationReport?
+  let remainingDeclaration: PluginDeclarationReport?
   let results: [HostPluginSyncReport.Result]
   let diagnostic: String?
 
@@ -200,15 +197,17 @@ struct HostPluginRemoveReport: Encodable {
     cleanup = result.cleanup.rawValue
     ok = result.ok
     declarationAction = result.declarationAction.rawValue
-    declaration = HostPluginDeclarationReport(result.declaration)
+    declaration = PluginDeclarationReport(result.declaration)
     removedAgents = result.removedAgents.map(\.rawValue)
-    remainingDeclaration = result.remainingDeclaration.map(HostPluginDeclarationReport.init)
+    remainingDeclaration = result.remainingDeclaration.map(PluginDeclarationReport.init)
     results = result.hostResults.map(HostPluginSyncReport.Result.init)
     diagnostic = result.diagnostic
   }
 }
 
 struct HostPluginItem: Encodable {
+  let kind = "plugin"
+  let mode = "host"
   let agent: String
   let scope: String
   let claudeScope: String?

@@ -103,6 +103,7 @@ agents watch
 agents watch diff https://github.com/anthropics/skills.git
 agents watch seen https://github.com/anthropics/skills.git
 agents install
+agents install --sync-plugins --dry-run
 agents update
 agents update --apply
 agents skill remove pdf
@@ -111,6 +112,7 @@ agents doctor --root /path/to/project-a /path/to/project-b --json
 agents doctor --source team
 agents manifest
 agents manifest --json
+agents manifest migrate --dry-run
 agents component list --json
 agents component list /path/to/source --alias team --group tools --json
 agents component add-group /path/to/source --alias team --group tools
@@ -139,7 +141,7 @@ reports work offline. The [SwiftBar example](Examples/swiftbar-agents.10s.sh)
 uses cached quota for polling and requires `jq`.
 
 Declarations live in `.agent/agents.yaml` for project scope or
-`~/.agents/agents.yaml` for user scope. The [manifest format](https://github.com/agents-tools/agents-core/blob/0.3.8/Documentation/Reference/Manifest.md)
+`~/.agents/agents.yaml` for user scope. The [manifest format](https://github.com/agents-tools/agents-core/blob/master/Documentation/Reference/Manifest.md)
 uses a versioned YAML mapping. `agents manifest` summarizes local declarations.
 Add `--json` for the manifest object and source locations.
 
@@ -182,8 +184,12 @@ producer document and applies its canonical intent only with `--apply`.
 discovers its tools. Runtime bindings use repeated `--binding NAME=ENV_VAR`
 mappings on apply or test commands. Values are read only when Core requests that
 symbolic binding and are not included in reports. `plugin list` compares
-declared `kind: hostPlugin` entries against observed Codex, Claude Code,
-Antigravity, and Cursor plugin state without running host commands.
+declared `kind: plugin` entries in `mode: host` against observed Codex, Claude
+Code, Antigravity, Cursor, and Gemini CLI state without running host commands.
+Use `mode: components` to expand a bundle into selected members.
+Preview declaration changes with `agents manifest migrate --dry-run`.
+Plain `install` restores file-based plugins in the static transaction.
+Use `install --sync-plugins` to run vendor synchronization after it commits.
 `plugin sync` previews installs, refreshes, and enablement changes and applies
 them only with `--apply`. See the [CLI reference](Documentation/Reference/CLI.md)
 for supported profiles, selection options and report schemas.

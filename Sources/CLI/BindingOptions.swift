@@ -60,10 +60,10 @@ struct ComponentWriteOptions: ParsableArguments {
   @Flag(help: "Allow Core's reported owner-only permission change for private materialization.")
   var changingAccess = false
 
-  func request(_ request: UpdateRequest = UpdateRequest()) -> UpdateRequest {
-    var request = request
-    request.replace = replace
-    request.changingAccess = changingAccess
-    return request
+  func request(_ intent: ExecutionIntent = .update()) -> ExecutionIntent {
+    var intent = intent
+    intent.options.replace = replace
+    intent.options.changingAccess = changingAccess
+    return intent
   }
 }

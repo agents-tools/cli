@@ -33,14 +33,15 @@
               "properties": {
                 "id": {
                   "type": "string",
-                  "description": "Core diagnostic ID. Pending recovery and unresolved transaction IDs are reported as errors; unresolved transaction messages retain owner-action details."
+                  "description": "Check ID or deployment format. Stale deployments use stale-link, stale-broken-link, stale-managed-entry or stale-managed-region. Preserved local modifications use drifted-orphan."
                 },
                 "status": {
                   "enum": [
                     "ok",
                     "warning",
                     "error"
-                  ]
+                  ],
+                  "description": "Missing or changed skill outputs (missing, copy-drift, broken-link), instruction drift, missingTarget, missingLock, ownChanged, stale deployments and drifted-orphan are warnings by default and errors with --ci. unmanaged-broken-link remains a warning. Pending recovery and unresolved transactions are always errors."
                 },
                 "message": {
                   "type": "string"

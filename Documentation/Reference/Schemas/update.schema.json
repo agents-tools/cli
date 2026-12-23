@@ -149,6 +149,12 @@
           }
         ]
       }
+    },
+    "pruned": {
+      "$ref": "install.schema.json#/properties/pruned"
+    },
+    "driftedOrphans": {
+      "$ref": "install.schema.json#/properties/driftedOrphans"
     }
   },
   "required": [
