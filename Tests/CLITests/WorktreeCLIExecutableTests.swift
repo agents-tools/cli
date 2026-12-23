@@ -158,11 +158,10 @@ struct WorktreeCLIExecutableTests {
           $0["status"] as? String == (id == "unmanaged-broken-link" ? "warning" : "error")
         })
     }
-    let update = try f.success(["update", "--json"]).json()
+    let update = try f.success(["update", "--json"]).validatedJSON(schema: "update")
     #expect((update["pruned"] as? [Any])?.isEmpty == false)
     #expect((update["driftedOrphans"] as? [Any])?.isEmpty == false)
-    try validateSchema(update, schema: "update", fixture: f)
-    try validateSchema(try ci.json(), schema: "doctor", fixture: f)
+    _ = try ci.validatedJSON(schema: "doctor")
     #expect(
       fm.fileExists(atPath: f.project.appendingPathComponent(".cursor/commands/rule.md").path))
     let state = f.state("cache/installed.json")
@@ -172,11 +171,10 @@ struct WorktreeCLIExecutableTests {
       #expect((try? fm.attributesOfItem(atPath: targets.appendingPathComponent(name).path)) != nil)
     }
     let beforeDry = try snapshot(f.project)
-    let dry = try f.success(["install", "--dry-run", "--json"]).json()
+    let dry = try f.success(["install", "--dry-run", "--json"]).validatedJSON(schema: "install")
     #expect(try snapshot(f.project) == beforeDry)
     #expect(dry["schemaVersion"] as? Int == 2 && dry["dryRun"] as? Bool == true)
     #expect((dry["skills"] as? [Any])?.isEmpty == false)
-    try validateSchema(dry, schema: "install", fixture: f)
     let pruned = try #require(dry["pruned"] as? [[String: Any]])
     let orphans = try #require(dry["driftedOrphans"] as? [[String: Any]])
     #expect(!pruned.isEmpty && !orphans.isEmpty)
@@ -191,8 +189,7 @@ struct WorktreeCLIExecutableTests {
       let appliedHuman = try f.success(["install"]).stdout
       #expect(appliedHuman.contains("Pruned") && appliedHuman.contains("Kept"))
     } else {
-      let applied = try f.success(["install", "--json"]).json()
-      try validateSchema(applied, schema: "install", fixture: f)
+      let applied = try f.success(["install", "--json"]).validatedJSON(schema: "install")
       #expect(applied["dryRun"] == nil)
       #expect(
         NSDictionary(dictionary: ["value": pruned]).isEqual(to: ["value": applied["pruned"] as Any])
@@ -227,9 +224,8 @@ struct WorktreeCLIExecutableTests {
     try fm.removeItem(at: targets.appendingPathComponent("edited-copy"))
     let clean = try f.success(["install", "--json"]).json()
     #expect(clean["pruned"] == nil && clean["driftedOrphans"] == nil)
-    let cleanUpdate = try f.success(["update", "--json"]).json()
+    let cleanUpdate = try f.success(["update", "--json"]).validatedJSON(schema: "update")
     #expect(cleanUpdate["pruned"] == nil && cleanUpdate["driftedOrphans"] == nil)
-    try validateSchema(cleanUpdate, schema: "update", fixture: f)
     let cleanDryHuman = try f.success(["install", "--dry-run"]).stdout
     #expect(!cleanDryHuman.contains("Would prune") && !cleanDryHuman.contains("Would keep"))
     let cleanHuman = try f.success(["install"]).stdout
@@ -264,71 +260,165 @@ struct WorktreeCLIExecutableTests {
     return result
   }
 
-  private func validateSchema(_ report: [String: Any], schema: String, fixture: CLIFixture) throws {
-    let schemas = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-      .deletingLastPathComponent().deletingLastPathComponent()
-      .appendingPathComponent("Documentation/Reference/Schemas")
-    let payload = fixture.root.appendingPathComponent("schema-payload.json")
-    try JSONSerialization.data(withJSONObject: report).write(to: payload)
-    let script = #"""
-      import json, pathlib, sys
-      root, name, payload = pathlib.Path(sys.argv[1]), sys.argv[2], pathlib.Path(sys.argv[3])
-      def read(name):
-          return json.loads((root / name).read_text())
-      def validate(value, schema, document, path='$'):
-          allowed = {'$schema', '$defs', '$ref', 'title', 'description', 'type', 'properties',
-                     'required', 'items', 'const', 'enum', 'minItems', 'minimum', 'maximum',
-                     'oneOf', 'anyOf', 'additionalProperties', 'contentEncoding', 'format'}
-          unknown = set(schema) - allowed
-          assert not unknown, (path, 'unsupported schema keywords', unknown)
-          if '$ref' in schema:
-              file, _, pointer = schema['$ref'].partition('#')
-              doc = read(file) if file else document
-              target = doc
-              for token in pointer.strip('/').split('/') if pointer else []:
-                  target = target[token.replace('~1', '/').replace('~0', '~')]
-              validate(value, target, doc, path)
-          if 'type' in schema:
-              types = {'object': lambda x: isinstance(x, dict), 'array': lambda x: isinstance(x, list),
-                       'string': lambda x: isinstance(x, str), 'boolean': lambda x: type(x) is bool,
-                       'integer': lambda x: type(x) is int, 'number': lambda x: type(x) in (int, float),
-                       'null': lambda x: x is None}
-              assert types[schema['type']](value), (path, 'type', schema['type'], value)
-          if 'const' in schema: assert value == schema['const'], (path, 'const', value)
-          if 'enum' in schema: assert value in schema['enum'], (path, 'enum', value)
-          if 'minimum' in schema: assert value >= schema['minimum'], (path, 'minimum', value)
-          if 'maximum' in schema: assert value <= schema['maximum'], (path, 'maximum', value)
-          if isinstance(value, dict):
-              for key in schema.get('required', []): assert key in value, (path, 'missing', key)
-              props = schema.get('properties', {})
-              if schema.get('additionalProperties') is False:
-                  assert not set(value) - set(props), (path, 'additional properties', set(value) - set(props))
-              for key, subschema in props.items():
-                  if key in value: validate(value[key], subschema, document, path + '/' + key)
-          if isinstance(value, list):
-              if 'minItems' in schema: assert len(value) >= schema['minItems'], (path, 'minItems')
-              if 'items' in schema:
-                  for index, item in enumerate(value):
-                      validate(item, schema['items'], document, path + '/' + str(index))
-          for keyword in ('oneOf', 'anyOf'):
-              if keyword in schema:
-                  count = 0
-                  for subschema in schema[keyword]:
-                      try: validate(value, subschema, document, path)
-                      except AssertionError: pass
-                      else: count += 1
-                  assert (count == 1 if keyword == 'oneOf' else count >= 1), (path, keyword, count)
-      document = read(name + '.schema.json')
-      validate(json.loads(payload.read_text()), document, document)
-      """#
-    let result = try fixture.process(
-      URL(fileURLWithPath: "/usr/bin/python3"),
-      ["-c", script, schemas.path, schema, payload.path], directory: fixture.project)
-    try #require(result.status == 0, "\(schema) schema: \(result.stderr)")
-  }
-
   private func checks(_ result: CLIResult) throws -> [[String: Any]] {
     let roots = try #require(try result.json()["roots"] as? [[String: Any]])
     return try #require(roots.first?["checks"] as? [[String: Any]])
+  }
+}
+
+extension CLIResult {
+  fileprivate func validatedJSON(schema: String) throws -> [String: Any] {
+    let report = try JSONDecoder().decode(JSONValue.self, from: Data(stdout.utf8))
+    let document = try JSONValue.schemaDocument("\(schema).schema.json")
+    try report.validate(document, document: document, path: "\(schema) $")
+    return try json()
+  }
+}
+
+private enum JSONValue: Decodable, Equatable {
+  case null
+  case bool(Bool)
+  case integer(Int)
+  case number(Double)
+  case string(String)
+  case array([JSONValue])
+  case object([String: JSONValue])
+
+  init(from decoder: Decoder) throws {
+    let value = try decoder.singleValueContainer()
+    if value.decodeNil() {
+      self = .null
+    } else if let bool = try? value.decode(Bool.self) {
+      self = .bool(bool)
+    } else if let int = try? value.decode(Int.self) {
+      self = .integer(int)
+    } else if let number = try? value.decode(Double.self) {
+      self = .number(number)
+    } else if let string = try? value.decode(String.self) {
+      self = .string(string)
+    } else if let array = try? value.decode([JSONValue].self) {
+      self = .array(array)
+    } else {
+      self = .object(try value.decode([String: JSONValue].self))
+    }
+  }
+
+  static func schemaDocument(_ file: String) throws -> JSONValue {
+    let schemas = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+      .deletingLastPathComponent().deletingLastPathComponent()
+      .appendingPathComponent("Documentation/Reference/Schemas")
+    return try JSONDecoder().decode(
+      Self.self, from: Data(contentsOf: schemas.appendingPathComponent(file)))
+  }
+
+  private var type: String {
+    switch self {
+    case .null: "null"
+    case .bool: "boolean"
+    case .integer: "integer"
+    case .number: "number"
+    case .string: "string"
+    case .array: "array"
+    case .object: "object"
+    }
+  }
+
+  private var numericValue: Double? {
+    switch self {
+    case .integer(let value): Double(value)
+    case .number(let value): value
+    default: nil
+    }
+  }
+
+  enum ValidationError: Error {
+    case invalidSchema(String, String)
+    case mismatch(String, String)
+  }
+
+  func validate(_ schema: JSONValue, document: JSONValue, path: String) throws {
+    guard case .object(let rules) = schema else {
+      throw ValidationError.invalidSchema(path, "Expected schema object")
+    }
+    for (keyword, rule) in rules {
+      switch (keyword, rule) {
+      case ("$schema", _), ("$defs", _), ("title", _), ("description", _),
+        ("contentEncoding", _), ("format", _):
+        continue
+      case ("$ref", .string(let ref)):
+        let parts = ref.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
+        let root = parts[0].isEmpty ? document : try Self.schemaDocument(String(parts[0]))
+        var target = root
+        for token in parts.dropFirst().flatMap({ $0.split(separator: "/") }) {
+          let key = token.replacingOccurrences(of: "~1", with: "/").replacingOccurrences(
+            of: "~0", with: "~")
+          guard case .object(let fields) = target, let next = fields[key] else {
+            throw ValidationError.invalidSchema(path, ref)
+          }
+          target = next
+        }
+        try validate(target, document: root, path: path)
+      case ("type", .string(let expected)):
+        guard type == expected || (expected == "number" && type == "integer") else {
+          throw ValidationError.mismatch(path, "Expected \(expected), got \(type)")
+        }
+      case ("const", _):
+        guard self == rule else { throw ValidationError.mismatch(path, keyword) }
+      case ("enum", .array(let options)):
+        guard options.contains(self) else { throw ValidationError.mismatch(path, keyword) }
+      case ("minimum", _), ("maximum", _):
+        guard let limit = rule.numericValue else {
+          throw ValidationError.invalidSchema(path, keyword)
+        }
+        guard let value = numericValue, keyword == "minimum" ? value >= limit : value <= limit
+        else {
+          throw ValidationError.mismatch(path, keyword)
+        }
+      case ("required", .array(let keys)):
+        guard case .object(let fields) = self else { continue }
+        for key in keys {
+          guard case .string(let name) = key else {
+            throw ValidationError.invalidSchema(path, keyword)
+          }
+          guard fields[name] != nil else { throw ValidationError.mismatch(path, "Missing \(name)") }
+        }
+      case ("properties", .object(let properties)):
+        guard case .object(let fields) = self else { continue }
+        for (key, subschema) in properties {
+          try fields[key]?.validate(subschema, document: document, path: "\(path)/\(key)")
+        }
+      case ("additionalProperties", .bool(let allowed)):
+        guard !allowed, case .object(let fields) = self else { continue }
+        let properties = rules["properties"] ?? .object([:])
+        guard case .object(let known) = properties else {
+          throw ValidationError.invalidSchema(path, keyword)
+        }
+        if let extra = fields.keys.first(where: { known[$0] == nil }) {
+          throw ValidationError.mismatch(path, "Unexpected property \(extra)")
+        }
+      case ("minItems", .integer(let minimum)):
+        if case .array(let items) = self, items.count < minimum {
+          throw ValidationError.mismatch(path, keyword)
+        }
+      case ("items", _):
+        guard case .array(let items) = self else { continue }
+        for (index, item) in items.enumerated() {
+          try item.validate(rule, document: document, path: "\(path)/\(index)")
+        }
+      case ("oneOf", .array(let alternatives)), ("anyOf", .array(let alternatives)):
+        var matches = 0
+        for alternative in alternatives {
+          do {
+            try validate(alternative, document: document, path: path)
+            matches += 1
+          } catch ValidationError.mismatch { continue }
+        }
+        guard keyword == "oneOf" ? matches == 1 : matches >= 1 else {
+          throw ValidationError.mismatch(path, "\(keyword) matched \(matches) alternatives")
+        }
+      default:
+        throw ValidationError.invalidSchema(path, "Unsupported keyword or value for \(keyword)")
+      }
+    }
   }
 }
