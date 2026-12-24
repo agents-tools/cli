@@ -191,8 +191,8 @@ Preview declaration changes with `agents manifest migrate --dry-run`.
 Plain `install` restores file-based plugins in the static transaction.
 Use `install --sync-plugins` to run vendor synchronization after it commits.
 `plugin sync` previews installs, refreshes, and enablement changes and applies
-them only with `--apply`. See the [CLI reference](Documentation/Reference/CLI.md)
-for supported profiles, selection options and report schemas.
+them only with `--apply`. See [Commands](Documentation/Reference/Commands.md)
+for selection options and [JSON reports](Documentation/Reference/JSONSchemas.md) for schemas.
 
 ## Requirements
 
@@ -205,7 +205,7 @@ for supported profiles, selection options and report schemas.
 
 The [documentation index](Documentation/README.md) links the command reference,
 JSON schemas, and release checklist. Start with the
-[CLI reference](Documentation/Reference/CLI.md) for options, state locations,
+[CLI reference](Documentation/Reference/CLI.md) for behavior, state locations,
 output, and exit codes. See the [changelog](CHANGELOG.md) for user-visible changes.
 
 ## Contributing

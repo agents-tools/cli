@@ -201,8 +201,8 @@ struct PersonalOverlayExecutableTests {
     for args in [["install", "--offline"], ["install", "--offline", "--dry-run"]] {
       let result = try f.run(args)
       #expect(result.status == 1)
-      #expect(
-        result.stderr.contains("Offline installation needs an existing compatible personal pin"))
+      #expect(result.stderr.contains("Offline cache miss"))
+      #expect(result.stderr.contains("Run online to cache this source."))
     }
     try f.success(["install"])
   }

@@ -10,14 +10,11 @@ This directory indexes repository-native documentation for `agents-tools/cli`.
 - [Decisions](Decisions/README.md): accepted decisions and rationale
 - [Migrations](Migrations/README.md): transition and cutover records
 - [Archive](Archive/README.md): retired or superseded material kept for record
-- [CLI reference](Reference/CLI.md): shipped commands, options, output, errors,
-  state locations, and JSON contracts.
+- [CLI behavior](Reference/CLI.md) covers scope, state, host rules and exit status.
+- [Commands](Reference/Commands.md) lists arguments and defaults from executable help.
+- [JSON reports](Reference/JSONSchemas.md) indexes the [machine-readable schemas](Reference/Schemas/).
 - [Manifest dump](Reference/ManifestDump.md): producer-owned YAML manifest JSON contract
   exposed by `agents manifest --json`.
-- [JSON schemas](Reference/Schemas/): machine-readable schemas for component,
-  skill and instruction lists, update previews, watch status and diffs,
-  installation, doctor, import previews, explicit MCP tests, provider credentials
-  and usage.
 - [SwiftBar example](../Examples/swiftbar-agents.10s.sh) for cached usage and
   provider status.
 - [Release checklist](Reference/Release.md): prepare and verify release commits,

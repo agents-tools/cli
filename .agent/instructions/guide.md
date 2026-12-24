@@ -10,9 +10,10 @@ description: Keep the agents CLI a command layer over core, with its own schemas
 - Keep source resolution, declarations, locks, recovery, discovery, skill
   lifecycle, provider credentials and usage in agents-tools/agents-core.
   Use its public APIs.
-- Update `Documentation/Reference/CLI.md`, the shipped command contract, with
-  every command change. The executable version lives in
-  `Sources/CLI/EntryPoint.swift`.
+- Keep behavioral contracts in `Documentation/Reference/CLI.md`. After command
+  or schema changes, run `swift build` and `python3 Scripts/generate-cli-reference.py`.
+  Verify with `python3 Scripts/generate-cli-reference.py --check`.
+  The executable version lives in `Sources/CLI/EntryPoint.swift`.
 
 ## Workflows and Assets
 
