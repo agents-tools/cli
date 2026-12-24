@@ -100,7 +100,7 @@ struct CredentialExecutableTests {
       try #require(preview.status == 0 && preview.stderr.isEmpty)
       #expect(!preview.stdout.contains("private-sentinel"))
       let plan = try preview.json()
-      #expect(plan["kind"] as? String == "credentialLaunch")
+      #expect(plan["schemaVersion"] as? Int == 1 && plan["kind"] as? String == "credentialLaunch")
       #expect(plan["profile"] as? String == "work")
       #expect(plan["accountDirectory"] as? String == account.path)
       let env = try #require(plan["env"] as? [String: String])
@@ -112,7 +112,7 @@ struct CredentialExecutableTests {
       ["credentials", "status", provider, "--domain", "cli", "--json"],
       environment: fixture.providerEnvironment)
     let object = try report.json()
-    #expect(object["app"] == nil && object["schemaVersion"] as? Int == 2)
+    #expect(object["app"] == nil && object["schemaVersion"] as? Int == 1)
     #expect(!report.stdout.contains("private-sentinel") && !report.stdout.contains("fingerprint"))
     #expect(!report.stdout.contains("registrationID"))
     let section = try #require(object["cli"] as? [String: Any])
@@ -415,9 +415,9 @@ extension CredentialExecutableTests {
       script: #"""
         case "$*" in
           'credentials status --json')
-            echo '{"schemaVersion":2,"kind":"credentialStatus","app":{"supported":true,"profiles":[{"provider":"agy","profile":"work","available":true}]},"cli":{"profiles":[{"provider":"agy","profile":"work","ready":true,"available":true}]}}' ;;
+            echo '{"schemaVersion":1,"kind":"credentialStatus","app":{"supported":true,"profiles":[{"provider":"agy","profile":"work","available":true}]},"cli":{"profiles":[{"provider":"agy","profile":"work","ready":true,"available":true}]}}' ;;
           'usage --cached --json')
-            echo '{"schemaVersion":2,"kind":"usage","profiles":[{"domain":"cli","provider":"agy","profile":"work","capabilities":{"officialRefresh":true},"quota":[{"label":"weekly","remainingPercent":40,"freshness":"cached"}]},{"domain":"app","provider":"agy","profile":"work","quota":[{"label":"weekly","remainingPercent":70,"freshness":"fresh"}]}]}' ;;
+            echo '{"schemaVersion":1,"kind":"usage","profiles":[{"domain":"cli","provider":"agy","profile":"work","capabilities":{"officialRefresh":true},"quota":[{"label":"weekly","remainingPercent":40,"freshness":"cached"}]},{"domain":"app","provider":"agy","profile":"work","quota":[{"label":"weekly","remainingPercent":70,"freshness":"fresh"}]}]}' ;;
           *) exit 99 ;;
         esac
         """#)

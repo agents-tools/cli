@@ -257,10 +257,10 @@ struct HumanExecutableTests {
         == "Error: A ChatGPT prompt must have at least one locked section.\n  Declare the ChatGPT prompt in agents.yaml and run 'agents instruction update --apply'.\n"
     )
     let journal = fixture.state("transaction.new")
-    try Data("pending".utf8).write(to: journal)
+    let journalBytes = try fixture.writeUnstartedJournal()
     let pending = try fixture.run(["instruction", "render", "chatgpt", "weekly"])
     #expect(pending.status == 1 && pending.stdout.isEmpty)
-    #expect(try Data(contentsOf: journal) == Data("pending".utf8))
+    #expect(try Data(contentsOf: journal) == journalBytes)
     #expect(!pending.stderr.contains("Recovered"))
   }
 

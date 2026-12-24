@@ -16,7 +16,7 @@ printf '%s\n' "$status" "$usage" | jq -sr --arg agents "$agents" '
     elif .remainingAmount != null then "\(.remainingAmount) \(.remainingUnit // "")"
     else "—" end;
   def identity: [.domain, .provider, .profile] | join(":");
-  if length != 2 or any(.[]; .schemaVersion != 2)
+  if length != 2 or any(.[]; .schemaVersion != 1)
     or .[0].kind != "credentialStatus" or .[1].kind != "usage"
   then error("Unsupported schema") else . end
   | .[0] as $status

@@ -1,5 +1,6 @@
 import AgentsCore
 import AgentsManifest
+import Crypto
 import Foundation
 import Testing
 
@@ -117,6 +118,26 @@ final class CLIFixture {
     (scope == "user"
       ? home.appendingPathComponent(".agents") : project.appendingPathComponent(".agent"))
       .appendingPathComponent(name)
+  }
+
+  @discardableResult
+  func writeUnstartedJournal(scope: String = "project") throws -> Data {
+    let journal = state("transaction.new", scope: scope)
+    let directory = (scope == "user" ? home : project).resolvingSymlinksInPath()
+      .appendingPathComponent(journal.deletingLastPathComponent().lastPathComponent)
+    let attributes = try FileManager.default.attributesOfItem(atPath: directory.path)
+    let device = try #require(attributes[.systemNumber] as? NSNumber)
+    let inode = try #require(attributes[.systemFileNumber] as? NSNumber)
+    let identity = Data("\(directory.path)\0\(device)\0\(inode)".utf8)
+    let scopeIdentity = SHA256.hash(data: identity).map { String(format: "%02x", $0) }.joined()
+    // An unstarted generation owns no staged files or shared reservations.
+    let bytes = try JSONSerialization.data(withJSONObject: [
+      "version": 1, "id": UUID().uuidString, "scope": scopeIdentity, "roots": [:],
+      "phase": "preparing", "entries": [], "containers": [], "footprint": [],
+      "disposing": false, "reservationsReady": false, "finalized": false,
+    ])
+    try bytes.write(to: journal)
+    return bytes
   }
 
   func declaration(scope: String = "project") throws -> Declaration {

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Instruction report definitions, version 2",
+  "title": "Instruction report definitions, version 1",
   "$defs": {
     "section": {
       "type": "object",

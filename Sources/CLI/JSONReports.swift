@@ -78,7 +78,7 @@ struct AvailableItem: Encodable {
 }
 
 struct UpdateReport: Encodable {
-  let schemaVersion = 2
+  let schemaVersion = 1
   let scope: String
   let changed: Bool
   let skills: [UpdateItem]

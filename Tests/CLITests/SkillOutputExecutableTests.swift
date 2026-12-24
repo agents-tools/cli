@@ -181,10 +181,10 @@ struct SkillOutputExecutableTests {
     }
     let after = try fixture.revision()
     let journal = fixture.state("transaction.new")
-    try Data("partial journal".utf8).write(to: journal)
+    let journalBytes = try fixture.writeUnstartedJournal()
     let preview = try fixture.run(["skill", "update"])
     #expect(preview.status == 1 && preview.stdout.isEmpty)
-    #expect(try Data(contentsOf: journal) == Data("partial journal".utf8))
+    #expect(try Data(contentsOf: journal) == journalBytes)
     let arguments = command == "update" ? ["update", "--apply"] : ["remove", "pdf"]
     let applied = try fixture.run(["skill"] + arguments)
     #expect(applied.status == 0)

@@ -2,7 +2,7 @@ import AgentsCredentials
 import Foundation
 
 struct CredentialReport: Encodable {
-  let schemaVersion = 2
+  let schemaVersion = 1
   let kind = "credentialStatus"
   let app: AppSection?
   let cli: CLISection?
@@ -161,7 +161,7 @@ struct AccountAction: Encodable {
 }
 
 struct CredentialLaunchReport: Encodable {
-  let schemaVersion = 2
+  let schemaVersion = 1
   let kind = "credentialLaunch"
   let provider: String
   let profile: String

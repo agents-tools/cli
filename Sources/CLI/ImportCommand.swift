@@ -96,6 +96,7 @@ struct ImportReport: Encodable {
   }
   struct Diagnostic: Encodable {
     let code: String
+    let severity: String
     let document: String
     let pointer: String
     let message: String
@@ -127,7 +128,9 @@ struct ImportReport: Encodable {
       .init(document: $0.document, pointer: $0.pointer, kind: $0.declaration.kind.rawValue)
     }
     diagnostics = inspection.diagnostics.map {
-      .init(code: $0.code, document: $0.document, pointer: $0.pointer, message: $0.message)
+      .init(
+        code: $0.code, severity: $0.severity, document: $0.document, pointer: $0.pointer,
+        message: $0.message)
     }
     bindings = inspection.bindings.map {
       .init(

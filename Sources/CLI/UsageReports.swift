@@ -2,7 +2,7 @@ import AgentsUsage
 import Foundation
 
 struct UsageReport: Encodable {
-  let schemaVersion = 2
+  let schemaVersion = 1
   let kind = "usage"
   let profiles: [Profile]
 

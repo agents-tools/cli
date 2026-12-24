@@ -691,7 +691,7 @@ and exits 1 if any outcome is `unsupported`, `cliUnavailable`,
 
 ### Host Plugin JSON
 
-`plugin list --json` emits `schemaVersion: 3`, `kind: "plugins"`,
+`plugin list --json` emits `schemaVersion: 1`, `kind: "plugins"`,
 `scope`, and `plugins`. Each plugin has `kind: "plugin"`, `mode: "host"`, `agent`, `scope`, `name`,
 `locations` (absolute filesystem paths), and `drift` (`current`, `missing`,
 `enablement`, `content`, `unsupported`, or `unverified`). Human output displays
@@ -700,7 +700,7 @@ and exits 1 if any outcome is `unsupported`, `cliUnavailable`,
 `effectiveEnabled`, and `diagnostic` where available. Unmanaged entries omit
 `desiredEnabled`.
 
-`plugin sync --json` emits `schemaVersion: 3`, `kind: "pluginSync"`,
+`plugin sync --json` emits `schemaVersion: 1`, `kind: "pluginSync"`,
 `scope`, `applied`, `ok`, and `results`. Each result has `preview`, current
 `status` in the same shape as a list entry, `commandsRun`, and optional
 `outcome` and `diagnostic`. The outcome is one of the applied outcomes above,
@@ -723,13 +723,13 @@ to report whether every result succeeded.
 `plugin add` and `plugin remove` with `--local` report the absolute manifest
 path in `editedPath`, including previews.
 
-`plugin add --json` emits `schemaVersion: 2`, `kind: "pluginAdd"`,
+`plugin add --json` emits `schemaVersion: 1`, `kind: "pluginAdd"`,
 `scope`, `applied`, `synced`, `ok`, `declarationAction`, `declaration`,
 `results`, and an optional `diagnostic`. `synced` records whether host
 synchronization was requested, including in previews. With `--no-sync`,
 `synced` is false and `results` is empty.
 
-`plugin remove --json` emits `schemaVersion: 2`, `kind: "pluginRemove"`,
+`plugin remove --json` emits `schemaVersion: 1`, `kind: "pluginRemove"`,
 `scope`, `applied`, `cleanup` (`unmanage`, `disable`, or `uninstall`),
 `ok`, `declarationAction`, the original `declaration`, `removedAgents`,
 `results`, and optional `remainingDeclaration` and `diagnostic`.
@@ -762,7 +762,7 @@ cleanup. Without `--dry-run`, `applied` is true even when the operation reports
 producer document. The document is relative to root (cwd by default); Core
 validates path containment and the profile. `--select` may be repeated for
 profile-defined member selection. Profiles include `codexConfigV1`,
-`claudeSettingsV1`, `cursorMCPV1`, `claudeCommandV1`, `geminiCommandV1`,
+`claudeSettingsV1`, `cursorMCPV1`, `cursorPluginV1`, `claudeCommandV1`, `geminiCommandV1`,
 `openCodeCommandV2`, `rulesyncSourcesV1`, `apmManifest` and `apmLock`.
 Core owns supported profile names and conversion rules.
 
@@ -771,8 +771,10 @@ kinds, resources, unresolved bindings and conversion diagnostics. This is an
 import inspection, not an installed-state or deployment-success report. Preview
 reads only the explicit producer inputs and does not write the scope or resolve
 bindings. `--apply` captures the current scope, merges converted canonical intent
-and uses the normal prepared transaction. Unresolved conversion diagnostics,
-bindings, source alias conflicts or stale captured inputs prevent application.
+and uses the normal prepared transaction. Each JSON diagnostic has a `severity`
+of `blocking` or `advisory`. Blocking diagnostics, unresolved bindings, source
+alias conflicts and stale captured inputs prevent application. Advisory diagnostics,
+such as those for unknown, non-sensitive primitive plugin metadata, allow application.
 Native producer deployment claims do not grant ownership of existing targets.
 A separate apply invocation rereads the producer document. `--json --apply` is a
 usage error.
@@ -932,11 +934,11 @@ registration IDs, fingerprints, recovery handles and the inherited environment.
 
 | Schema | Kinds and fields |
 | --- | --- |
-| [Profiles](Schemas/credentials.schema.json) | Version 2 `credentialStatus` contains the selected `app` and/or `cli` sections with `profiles`. App also contains `supported` and `providers`. |
+| [Profiles](Schemas/credentials.schema.json) | Version 1 `credentialStatus` contains the selected `app` and/or `cli` sections with `profiles`. App also contains `supported` and `providers`. |
 | [Credential checks](Schemas/credential-doctor.schema.json) | Version 1 `credentialDoctor` contains `ok` and both sections with `supported` and `checks`. |
 | [Aliases](Schemas/credential-aliases.schema.json) | Version 1 `credentialAliases` lists `expected`, `installed`, `missing`, `stale` and `conflicts`. |
-| [Launch plan](Schemas/credential-launch.schema.json) | Version 2 `credentialLaunch` contains `provider`, `profile`, optional `alias`, `executablePath`, `accountDirectory`, `workdir`, `env` and `unsetEnv`. |
-| [Usage](Schemas/usage.schema.json) | Version 2 `usage` contains `profiles` with domain, provider, profile, capabilities, quota buckets and optional plan and local metrics. Buckets are ordered by ID and distinguish measurement, source and freshness. |
+| [Launch plan](Schemas/credential-launch.schema.json) | Version 1 `credentialLaunch` contains `provider`, `profile`, optional `alias`, `executablePath`, `accountDirectory`, `workdir`, `env` and `unsetEnv`. |
+| [Usage](Schemas/usage.schema.json) | Version 1 `usage` contains `profiles` with domain, provider, profile, capabilities, quota buckets and optional plan and local metrics. Buckets are ordered by ID and distinguish measurement, source and freshness. |
 | [Action](Schemas/account-action.schema.json) | Version 1 `credentialAction` or `usageAction` contains the action, success outcome and applicable provider, profile or domain. Alias sync includes `aliases`. Ingest omits domain when inferred. |
 | [Failure](Schemas/account-error.schema.json) | Version 1 `accountError` on stderr contains exit `code`, sanitized `message` and optional `status`. |
 
@@ -1646,9 +1648,7 @@ The [manifest dump contract](ManifestDump.md) is produced by core and printed
 byte-for-byte, with no CLI wrapper or scope field. The remaining schemas are
 CLI-owned reports, independent of core's state encodings.
 
-Plugin list and sync use `schemaVersion` 3. Plugin add and remove, the manifest
-dump, update, instruction update, install, credential status, launch previews and
-usage reports use version 2. Other reports use version 1. Object keys are sorted. Arrays
+Versioned JSON reports use the integer `schemaVersion` 1. Object keys are sorted. Arrays
 follow core's deterministic ordering; instruction section lists preserve
 selection order, targets and prompt names are sorted, and doctor roots retain
 input order.
@@ -1687,7 +1687,7 @@ schema version. Diagnostic IDs are core-defined strings, not a closed enum.
 | `plugin remove --json` | [Plugin remove](Schemas/plugin-remove.schema.json) | `schemaVersion`, `kind: "pluginRemove"`, `scope`, `applied`, `cleanup`, `ok`, `declarationAction`, `declaration`, `removedAgents`, `results` |
 | `plugin sync --json` | [Plugin sync](Schemas/plugin-sync.schema.json) | `schemaVersion`, `kind: "pluginSync"`, `scope`, `applied`, `ok`, `results` |
 | `component list --json` | [Components](Schemas/components-list.schema.json) | `schemaVersion`, `kind`, `scope`, `components` |
-| `component import --json` | [Import](Schemas/import.schema.json) | `schemaVersion`, `kind`, `format`, `sources`, `components`, `diagnostics`, `bindings`, `resources` |
+| `component import --json` | [Import](Schemas/import.schema.json) | `schemaVersion`, `kind`, `format`, `specificationStatus`, `sources`, `components`, `diagnostics`, `bindings`, `resources` |
 | `mcp search --json` | [MCP registry search](Schemas/mcp-registry-page.schema.json) | `schemaVersion`, `servers` |
 | `mcp show --json` | [MCP registry server](Schemas/mcp-registry-server.schema.json) | `schemaVersion`, `name`, `version`, `description`, `choices` |
 | `mcp add --json` | [Update](Schemas/update.schema.json) | `schemaVersion`, `scope`, `changed`, `skills`, `instructions`, `components` |
@@ -1709,7 +1709,7 @@ An empty installed list:
 An empty skill update preview:
 
 ```json
-{"schemaVersion":2,"scope":"project","changed":false,"skills":[]}
+{"schemaVersion":1,"scope":"project","changed":false,"skills":[]}
 ```
 
 A healthy doctor report:
@@ -1766,7 +1766,7 @@ skill recipient with its mode and path, and omits `lifecycle`. Apply omits
 [plugin sync format](#host-plugin-json). An empty array indicates no vendor
 targets. Without the flag the field is omitted.
 
-Version 2 of `install` and top-level `update` includes two optional arrays.
+`install` and top-level `update` include two optional arrays.
 `pruned` lists planned or completed removals with `path`, `kind`, `name` and
 an optional `region`. `driftedOrphans` identifies preserved edits with the
 same fields plus `component` and `reason`. For these edits, `kind` identifies

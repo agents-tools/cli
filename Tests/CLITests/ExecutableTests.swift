@@ -1,3 +1,4 @@
+import AgentsCore
 import Foundation
 import Testing
 
@@ -32,6 +33,8 @@ struct ExecutableTests {
     #expect(humanList.contains(displayPath))
     #expect(!humanList.contains(installed.path))
     let lock = try Data(contentsOf: fixture.state("agents.resolved", scope: scope))
+    let ledger = try JSONDecoder().decode(ResolvedLedger.self, from: lock)
+    #expect(ledger.deployments.map(\.route) == ["agents/skill"])
     let declaration = try Data(contentsOf: fixture.state("agents.yaml", scope: scope))
     try FileManager.default.removeItem(at: installed)
     let missing = try fixture.success(["doctor", "--json"] + scopeArguments).json()
@@ -52,7 +55,7 @@ struct ExecutableTests {
       Set(preview.keys) == [
         "schemaVersion", "scope", "changed", "skills", "instructions", "lockMissing", "components",
       ])
-    #expect(preview["schemaVersion"] as? Int == 2 && preview["changed"] as? Bool == true)
+    #expect(preview["schemaVersion"] as? Int == 1 && preview["changed"] as? Bool == true)
     let updates = try #require(preview["skills"] as? [[String: Any]])
     let update = try #require(updates.first)
     #expect(
@@ -260,10 +263,11 @@ struct ExecutableTests {
       fixture.state("transaction.new", scope: scope), fixture.state("agents.yaml", scope: scope),
       fixture.state("agents.resolved", scope: scope), cache.appendingPathComponent("snapshot"),
     ]
+    try fixture.writeUnstartedJournal(scope: scope)
     for (file, content) in zip(
-      files,
+      files.dropFirst(),
       [
-        Data("partial journal".utf8), Data("incomplete declaration".utf8),
+        Data("incomplete declaration".utf8),
         Data("incomplete lock".utf8),
         Data([0, 255]),
       ])
@@ -315,7 +319,7 @@ struct ExecutableTests {
     let state = fixture.state("", scope: "user")
     try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
     let journal = fixture.state("transaction.new", scope: "user")
-    try Data("partial journal".utf8).write(to: journal)
+    let journalBytes = try fixture.writeUnstartedJournal(scope: "user")
     let skill = fixture.home.appendingPathComponent(".codex/skills/demo/SKILL.md")
     try FileManager.default.createDirectory(
       at: skill.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -342,7 +346,7 @@ struct ExecutableTests {
           "message": message, "path": state.path,
         ]
       ])
-    #expect(try Data(contentsOf: journal) == Data("partial journal".utf8))
+    #expect(try Data(contentsOf: journal) == journalBytes)
   }
 
   @Test func previewDescribesEntryTypesAndDeletions() throws {

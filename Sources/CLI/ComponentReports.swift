@@ -109,7 +109,7 @@ extension Terminal {
     for component in components {
       let verb = applied ? "Applied" : component.changed ? "Change" : "Unchanged"
       write(
-        "\(verb) \(line(component.kind)) \(line(component.name)) in \(paths.path(component.path)) (\(line(component.format))).\n"
+        "\(verb) \(line(component.kind)) \(line(component.name)) in \(paths.path(component.path)).\n"
       )
       if !applied {
         if let before = component.symbolicBefore { write("  Before: \(line(before))\n") }

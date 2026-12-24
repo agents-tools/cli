@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Plugin synchronization, version 3",
+  "title": "Plugin synchronization, version 1",
   "type": "object",
   "properties": {
     "schemaVersion": {
-      "const": 3
+      "const": 1
     },
     "kind": {
       "const": "pluginSync"

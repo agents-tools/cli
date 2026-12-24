@@ -24,7 +24,7 @@ struct UpdateReportingTests {
     let newRevision = try fixture.git(["rev-parse", "HEAD"]).stdout.trimmingCharacters(
       in: .whitespacesAndNewlines)
     let report = try fixture.success(command + ["--json"]).json()
-    #expect(report["schemaVersion"] as? Int == 2)
+    #expect(report["schemaVersion"] as? Int == 1)
     let skill = try #require((report["skills"] as? [[String: Any]])?.first)
     #expect(skill["oldVersion"] as? String == "1.2.0")
     #expect(skill["newVersion"] as? String == "1.3.0")
@@ -181,7 +181,7 @@ struct UpdateReportingTests {
     let after = try fixture.revision()
     let preview = try fixture.success(["update"]).stdout
     let notice = "Preview only. Run again with --apply to write these changes.\n"
-    try Data("partial journal".utf8).write(to: fixture.state("transaction.new"))
+    try fixture.writeUnstartedJournal()
     let read = try fixture.run(["update", "--json"])
     #expect(read.status == 1 && read.stdout.isEmpty)
     let applied = try fixture.run(["update", "--apply"])

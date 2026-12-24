@@ -100,7 +100,7 @@ struct PromptItem: Encodable {
 }
 
 struct InstructionPreviewReport: Encodable {
-  let schemaVersion = 2
+  let schemaVersion = 1
   let scope: String
   let changed: Bool
   let instructions: InstructionChanges
@@ -247,7 +247,7 @@ struct PromptMapping: Encodable {
 }
 
 struct InstallReport: Encodable {
-  let schemaVersion = 2
+  let schemaVersion = 1
   let scope: String
   let dryRun: Bool?
   let skills: [RestoredSkill]
