@@ -29,5 +29,5 @@ presentation and exit codes, documented in [CLI Reference](CLI.md#manifest).
 exact decimal text. Semantic location pointers remain indexed, including
 `/components/<i>/chatGPT/<j>` for YAML `chatgpt` entries.
 
-Other [CLI JSON schemas](CLI.md#json-schemas) describe independent report shapes;
+Other [CLI JSON schemas](JSONSchemas.md) describe independent report shapes;
 they do not describe declaration storage or this manifest object.
