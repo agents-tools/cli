@@ -84,7 +84,11 @@ struct ParsingTests {
   }
 
   @Test func lifecycleOptions() throws {
-    let install = try #require(try Agents.parseAsRoot(["install", "--scope", "user"]) as? Install)
+    let install = try #require(
+      try Agents.parseAsRoot([
+        "install", "--scope", "user", "--offline", "--pure", "--sync-plugins",
+      ]) as? Install)
+    #expect(install.pure && install.offline && install.syncPlugins)
     #expect(install.location.scope == .user)
     let update = try #require(
       try Agents.parseAsRoot(["update", "--scope", "user", "--apply"]) as? Update)
@@ -128,6 +132,8 @@ struct ParsingTests {
   }
 
   @Test(arguments: [
+    ["doctor", "--pure", "--source", "team"], ["doctor", "--pure", "--host", "example.com"],
+    ["explain", "--scope", "user"], ["explain", "--root", "first", "second"],
     ["unknown"], ["skill", "unknown"], ["skill", "add"], ["skill", "remove"],
     ["skill", "add", ".", "name", "--all"], ["skill", "add", ".", "--mode", "unknown"],
     ["skill", "add", ".", "--branch", "main", "--revision", "123"],

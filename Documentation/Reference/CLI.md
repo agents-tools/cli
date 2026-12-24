@@ -20,14 +20,15 @@ command, and the executable version lives in `Sources/CLI/EntryPoint.swift`.
 ### Workspace
 
 ```text
-agents install [--scope project|user] [--sync-plugins] [--dry-run] [--json] [--binding NAME=ENV_VAR]
+agents install [--scope project|user] [--pure] [--offline] [--sync-plugins] [--dry-run] [--json] [--binding NAME=ENV_VAR]
 agents update [--scope project|user] [--apply | --json] [--binding NAME=ENV_VAR] [--replace] [--changing-access]
 agents watch [status] [--json] [--scope project|user]
 agents watch add <source> [--path <dir>] [requirement options] [--scope project|user]
 agents watch diff <source> [name] [--kind skill|instructions|artifact] [--json] [--scope project|user]
 agents watch seen <source> [--revision <rev>] [--scope project|user]
 agents watch remove <source> [--scope project|user]
-agents doctor [--scope project|user] [--agent <agent>…] [--root <dir>…] [--ci] [--require-organization-policy] [--json]
+agents explain [--root <dir>] [--pure] [--json]
+agents doctor [--scope project|user] [--agent <agent>…] [--root <dir>…] [--pure] [--ci] [--require-organization-policy] [--json]
 agents doctor --source <selector> [--scope project|user] [--validate] [--json]
 agents doctor --host <host[:port]> [--json]
 agents audit [--scope project|user] [--file <path> | --agent <agent>…] [--ci] [--format markdown|json|sarif]
@@ -46,9 +47,9 @@ agents lifecycle trusted [--json]
 ### Components
 
 ```text
-agents skill add <source> [names…] [--all]
+agents skill add <source> [names… | --all] [--scope project|user] [--local] [--agent <agent>…] [--mode link|copy|edit] [--path <dir>] [--full-depth] [requirement options]
 agents skill list [source] [--json]
-agents skill remove <names…>
+agents skill remove <names…> [--scope project|user] [--local] [--agent <agent>…]
 agents skill update [names…] [--apply | --json]
 agents skill init [name]
 agents instruction add <source|.> [names…] [--replace]
@@ -62,10 +63,10 @@ agents mcp search [<query>] [--registry <url>] [--token-env <variable>] [--scope
 agents mcp show <server> [--server-version <version>] [--registry <url>] [--token-env <variable>] [--scope project|user] [--json]
 agents mcp add <server> --name <name> --agent <client>… [--choice <number>] [--server-version <version>] [--registry <url>] [--token-env <variable>] [--input INPUT=ENV_VAR] [--package-command <command>] [--scope project|user] [--apply | --json] [component write options]
 agents mcp test <name> [--kind mcpServer] [--identity <id>] [--occurrence <id>] [--binding NAME=ENV_VAR] [--json] [--scope project|user]
-agents plugin list [--scope project|user] [--agent <agent>…] [--declared-only] [--json]
-agents plugin add (<pluginId> | --source <alias|.> --path <path>) --agent <agent>… [--name <name>] [--marketplace <location>] [--claude-scope user|project|local] [--disabled] [--scope project|user] [--no-sync] [--dry-run] [--json]
-agents plugin remove <name|pluginId> [--agent <agent>…] [--disable | --uninstall] [--scope project|user] [--dry-run] [--json]
-agents plugin sync [--scope project|user] [--agent <agent>…] [--apply] [--json]
+agents plugin list [--scope project|user] [--agent <agent>…] [--pure] [--declared-only] [--json]
+agents plugin add (<pluginId> | --source <alias|.> --path <path>) --agent <agent>… [--name <name>] [--marketplace <location>] [--claude-scope user|project|local] [--disabled] [--scope project|user] [--local] [--no-sync] [--dry-run] [--json]
+agents plugin remove <name|pluginId> [--agent <agent>…] [--disable | --uninstall] [--scope project|user] [--local] [--dry-run] [--json]
+agents plugin sync [--scope project|user] [--agent <agent>…] [--pure] [--offline] [--apply] [--json]
 agents component list [<source> --group <group> [--alias <alias>] [--path <dir>] [requirement options]] [--json] [--scope project|user]
 agents component add-group <source> --group <group> [--alias <alias>] [--path <dir>] [requirement options] [--scope project|user] [component write options]
 agents component remove <name> [--kind <kind>] [--identity <id>] [--occurrence <id>] [--agent <agent>] [--scope project|user] [component write options]
@@ -160,6 +161,10 @@ agents usage ingest <provider> <profile> [--domain cli|app] [--json]
 | `--path <subdir>` | Search this subdirectory of the source. | Both kinds' `add` and `list <source>`, `watch add` |
 | `--full-depth` | Discover recursively beyond conventional skill directories | `skill add`, `skill list <source>` |
 | `--mode link\|copy\|edit` | How to install: link (default), copy, or edit (a live link to a local source). | `skill add` |
+| `--pure` | Ignore personal profiles and the local overlay. Has no effect in user scope. | `explain`, `install`, workspace `doctor`, `plugin list`, `plugin sync` |
+| `--offline` | Use local or cached content for acquisition and skip host commands that require remote content. | `install`, `plugin sync` |
+| `--local` | Edit the primary checkout's `.agent/agents.local.yaml`. Requires project scope. | `skill add`, `skill remove`, `plugin add`, `plugin remove` |
+| `--root <dir>` | Inspect one project directory. Defaults to the current directory. | `explain` |
 | `--root <dir>…` | Audit or map these project directories read-only. Repeat for several. | `doctor`, `instruction export` |
 | `--replace` | Take over target files that agents did not generate. | `instruction add`, `instruction update --apply` |
 | `--declared-only` | Show only host plugins declared in the selected scope. | `plugin list` |
@@ -170,7 +175,7 @@ agents usage ingest <provider> <profile> [--domain cli|app] [--json]
 | `--no-sync` | Write the declaration without synchronizing host state. Combine with `--dry-run` to preview only the declaration. | `plugin add` |
 | `--disable`, `--uninstall` | Apply the selected host cleanup before changing the declaration. Choose at most one. | `plugin remove` |
 | `--apply` | Synchronize declared host plugins and verify the resulting state. | `plugin sync` |
-| `--json` | Emit a versioned JSON report on stdout | Both kinds' `list`, `install`, `doctor`, all update previews, all `plugin` subcommands, `instruction export`, `watch status`, `watch diff`, and `manifest`. |
+| `--json` | Emit a versioned JSON report on stdout | Both kinds' `list`, `install`, `explain`, `doctor`, all update previews, all `plugin` subcommands, `instruction export`, `watch status`, `watch diff`, and `manifest`. |
 
 Skill and instruction recipients are `codex`, `claude-code`, `cursor`,
 `gemini-cli`, `opencode`, and `antigravity`. ChatGPT is a named render target.
@@ -192,6 +197,58 @@ the lock. Top-level update and install accept no recipient or mode override.
 `--path` always refers to source discovery, never a project root;
 change directory for project operations or use doctor's `--root` for auditing.
 Unsupported options are usage errors.
+
+## Explain and Personal Declarations
+
+Run `agents explain` in a project or `agents explain --root <dir>` from
+elsewhere to inspect the effective plan without installing anything. It shows
+the checkout root, the primary root for a linked worktree, the repository
+manifest's presence and the local overlay path and status. Use
+`agents explain --pure` to see only repository declarations.
+
+In a Git checkout, the effective plan combines `.agent/agents.yaml`,
+matching profiles from `~/.agents/agents.yaml` and the primary checkout's
+`.agent/agents.local.yaml`. See the [personal declaration syntax](https://github.com/agents-tools/agents-core/blob/master/Documentation/Reference/Manifest.md#personal-declarations).
+For example, this user manifest selects a profile when a matching remote
+and a Swift package manifest are both present.
+
+```yaml
+version: 1
+profiles:
+  swift:
+    when: {remote: ["**example.com/team/**"], has: [Package.swift]}
+    components:
+      - {kind: plugin, name: review, pluginId: review@work, agents: [cursor]}
+```
+
+Set `disableProfiles: [swift]` in the local overlay to skip that profile
+or `disableProfiles: ["*"]` to skip all profiles. Matching still appears in
+the report for disabled profiles. A profile matches if any clause matches.
+Within a clause all predicates must hold and a matching `not` group excludes it.
+A remote match identifies the Git remote by name and normalized identity.
+
+Components list their agents, owners (`repository`, `personal`, or both) and
+provenance (`repo`, `profile:<name>`, `local`). Compatible declarations share
+ownership. A conflicting profile yields to the repository (`deferredToRepo`)
+or local overlay (`overriddenByLocal`). Unresolved conflicts between profiles
+or between local and repository declarations cause exit 1 after the report
+is printed. Warnings alone exit 0.
+
+`agents explain --json` emits version 1. `primaryRoot` is optional and
+`localOverlayStatus` is `active`, `absent`, `ignored` or `invalid`.
+Each profile includes `name`, `matched`, `disabled` and `clauses`. Each clause
+has a zero-based `index`, `matched` and `predicates`. Predicates report
+`key` (including the `not.` prefix), `pattern`, `matched` and, when available,
+`value` and `remoteName`. Each component has `kind`, `name`, `agents`,
+`provenance` and `owners`. Warnings and conflicts are arrays of messages.
+
+Use `--local` on skill and plugin additions and removals to edit personal
+declarations. The command prints the absolute path of the edited manifest.
+In a linked worktree the declaration lives in the primary checkout and
+deployment runs in the current checkout. These are separate
+operations, so the declaration can remain after a deployment failure.
+The repository manifest and lock stay unchanged. A verified Git checkout
+is required. Combining `--local` with `--scope user` exits 64.
 
 ## Package Lifecycle Actions
 
@@ -247,8 +304,8 @@ command writes or executes.
 ## Adding and Inspecting Skills
 
 `source` is a local path, Git URL or shorthand accepted by core, well-known
-HTTP source, or an existing declaration alias. Add writes the declaration,
-installations, and lock together. If an unmanaged directory, file or link
+HTTP source, or an existing declaration alias. By default, add writes the
+declaration, installations, and lock together. If an unmanaged directory, file or link
 occupies a requested skill path, add and install stop before any change and
 name the path. Move or remove the conflicting item first.
 
@@ -258,7 +315,8 @@ all current and future members on unnamed updates; combining names and `--all`
 is a usage error.
 
 `link` links verified, pinned cache content. `copy` installs pinned copies.
-Both require a Git repository for local sources and read committed content.
+For repository declarations, both modes read committed content from local
+Git sources. Personal declarations can also copy from a local directory.
 `edit` links live local directories and accepts no requirement.
 
 User-scope skills install in each host's private directory, recorded under
@@ -539,20 +597,24 @@ The example uses user scope. To add the Gemini CLI extension from
 | `codex` | project, user | Use the vendor CLI for marketplace installation and apply scoped settings. |
 | `claude-code` | project, local, user | Use the vendor CLI with a marketplace ID or matching marketplace bundle. |
 
+`plugin list` and `plugin sync` use the effective project declarations by
+default. Pass `--pure` to select repository declarations only.
 `plugin list` reads local host records for the selected scope and reports
 declared desired state, observed installation and enablement, locations and
 drift. It includes unmanaged host entries by default. Use `--declared-only`
 to show only declared entries.
 
 `plugin add` writes a `kind: plugin` component in `mode: host` to the selected scope's
-`agents.yaml` and synchronizes only that declaration. Give a marketplace
+`agents.yaml` by default and synchronizes only that declaration. Give a marketplace
 plugin ID with one `--agent`, or select a bundle with `--source` (a declared
 source alias or `.` for the scope root) and `--path` (relative to the source
 discovery root). A bundle can target several hosts. `--marketplace` is available
 for Codex and Claude Code marketplace IDs. `--disabled` declares
 `enabled: false`. By default, the plugin is declared enabled. Claude Code uses
 the selected scope unless you set `--claude-scope`. Use `user` in user scope and
-`project` or `local` in project scope.
+`project` or `local` in project scope. With `plugin add --local`, Claude Code
+uses `local` and rejects `--claude-scope project`. The `--claude-scope` option
+alone selects the host configuration and leaves the manifest destination unchanged.
 
 The declaration name defaults to the marketplace ID before the first `@`, or
 the last segment of the bundle path. For a bundle at `--path .`, the default
@@ -565,7 +627,8 @@ declaration and `unchanged` for an exact match. Conflicting declarations fail
 before saving. Use `--no-sync` to save a declaration without synchronizing the
 host. When synchronization fails after saving, the declaration remains. Retry
 with `agents plugin sync --apply` in the same scope or undo the declaration
-with `agents plugin remove <name>` in that scope.
+with `agents plugin remove <name>` in that scope. Include `--local` on removal
+when the original addition used `--local`.
 
 `plugin remove` accepts a top-level declaration name or its marketplace
 plugin ID. When a name matches, it takes precedence over an ID. Removal
@@ -612,6 +675,8 @@ predicts a cleanup refusal exits 1 and reports the reason.
 `plugin sync` previews host commands, settings edits, and file copies or
 removals for the selected scope. Listing and previewing run no host commands.
 Use `--apply` to execute the plan and read back the resulting state.
+For local marketplace bundles, Codex and Claude Code can report an outdated
+copy when the installed files differ even if the version is unchanged.
 Cursor writes a catalog ID such as `plugin@marketplace` as
 `marketplace/plugin`. Removing a vendor-managed declaration leaves the
 installation visible as unmanaged unless you request cleanup. A project
@@ -654,6 +719,9 @@ filesystem paths.
 A sync preview sets `applied: false` and `ok: true`, leaves `commandsRun` empty,
 and omits `outcome`. An applied report sets `applied: true` and uses `ok`
 to report whether every result succeeded.
+
+`plugin add` and `plugin remove` with `--local` report the absolute manifest
+path in `editedPath`, including previews.
 
 `plugin add --json` emits `schemaVersion: 2`, `kind: "pluginAdd"`,
 `scope`, `applied`, `synced`, `ok`, `declarationAction`, `declaration`,
@@ -886,12 +954,15 @@ needs reopening. `alias-sync-failed` indicates a committed CLI profile change.
 
 ## Download Cache
 
-Use `agents cache info` to see the cache location, store sizes and entry counts.
+Use `agents cache info` to see the cache location, sizes and entry counts for
+`git`, `http`, `deployed` and `bundles`. The `bundles` store indexes public
+bundle trees by content digest.
 `agents cache clean` previews all disposable downloads. `agents cache prune
---days 30` previews Git revisions last used more than 30 days ago. Set
-`--days 0` to review all earlier Git entries. Add `--apply` to remove eligible
-entries. Each invocation checks the
-current inventory. A changed or busy entry can survive cleanup. The result
+--days 30` previews Git revisions and bundles last used more than 30 days ago
+and entries pending disposal in those stores. The default is 30 days. Set
+`--days 0` to review all eligible revisions and bundles. Add `--apply` to
+remove the selected entries. Each invocation checks the current inventory.
+A changed or busy entry can survive cleanup. The result
 lists skipped entries, failures and actual reclaimed bytes. Partial failure
 returns a nonzero status and leaves completed removals in place.
 
@@ -1284,14 +1355,24 @@ and its diff. Instruction removal prints target diffs before its completion
 lines, and `Left <path> in place because it differs from its generated version`
 for an edited target it keeps.
 
-`install` restores static components and file-based plugins in one transaction, using exact locked pins,
-hashes, modes, and recipients. It does not resolve newer versions and takes no
-source argument. Unavailable pins and content that fails digest verification cause
+`install` restores static components and file-based plugins in one transaction.
+For locked components it uses exact pins, hashes, modes and recipients.
+It takes no source argument. Unavailable pins and content that fails digest verification cause
 failure. Own instructions are restored from their locked content; edits to their
 source files remain untouched and doctor reports them as changed. Run
 `agents instruction update --apply` to adopt those edits into the lock and targets.
 
-`agents install --dry-run` previews the locked restorations and lists what
+Project installation also applies matching profiles and the local overlay,
+even in a checkout without `.agent/agents.yaml`. Personal pins and ownership
+stay in checkout state. `install --pure` restores the repository plan and
+preserves existing personal deployments. `install --offline` requires local
+content or available cached objects and compatible pins for remote sources.
+A missing required object or pin fails restoration. Both options apply to
+previews, recovery retries and the optional `--sync-plugins` step.
+`plugin sync --offline` previews unavailable remote operations with a diagnostic.
+Applying them reports `unsupported` and exits 1. Local operations can still run.
+
+`agents install --dry-run` previews the selected restorations and lists what
 would be pruned or kept. It takes no write lock, runs no lifecycle actions
 and leaves pending recovery untouched. If recovery is pending, the preview
 exits 1. Run `agents install` in the affected scope to recover and restore.
@@ -1311,9 +1392,9 @@ owned regions that the desired state no longer needs. It preserves unrelated
 content in shared files. A modified orphan stays in place and is reported as
 `drifted-orphan` so other changes can proceed. Review these edits before
 removing the orphan yourself. Filtered updates leave unrelated deployments
-alone. A missing lock does not authorize pruning.
+alone. A missing repository lock does not authorize pruning repository deployments.
 
-`skill remove` requires names and removes their declarations, files, and lock entries.
+`skill remove` requires names and by default removes their declarations, files, and lock entries.
 With `--agent`, it removes only those recipients. Removing a member of an `all`
 selection records an exclusion so an update does not reinstall it.
 
@@ -1368,6 +1449,12 @@ Each root is an explicit project directory; `--root` cannot combine with user
 scope. A nonexistent root is an error. Without roots, project scope uses the
 current directory and user scope uses HOME.
 
+Each project's `overlay` checks include conflicts (`id: "conflict"`, error)
+and warnings (`id: "warning"`), including local state that Git does not ignore.
+Conflicts fail the audit with or without `--ci`. Overlay warnings remain advisory.
+`doctor --pure` skips personal declarations and their diagnostics for every root.
+Credential diagnostics (`--source` and `--host`) reject `--pure`.
+
 Doctor also inspects declared host plugin drift and collisions between standalone
 and effectively enabled plugin skills. In user scope, it reports
 `shared-user-skill` advisory warnings for skill directories and symlinks in
@@ -1384,7 +1471,8 @@ under `--ci`. Doctor skips governance when transaction recovery is pending.
 | Project | `.agent/agents.yaml` | `.agent/agents.resolved` | `.agent/cache/` |
 | User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
 
-Commit the project declaration and lock. Ignore `.agent/cache/` in Git.
+Commit the project declaration and lock. Ignore `.agent/cache/`,
+`.agent/.agents.lock` and `.agent/agents.local.yaml` in Git.
 `.agent/cache/installed.json` records what was applied in that checkout, including
 ownership of shared regions and preserved orphans. Each worktree needs its own
 cache. After creating a worktree, switching branches or merging a lock change,
@@ -1530,7 +1618,7 @@ final newline behavior; only diagnostics go to stderr.
 | Code | Meaning |
 | --- | --- |
 | `0` | Success, including help/version, plugin previews and applies with `ok: true`, unchanged update previews, and doctor warnings |
-| `1` | Operation failure, a failed live quota refresh, a plugin report with `ok: false` (including a refused removal preview), or a completed doctor report containing an error check |
+| `1` | Operation failure, an `explain` report with conflicts, a failed live quota refresh, a plugin report with `ok: false` (including a refused removal preview), or a completed doctor report containing an error check |
 | Child status or `128 + signal` | Live credential execution and profile aliases |
 | `64` | Invalid usage, including unknown commands, options, or invalid option combinations |
 
@@ -1591,7 +1679,8 @@ schema version. Diagnostic IDs are core-defined strings, not a closed enum.
 | `watch status --json`, `watch --json` | [Watch status](Schemas/watch-status.schema.json) | `schemaVersion`, `scope`, `sources` |
 | `watch diff --json` | [Watch diff](Schemas/watch-diff.schema.json) | `schemaVersion`, `scope`, `source` |
 | `lifecycle … --json` | [Lifecycle reports](Schemas/lifecycle.schema.json) | `schemaVersion`, `kind` and fields for each command |
-| `install [--dry-run] [--sync-plugins] --json` | [Install](Schemas/install.schema.json) | `schemaVersion`, `scope`, `skills`, `instructions`, `components` |
+| `explain --json` | [Explain](Schemas/explain.schema.json) | `schemaVersion`, `kind: "explain"`, `checkoutRoot`, `pure`, `repositoryManifestPresent`, `localOverlayPath`, `localOverlayStatus`, `profiles`, `components`, `warnings`, `conflicts` |
+| `install [--pure] [--offline] [--dry-run] [--sync-plugins] --json` | [Install](Schemas/install.schema.json) | `schemaVersion`, `scope`, `skills`, `instructions`, `components` |
 | `doctor --json` | [Doctor](Schemas/doctor.schema.json) | `schemaVersion`, `ok`, `roots` |
 | `plugin list --json` | [Plugin list](Schemas/plugin-list.schema.json) | `schemaVersion`, `kind: "plugins"`, `scope`, `plugins` |
 | `plugin add --json` | [Plugin add](Schemas/plugin-add.schema.json) | `schemaVersion`, `kind: "pluginAdd"`, `scope`, `applied`, `synced`, `ok`, `declarationAction`, `declaration`, `results` |
@@ -1643,7 +1732,7 @@ file snapshots add the optional boolean `executable` alongside `kind` and
 `base64`.
 
 Doctor checks use `kind` to identify skills, instructions, components, source
-policy, organization policy, marketplace, or governance diagnostics. Consumers
+policy, organization policy, marketplace, overlay, or governance diagnostics. Consumers
 distinguish checks by `(kind, id)` because kinds may use the same ID. A root
 includes `skillBudgets` when estimates are available. Each budget contains
 `agent`, `skills`, `utf8Bytes`, `advisoryThreshold`, and a description in

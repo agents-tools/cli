@@ -41,7 +41,7 @@
                     "warning",
                     "error"
                   ],
-                  "description": "Missing or changed skill outputs (missing, copy-drift, broken-link), instruction drift, missingTarget, missingLock, ownChanged, stale deployments and drifted-orphan are warnings by default and errors with --ci. unmanaged-broken-link remains a warning. Pending recovery and unresolved transactions are always errors."
+                  "description": "Missing or changed skill outputs (missing, copy-drift, broken-link), instruction drift, missingTarget, missingLock, ownChanged, stale deployments and drifted-orphan are warnings by default and errors with --ci. unmanaged-broken-link and overlay warnings remain warnings with --ci. Overlay conflicts, pending recovery and unresolved transactions are always errors."
                 },
                 "message": {
                   "type": "string"
@@ -57,7 +57,8 @@
                     "sourcePolicy",
                     "organizationPolicy",
                     "marketplace",
-                    "governance"
+                    "governance",
+                    "overlay"
                   ]
                 }
               },

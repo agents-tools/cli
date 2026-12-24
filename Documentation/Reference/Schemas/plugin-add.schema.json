@@ -18,6 +18,9 @@
     "synced": {
       "type": "boolean"
     },
+    "editedPath": {
+      "type": "string"
+    },
     "declarationAction": {
       "enum": [
         "added",

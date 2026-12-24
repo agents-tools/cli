@@ -45,7 +45,7 @@ struct CacheCommand: ParsableCommand {
 
   struct Prune: ParsableCommand {
     static let configuration = CommandConfiguration(
-      commandName: "prune", abstract: "Review or remove unused Git revisions.")
+      commandName: "prune", abstract: "Review or remove unused Git revisions and cached bundles.")
     @Option(help: "Minimum age in days.") var days = 30
     @OptionGroup var options: MaintenanceOptions
     func validate() throws {

@@ -32,8 +32,8 @@ struct Agents: ParsableCommand {
       CommandGroup(
         name: "Workspace",
         subcommands: [
-          Install.self, Update.self, Watch.self, Doctor.self, AuditCommand.self, Manifest.self,
-          LifecycleCommand.self,
+          Install.self, Update.self, Watch.self, Explain.self, Doctor.self, AuditCommand.self,
+          Manifest.self, LifecycleCommand.self,
         ]),
       CommandGroup(
         name: "Components",

@@ -17,6 +17,7 @@ struct ListHostPlugins: ParsableCommand {
 
   @OptionGroup var location: ScopeOptions
   @OptionGroup var agents: PluginAgentOptions
+  @Flag(help: "Ignore project overlays and conditional profiles.") var pure = false
   @Flag(help: "Show only plugins declared in the selected scope.") var declaredOnly = false
   @Flag(help: "Print the versioned JSON report.") var json = false
 
@@ -24,7 +25,8 @@ struct ListHostPlugins: ParsableCommand {
     let runtime = RuntimeEnvironment()
     let scope = location.scope
     let plugins = try ScopeAuditOperations.inspectHostPlugins(
-      scope: scope, agents: agents.recipients, environment: runtime, includeUnmanaged: !declaredOnly
+      scope: scope, agents: agents.recipients, environment: runtime,
+      includeUnmanaged: !declaredOnly, pure: pure
     )
     let report = HostPluginListReport(scope: scope, plugins: plugins)
     if json {
@@ -112,8 +114,8 @@ struct AddHostPlugin: AsyncParsableCommand {
   @Option(help: "Claude Code plugin scope: user, project, or local.", transform: parseClaudeScope)
   var claudeScope: ClaudePluginScope?
   @Flag(help: "Declare the plugin disabled (enabled: false).") var disabled = false
-  @OptionGroup var location: ScopeOptions
-  @Flag(help: "Write agents.yaml without running host synchronization.") var noSync = false
+  @OptionGroup var location: DeclarationOptions
+  @Flag(help: "Write the declaration without running host synchronization.") var noSync = false
   @Flag(
     help: "Preview declaration and host changes without writing files or running host commands.")
   var dryRun = false
@@ -153,6 +155,9 @@ struct AddHostPlugin: AsyncParsableCommand {
       guard agent.contains(.claudeCode) else {
         throw ValidationError("--claude-scope requires --agent claude-code")
       }
+      if location.local && claudeScope == .project {
+        throw ValidationError("--local requires --claude-scope local or omitting --claude-scope")
+      }
       guard location.scope == .user ? claudeScope == .user : claudeScope != .user else {
         throw ValidationError(
           "--scope user requires --claude-scope user; --scope project allows project or local")
@@ -168,7 +173,7 @@ struct AddHostPlugin: AsyncParsableCommand {
         selector: try pluginSelector(), agents: agent, name: name, enabled: !disabled,
         claudeScope: claudeScope,
         sync: !noSync, apply: !dryRun),
-      scope: scope, environment: runtime)
+      scope: scope, environment: runtime, localOverlay: location.local)
     let report = HostPluginAddReport(scope: scope, result: result)
     if json {
       try Terminal.json(report)
@@ -203,7 +208,7 @@ struct RemoveHostPlugin: AsyncParsableCommand {
   @Flag(
     help: "Uninstall or clean up the managed plugin in the host before removing its declaration.")
   var uninstall = false
-  @OptionGroup var location: ScopeOptions
+  @OptionGroup var location: DeclarationOptions
   @Flag(
     help: "Preview declaration and host changes without writing files or running host commands.")
   var dryRun = false
@@ -224,7 +229,7 @@ struct RemoveHostPlugin: AsyncParsableCommand {
     let cleanup: HostPluginRemoveCleanup = disable ? .disable : uninstall ? .uninstall : .unmanage
     let result = try await HostPluginExecutor.remove(
       .init(target: target, agents: agent.isEmpty ? nil : agent, cleanup: cleanup, apply: !dryRun),
-      scope: scope, environment: runtime)
+      scope: scope, environment: runtime, localOverlay: location.local)
     let report = HostPluginRemoveReport(scope: scope, result: result)
     if json {
       try Terminal.json(report)
@@ -242,6 +247,8 @@ struct SyncHostPlugins: AsyncParsableCommand {
 
   @OptionGroup var location: ScopeOptions
   @OptionGroup var agents: PluginAgentOptions
+  @Flag(help: "Ignore project overlays and conditional profiles.") var pure = false
+  @Flag(help: "Use local or cached content and skip remote host commands.") var offline = false
   @Flag(help: "Synchronize host plugins and verify the resulting state.") var apply = false
   @Flag(help: "Print the versioned JSON report.") var json = false
 
@@ -249,7 +256,8 @@ struct SyncHostPlugins: AsyncParsableCommand {
     let runtime = RuntimeEnvironment()
     let scope = location.scope
     let results = try await HostPluginExecutor.sync(
-      scope: scope, agents: agents.recipients, apply: apply, environment: runtime)
+      scope: scope, agents: agents.recipients, apply: apply, offline: offline, pure: pure,
+      environment: runtime)
     let report = HostPluginSyncReport(scope: scope, applied: apply, results: results)
     if json {
       try Terminal.json(report)
@@ -264,23 +272,26 @@ struct HostPluginFormatting {
   let paths: HumanPaths
 
   func printAdd(_ report: HostPluginAddReport) {
+    let manifest = report.editedPath.map(Terminal.line) ?? "agents.yaml"
     let name = Terminal.line(report.declaration.name)
     let scopeOption = report.scope == "user" ? " --scope user" : ""
     let sync = "agents plugin sync --apply\(scopeOption)"
     if !report.applied {
       let action = report.declarationAction == "added" ? "Would declare" : "Already declared"
-      Terminal.write("\(action) '\(name)' in agents.yaml.\n")
+      Terminal.write("\(action) '\(name)' in \(manifest).\n")
     } else if !report.ok {
-      let undo = removeCommand(for: report.declaration.name, scopeOption: scopeOption)
+      let undo = removeCommand(
+        for: report.declaration.name,
+        scopeOption: report.editedPath == nil ? scopeOption : " --local")
       Terminal.write(
-        "Declared '\(name)' in agents.yaml; host synchronization failed. Retry with '\(sync)' or undo with \(undo).\n"
+        "Declared '\(name)' in \(manifest); host synchronization failed. Retry with '\(sync)' or undo with \(undo).\n"
       )
     } else if !report.synced {
       Terminal.write(
-        "Declared '\(name)' in agents.yaml. Run '\(sync)' to synchronize host state.\n")
+        "Declared '\(name)' in \(manifest). Run '\(sync)' to synchronize host state.\n")
     } else {
       let action = report.declarationAction == "added" ? "Declared" : "Already declared"
-      Terminal.write("\(action) '\(name)' in agents.yaml.\n")
+      Terminal.write("\(action) '\(name)' in \(manifest).\n")
     }
     printResults(report.results, applied: report.applied)
     if let diagnostic = report.diagnostic { Terminal.write("\(Terminal.line(diagnostic))\n") }
@@ -296,6 +307,7 @@ struct HostPluginFormatting {
   }
 
   func printRemove(_ report: HostPluginRemoveReport) {
+    let manifest = report.editedPath.map(Terminal.line) ?? "agents.yaml"
     let name = Terminal.line(report.declaration.name)
     let agents = report.removedAgents.joined(separator: ", ")
     printResults(report.results, applied: report.applied)
@@ -303,7 +315,7 @@ struct HostPluginFormatting {
     guard report.ok else {
       if report.applied {
         Terminal.write(
-          "agents.yaml was not changed. Rerun the same 'agents plugin remove' command to retry.\n")
+          "\(manifest) was not changed. Rerun the same 'agents plugin remove' command to retry.\n")
       } else {
         Terminal.write("Preview only. Host cleanup cannot proceed.\n")
       }
@@ -311,17 +323,17 @@ struct HostPluginFormatting {
     }
     if !report.applied {
       if report.remainingDeclaration == nil {
-        Terminal.write("Would remove declaration '\(name)' from agents.yaml.\n")
+        Terminal.write("Would remove declaration '\(name)' from \(manifest).\n")
       } else {
-        Terminal.write("Would remove \(agents) from declaration '\(name)' in agents.yaml.\n")
+        Terminal.write("Would remove \(agents) from declaration '\(name)' in \(manifest).\n")
       }
       Terminal.write("Preview only. Remove --dry-run to apply.\n")
       return
     }
     let action =
       report.remainingDeclaration == nil
-      ? "Removed declaration '\(name)' from agents.yaml"
-      : "Removed \(agents) from declaration '\(name)' in agents.yaml"
+      ? "Removed declaration '\(name)' from \(manifest)"
+      : "Removed \(agents) from declaration '\(name)' in \(manifest)"
     if report.cleanup == "unmanage" {
       Terminal.write(
         "\(action); host plugin unchanged. Pass --disable or --uninstall when removing to also update host state.\n"

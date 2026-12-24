@@ -7,10 +7,12 @@ import Foundation
 struct Install: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "install",
-    abstract: "Restore all components using exact pins and recipients from the lock.")
+    abstract: "Restore locked components and apply personal project declarations.")
 
   @OptionGroup var location: ScopeOptions
   @OptionGroup var bindings: BindingOptions
+  @Flag(help: "Ignore project overlays and conditional profiles.") var pure = false
+  @Flag(help: "Restore from local sources and cached downloads only.") var offline = false
   @Flag(help: "Preview restoration and stale deployment cleanup without writing.") var dryRun =
     false
   @Flag(
@@ -20,8 +22,9 @@ struct Install: AsyncParsableCommand {
   @Flag(help: "Print the versioned JSON report.") var json = false
 
   func run() async throws {
+    let request = ExecutionIntent.restore(offline: offline, options: .init(pure: pure))
     if dryRun {
-      let report = try UpdateOperations.preview(.restore(), scope: location.scope)
+      let report = try UpdateOperations.preview(request, scope: location.scope)
       let plugins = try await vendorPlugins(apply: false)
       if json {
         var output = InstallReport(preview: report)
@@ -47,8 +50,8 @@ struct Install: AsyncParsableCommand {
       }
       return
     }
-    let review = try previewAfterRecovery(scope: location.scope) {
-      try UpdateOperations.previewLifecycle(.restore(), intent: .install, scope: location.scope)
+    let review = try previewAfterRecovery(scope: location.scope, recoveryIntent: request) {
+      try UpdateOperations.previewLifecycle(request, intent: .install, scope: location.scope)
     }
     try await applyLifecycle(
       review, scope: location.scope, bindingProvider: bindings.provider(), json: json,
@@ -58,7 +61,7 @@ struct Install: AsyncParsableCommand {
   private func vendorPlugins(apply: Bool) async throws -> HostPluginSyncReport? {
     guard syncPlugins else { return nil }
     let results = try await HostPluginExecutor.sync(
-      scope: location.scope, apply: apply, vendorOnly: true)
+      scope: location.scope, apply: apply, vendorOnly: true, offline: offline, pure: pure)
     return HostPluginSyncReport(scope: location.scope, applied: apply, results: results)
   }
 
@@ -254,6 +257,7 @@ struct Doctor: ParsableCommand {
     name: .long, parsing: .upToNextOption,
     help: "Audit these project directories read-only. Repeat for several.")
   var root: [String] = []
+  @Flag(help: "Ignore project overlays and conditional profiles.") var pure = false
   @Flag(help: "Fail CI for missing, changed, or stale managed deployments.") var ci = false
   @Flag(help: "Require a readable organization source policy in the audit.")
   var requireOrganizationPolicy = false
@@ -267,7 +271,7 @@ struct Doctor: ParsableCommand {
       throw ValidationError("--validate requires --source")
     }
     if source != nil || host != nil {
-      guard agents.agent.isEmpty, root.isEmpty, !ci, !requireOrganizationPolicy else {
+      guard agents.agent.isEmpty, root.isEmpty, !pure, !ci, !requireOrganizationPolicy else {
         throw ValidationError("--source and --host cannot be combined with workspace audit options")
       }
     }
@@ -289,19 +293,9 @@ struct Doctor: ParsableCommand {
     let directories = root.isEmpty ? [environment.projectDirectory.path] : root
     var reports: [DoctorRoot] = []
     for directory in directories {
-      let project = URL(fileURLWithPath: directory, relativeTo: environment.projectDirectory)
-        .standardizedFileURL
-      var isDirectory: ObjCBool = false
-      guard FileManager.default.fileExists(atPath: project.path, isDirectory: &isDirectory),
-        isDirectory.boolValue
-      else {
-        throw CoreError.notFound("project directory \(project.path); provide an existing --root")
-      }
-      let runtime = RuntimeEnvironment(
-        projectDirectory: project, homeDirectory: environment.homeDirectory,
-        environment: environment.environment)
+      let runtime = try environment.selectingProject(directory)
       let scopeAudit = try ScopeAuditOperations.audit(
-        scope: scope, agents: agents.recipients, environment: runtime)
+        scope: scope, agents: agents.recipients, environment: runtime, pure: pure)
       let governance: SkillGovernanceReport?
       let governanceChecks: [CheckItem]
       if scopeAudit.pendingRecovery {
@@ -310,7 +304,7 @@ struct Doctor: ParsableCommand {
       } else {
         do {
           governance = try SkillGovernance.inspect(
-            scope: scope, agents: agents.recipients, environment: runtime)
+            scope: scope, agents: agents.recipients, environment: runtime, pure: pure)
           governanceChecks = []
         } catch {
           governance = nil
@@ -370,9 +364,10 @@ struct Doctor: ParsableCommand {
       }
       reports.append(
         DoctorRoot(
-          root: scope == .user ? environment.homeDirectory.path : project.path,
+          root: scope == .user ? environment.homeDirectory.path : runtime.projectDirectory.path,
           scope: scope.rawValue, report: scopeAudit.skills, instructions: scopeAudit.instructions,
-          environment: runtime, inventory: scopeAudit.inspection, policyChecks: policyChecks,
+          environment: runtime, inventory: scopeAudit.inspection, overlay: scopeAudit.overlay,
+          policyChecks: policyChecks,
           governance: governance, governanceChecks: governanceChecks, ci: ci))
     }
     let report = DoctorOutput(roots: reports)

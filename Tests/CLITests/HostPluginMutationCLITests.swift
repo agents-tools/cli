@@ -65,6 +65,10 @@ struct HostPluginMutationCLITests {
       ),
       (["add", "demo", "--agent", "claude-code", "--claude-scope", "user"], "--scope project"),
       (
+        ["add", "demo@work", "--agent", "claude-code", "--local", "--claude-scope", "project"],
+        "--local requires --claude-scope local"
+      ),
+      (
         ["add", "demo", "--agent", "claude-code", "--scope", "user", "--claude-scope", "project"],
         "--scope user"
       ),

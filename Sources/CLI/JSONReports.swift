@@ -297,6 +297,7 @@ struct DoctorRoot: Encodable {
   init(
     root: String, scope: String, report: DoctorReport, instructions: InstructionDoctorReport,
     environment: RuntimeEnvironment, inventory: ScopeInspection? = nil,
+    overlay: ExplainReport? = nil,
     policyChecks: [CheckItem] = [], governance: SkillGovernanceReport? = nil,
     governanceChecks: [CheckItem] = [], ci: Bool = false
   ) {
@@ -310,8 +311,9 @@ struct DoctorRoot: Encodable {
         CheckItem.inventory(
           $0, environment: environment, ci: ci, reportedPaths: Set(domainChecks.compactMap(\.path)))
       } ?? []
+    let overlayChecks = overlay.map(CheckItem.overlay) ?? []
     checks =
-      domainChecks + inventoryChecks
+      domainChecks + inventoryChecks + overlayChecks
       + policyChecks
       + (governance?.checks.map(CheckItem.init) ?? [])
       + governanceChecks
@@ -423,6 +425,15 @@ struct CheckItem: Encodable {
     self.status = status
     self.message = message
     self.path = path
+  }
+
+  static func overlay(_ report: ExplainReport) -> [CheckItem] {
+    report.warnings.map {
+      CheckItem(kind: "overlay", id: "warning", status: "warning", message: $0, path: nil)
+    }
+      + report.conflicts.map {
+        CheckItem(kind: "overlay", id: "conflict", status: "error", message: $0, path: nil)
+      }
   }
 
   static func inventory(
