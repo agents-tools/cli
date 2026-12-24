@@ -18,7 +18,7 @@ struct Add: ParsableCommand {
       "Skills to add. Omit to add the source's only skill, or to list the choices when it has several."
   )
   var names: [String] = []
-  @OptionGroup var location: ScopeOptions
+  @OptionGroup var location: DeclarationOptions
   @OptionGroup var agents: AddAgentOptions
   @OptionGroup var discovery: DiscoveryOptions
   @OptionGroup var requirements: RequirementOptions
@@ -43,11 +43,17 @@ struct Add: ParsableCommand {
         AddOptions(
           source: source, agents: agents.recipients, skillNames: names,
           scope: location.scope, mode: mode, all: all, fullDepth: discovery.fullDepth,
-          path: discovery.path, sourceRequirement: requirements.requirement))
+          path: discovery.path, sourceRequirement: requirements.requirement),
+        localOverlay: location.local)
     }
-    if outcome.installed.isEmpty {
+    if let path = outcome.editedPath {
+      Terminal.write("Updated \(Terminal.line(path.path)).\n")
+    }
+    if outcome.installed.isEmpty && outcome.editedPath == nil {
       Terminal.available(outcome.availableSkills)
-      Terminal.write("Select names with 'agents skill add <source> <names...>' or use --all.\n")
+      let option = location.local ? " --local" : ""
+      Terminal.write(
+        "Select names with 'agents skill add\(option) <source> <names...>' or use --all.\n")
     } else {
       Terminal.installed(outcome.installed)
     }
@@ -105,7 +111,7 @@ struct Remove: AsyncParsableCommand {
     commandName: "remove", abstract: "Remove declared skills and their installations.")
 
   @Argument(help: "Names of managed skills to remove.") var names: [String]
-  @OptionGroup var location: ScopeOptions
+  @OptionGroup var location: DeclarationOptions
   @OptionGroup var agents: AgentOptions
 
   func validate() throws {
@@ -113,6 +119,23 @@ struct Remove: AsyncParsableCommand {
   }
 
   func run() async throws {
+    if location.local {
+      let environment = RuntimeEnvironment()
+      var primary = environment
+      primary.projectDirectory = try GitWorktreeResolver(checkoutRoot: environment.projectDirectory)
+        .primaryRoot.resolvingSymlinksInPath()
+      let manifest = StateStore(scope: location.scope, environment: primary).localDeclarationURL
+      let removed = try withRecovery {
+        try SkillOperations.remove(
+          skillNames: names, scope: location.scope, agents: agents.recipients,
+          environment: environment, localOverlay: true)
+      }
+      Terminal.write("Updated \(Terminal.line(manifest.path)).\n")
+      for name in removed {
+        Terminal.write("Removed \(Terminal.line(name)) from the local overlay.\n")
+      }
+      return
+    }
     let selectedNames = names.map(PathSafety.sanitizeName)
     let request = ExecutionIntent.remove(
       .init(kinds: [.skills], names: selectedNames, agents: agents.recipients))

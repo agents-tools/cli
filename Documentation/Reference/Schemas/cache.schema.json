@@ -170,7 +170,8 @@
       "enum": [
         "git",
         "http",
-        "deployed"
+        "deployed",
+        "bundles"
       ]
     },
     "entry": {

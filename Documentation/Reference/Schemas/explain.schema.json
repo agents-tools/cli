@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Effective project declarations, version 1",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "explain"
+    },
+    "checkoutRoot": {
+      "type": "string"
+    },
+    "primaryRoot": {
+      "type": "string"
+    },
+    "pure": {
+      "type": "boolean"
+    },
+    "repositoryManifestPresent": {
+      "type": "boolean"
+    },
+    "localOverlayPath": {
+      "type": "string"
+    },
+    "localOverlayStatus": {
+      "enum": [
+        "absent",
+        "active",
+        "ignored",
+        "invalid"
+      ]
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/profile"
+      }
+    },
+    "components": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/component"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "kind",
+    "checkoutRoot",
+    "pure",
+    "repositoryManifestPresent",
+    "localOverlayPath",
+    "localOverlayStatus",
+    "profiles",
+    "components",
+    "warnings",
+    "conflicts"
+  ],
+  "$defs": {
+    "profile": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "matched": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "clauses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/clause"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "matched",
+        "disabled",
+        "clauses"
+      ]
+    },
+    "clause": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "matched": {
+          "type": "boolean"
+        },
+        "predicates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/predicate"
+          }
+        }
+      },
+      "required": [
+        "index",
+        "matched",
+        "predicates"
+      ]
+    },
+    "predicate": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "matched": {
+          "type": "boolean"
+        },
+        "value": {
+          "type": "string"
+        },
+        "remoteName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "pattern",
+        "matched"
+      ]
+    },
+    "component": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "owners": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "repository",
+              "personal"
+            ]
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "agents",
+        "provenance",
+        "owners"
+      ]
+    }
+  }
+}

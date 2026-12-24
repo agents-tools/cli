@@ -87,7 +87,8 @@ struct HostPluginCLITests {
     let environment = ["PATH": fixture.root.path]
     try fixture.success(["plugin", "list", "--json"], environment: environment)
     let args = ["plugin", "sync", "--agent", "codex", "--agent", "antigravity"]
-    let report = try fixture.success(args + ["--json"], environment: environment).json()
+    let report = try fixture.success(args + ["--json"], environment: environment)
+      .validatedJSON(schema: "plugin-sync")
     #expect(Set(report.keys) == ["schemaVersion", "kind", "scope", "applied", "ok", "results"])
     #expect(report["schemaVersion"] as? Int == 3)
     #expect(report["kind"] as? String == "pluginSync")
@@ -455,7 +456,7 @@ struct HostPluginCLITests {
     #expect(try !fixture.success(args, environment: environment).stdout.contains(previewFooter))
   }
 
-  @Test func codexRefreshesLocalBundlesAndClaudeRefreshesOnlyVersionChanges() throws {
+  @Test func codexAndClaudeRefreshLocalBundlesOnContentDrift() throws {
     let fixture = try CLIFixture()
     try fixture.writeManifest(
       """
@@ -489,7 +490,8 @@ struct HostPluginCLITests {
       to: fixture.home.appendingPathComponent(".claude/plugins/installed_plugins.json"))
     for file in [
       bundle.appendingPathComponent(claude), bundle.appendingPathComponent(codex),
-      claudeCache.appendingPathComponent(claude), codexCache.appendingPathComponent(codex),
+      claudeCache.appendingPathComponent(claude), claudeCache.appendingPathComponent(codex),
+      codexCache.appendingPathComponent(claude), codexCache.appendingPathComponent(codex),
     ] {
       try write(#"{"name":"review","version":"1"}"#, to: file)
     }
@@ -503,20 +505,24 @@ struct HostPluginCLITests {
       "claude",
       body: #"""
         test "$*" = "plugin update review@work --scope user" || exit 2
-        /bin/cp "\#(bundle.path)/.claude-plugin/plugin.json" "$HOME/.claude/plugins/cache/work/review/1/.claude-plugin/"
+        /bin/cp -R "\#(bundle.path)/." "$HOME/.claude/plugins/cache/work/review/1/"
         """#, fixture: fixture)
     let environment = ["PATH": fixture.root.path]
     let args = ["plugin", "sync", "--scope", "user"]
     let apply = args + ["--apply"]
+    let current = try fixture.success(args, environment: environment).stdout
+    #expect(current.contains("codex review (review@work) [user]: current"))
+    #expect(current.contains("claude-code review (review@work) [user]: current"))
+    #expect(!current.contains("Command "))
     try write("same-version edit", to: bundle.appendingPathComponent("helper"))
     let preview = try fixture.success(args, environment: environment).stdout
     #expect(preview.contains("codex review (review@work) [user]: outdated"))
-    #expect(preview.contains("claude-code review (review@work) [user]: current"))
+    #expect(preview.contains("claude-code review (review@work) [user]: outdated"))
     #expect(preview.contains("Command codex plugin add review@work --json"))
-    #expect(!preview.contains("Command claude"))
+    #expect(preview.contains("Command claude plugin update review@work --scope user"))
     let first = try fixture.success(apply, environment: environment).stdout
     #expect(first.contains("codex review (review@work) [user]: updated (current)"))
-    #expect(first.contains("claude-code review (review@work) [user]: unchanged (current)"))
+    #expect(first.contains("claude-code review (review@work) [user]: updated (current)"))
     #expect(
       try String(contentsOf: codexCache.appendingPathComponent("helper"), encoding: .utf8)
         == "same-version edit")
@@ -532,7 +538,8 @@ struct HostPluginCLITests {
       contentsOf: fixture.home.appendingPathComponent("calls"), encoding: .utf8)
     #expect(
       calls
-        == "codex plugin add review@work --json\nclaude plugin update review@work --scope user\n")
+        == "codex plugin add review@work --json\nclaude plugin update review@work --scope user\nclaude plugin update review@work --scope user\n"
+    )
   }
 
   @Test func cursorProjectCatalogPreservesJSONCAndTranslatesPluginID() throws {

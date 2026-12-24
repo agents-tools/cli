@@ -267,11 +267,28 @@ struct WorktreeCLIExecutableTests {
 }
 
 extension CLIResult {
-  fileprivate func validatedJSON(schema: String) throws -> [String: Any] {
+  func validatedJSON(schema: String) throws -> [String: Any] {
     let report = try JSONDecoder().decode(JSONValue.self, from: Data(stdout.utf8))
     let document = try JSONValue.schemaDocument("\(schema).schema.json")
     try report.validate(document, document: document, path: "\(schema) $")
     return try json()
+  }
+}
+
+@Test func nestedSchemaTypesAndAdditionalProperties() throws {
+  let document = try JSONValue.schemaDocument("components.schema.json")
+  let fileFlags = JSONValue.object([
+    "$ref": .string("#/$defs/change/properties/resources/items/properties/executableFiles")
+  ])
+  try JSONValue.object(["tool": .bool(true)]).validate(fileFlags, document: document, path: "$")
+  #expect(throws: JSONValue.ValidationError.mismatch("$/tool", "Expected boolean, got string")) {
+    try JSONValue.object(["tool": .string("yes")]).validate(
+      fileFlags, document: document, path: "$")
+  }
+  let pluginValue = JSONValue.object(["$ref": .string("plugins.schema.json#/$defs/value")])
+  try JSONValue.null.validate(pluginValue, document: document, path: "$")
+  #expect(throws: JSONValue.ValidationError.mismatch("$", "type")) {
+    try JSONValue.integer(1).validate(pluginValue, document: document, path: "$")
   }
 }
 
@@ -323,6 +340,10 @@ private enum JSONValue: Decodable, Equatable {
     }
   }
 
+  private func matches(type expected: String) -> Bool {
+    type == expected || (expected == "number" && type == "integer")
+  }
+
   private var numericValue: Double? {
     switch self {
     case .integer(let value): Double(value)
@@ -331,7 +352,7 @@ private enum JSONValue: Decodable, Equatable {
     }
   }
 
-  enum ValidationError: Error {
+  enum ValidationError: Error, Equatable {
     case invalidSchema(String, String)
     case mismatch(String, String)
   }
@@ -359,8 +380,18 @@ private enum JSONValue: Decodable, Equatable {
         }
         try validate(target, document: root, path: path)
       case ("type", .string(let expected)):
-        guard type == expected || (expected == "number" && type == "integer") else {
+        guard matches(type: expected) else {
           throw ValidationError.mismatch(path, "Expected \(expected), got \(type)")
+        }
+      case ("type", .array(let types)):
+        let names = try types.map { value in
+          guard case .string(let name) = value else {
+            throw ValidationError.invalidSchema(path, keyword)
+          }
+          return name
+        }
+        guard names.contains(where: matches(type:)) else {
+          throw ValidationError.mismatch(path, keyword)
         }
       case ("const", _):
         guard self == rule else { throw ValidationError.mismatch(path, keyword) }
@@ -387,14 +418,19 @@ private enum JSONValue: Decodable, Equatable {
         for (key, subschema) in properties {
           try fields[key]?.validate(subschema, document: document, path: "\(path)/\(key)")
         }
-      case ("additionalProperties", .bool(let allowed)):
-        guard !allowed, case .object(let fields) = self else { continue }
+      case ("additionalProperties", .bool(true)):
+        continue
+      case ("additionalProperties", .bool(false)), ("additionalProperties", .object):
+        guard case .object(let fields) = self else { continue }
         let properties = rules["properties"] ?? .object([:])
         guard case .object(let known) = properties else {
           throw ValidationError.invalidSchema(path, keyword)
         }
-        if let extra = fields.keys.first(where: { known[$0] == nil }) {
-          throw ValidationError.mismatch(path, "Unexpected property \(extra)")
+        for (key, value) in fields where known[key] == nil {
+          if rule == .bool(false) {
+            throw ValidationError.mismatch(path, "Unexpected property \(key)")
+          }
+          try value.validate(rule, document: document, path: "\(path)/\(key)")
         }
       case ("minItems", .integer(let minimum)):
         if case .array(let items) = self, items.count < minimum {
@@ -405,6 +441,17 @@ private enum JSONValue: Decodable, Equatable {
         for (index, item) in items.enumerated() {
           try item.validate(rule, document: document, path: "\(path)/\(index)")
         }
+      case ("if", _):
+        do {
+          try validate(rule, document: document, path: path)
+        } catch ValidationError.mismatch {
+          continue
+        }
+        if let consequence = rules["then"] {
+          try validate(consequence, document: document, path: path)
+        }
+      case ("then", _):
+        continue
       case ("oneOf", .array(let alternatives)), ("anyOf", .array(let alternatives)):
         var matches = 0
         for alternative in alternatives {

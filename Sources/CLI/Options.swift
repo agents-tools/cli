@@ -12,6 +12,34 @@ struct ScopeOptions: ParsableArguments {
   var paths: HumanPaths { HumanPaths(scope: scope) }
 }
 
+struct DeclarationOptions: ParsableArguments {
+  @OptionGroup var location: ScopeOptions
+  @Flag(help: "Edit .agent/agents.local.yaml in the primary Git checkout.")
+  var local = false
+
+  var scope: InstallScope { location.scope }
+
+  func validate() throws {
+    if local && scope == .user {
+      throw ValidationError("--local requires project scope. Remove --scope user.")
+    }
+  }
+}
+
+extension RuntimeEnvironment {
+  func selectingProject(_ directory: String) throws -> RuntimeEnvironment {
+    let project = URL(fileURLWithPath: directory, relativeTo: projectDirectory).standardizedFileURL
+    var isDirectory: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: project.path, isDirectory: &isDirectory),
+      isDirectory.boolValue
+    else {
+      throw CoreError.notFound("project directory \(project.path); provide an existing --root")
+    }
+    return RuntimeEnvironment(
+      projectDirectory: project, homeDirectory: homeDirectory, environment: environment)
+  }
+}
+
 func parseScope(_ value: String) throws -> InstallScope {
   guard let scope = InstallScope(rawValue: value) else {
     throw ValidationError("Invalid scope '\(value)'; choose project or user")

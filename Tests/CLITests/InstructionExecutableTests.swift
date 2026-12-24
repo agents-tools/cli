@@ -608,7 +608,7 @@ struct InstructionExecutableTests {
     #expect(forwarded.contains("@AGENTS.md") && forwarded.contains("Keep Claude custom content."))
     let before = try Data(contentsOf: fixture.state("agents.yaml"))
     let preview = try fixture.success(["instruction", "update", "--agent", "gemini-cli", "--json"])
-      .json()
+      .validatedJSON(schema: "instructions-update")
     #expect(preview["changed"] as? Bool == true)
     let changes = try #require(preview["instructions"] as? [String: Any])
     let targets = try #require(changes["targets"] as? [[String: Any]])
@@ -651,6 +651,8 @@ struct InstructionExecutableTests {
 
   @Test func combinedLifecycleJSONAndRootAudit() throws {
     let fixture = try CLIFixture()
+    try Data(".agent/cache/\n.agent/.agents.lock\n.agent/agents.local.yaml\n".utf8)
+      .write(to: fixture.source.appendingPathComponent(".gitignore"))
     try fixture.skill()
     try fixture.instruction()
     try fixture.commit()

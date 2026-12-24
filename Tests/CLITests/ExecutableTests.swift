@@ -589,7 +589,10 @@ extension ExecutableTests {
     let fixture = try CLIFixture()
     let help = try fixture.success(["--help"]).stdout
     let groups = [
-      ("WORKSPACE", ["install", "update", "watch", "doctor", "audit", "manifest", "lifecycle"]),
+      (
+        "WORKSPACE",
+        ["install", "update", "watch", "explain", "doctor", "audit", "manifest", "lifecycle"]
+      ),
       ("COMPONENTS", ["skill", "instruction", "mcp", "plugin", "component"]),
       ("PACKAGES", ["package"]),
       ("MAINTENANCE & POLICY", ["cache", "policy"]),

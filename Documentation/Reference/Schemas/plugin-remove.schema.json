@@ -22,6 +22,9 @@
         "uninstall"
       ]
     },
+    "editedPath": {
+      "type": "string"
+    },
     "declarationAction": {
       "enum": [
         "removed",

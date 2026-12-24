@@ -160,6 +160,7 @@ struct HostPluginAddReport: Encodable {
   let applied: Bool
   let synced: Bool
   let ok: Bool
+  let editedPath: String?
   let declarationAction: String
   let declaration: PluginDeclarationReport
   let results: [HostPluginSyncReport.Result]
@@ -170,6 +171,7 @@ struct HostPluginAddReport: Encodable {
     applied = result.applied
     synced = result.synced
     ok = result.ok
+    editedPath = result.editedPath?.path
     declarationAction = result.declarationAction.rawValue
     declaration = PluginDeclarationReport(result.declaration)
     results = result.syncResults.map(HostPluginSyncReport.Result.init)
@@ -184,6 +186,7 @@ struct HostPluginRemoveReport: Encodable {
   let applied: Bool
   let cleanup: String
   let ok: Bool
+  let editedPath: String?
   let declarationAction: String
   let declaration: PluginDeclarationReport
   let removedAgents: [String]
@@ -196,6 +199,7 @@ struct HostPluginRemoveReport: Encodable {
     applied = result.applied
     cleanup = result.cleanup.rawValue
     ok = result.ok
+    editedPath = result.editedPath?.path
     declarationAction = result.declarationAction.rawValue
     declaration = PluginDeclarationReport(result.declaration)
     removedAgents = result.removedAgents.map(\.rawValue)
