@@ -101,7 +101,7 @@ struct HostPluginMutationCLITests {
         "schemaVersion", "kind", "scope", "applied", "synced", "ok", "declarationAction",
         "declaration", "results",
       ])
-    #expect(report["schemaVersion"] as? Int == 2 && report["kind"] as? String == "pluginAdd")
+    #expect(report["schemaVersion"] as? Int == 1 && report["kind"] as? String == "pluginAdd")
     #expect(
       report["scope"] as? String == "project" && report["declarationAction"] as? String == "added")
     #expect(report["applied"] as? Bool == false && report["synced"] as? Bool == true)
@@ -207,7 +207,7 @@ struct HostPluginMutationCLITests {
           "declaration", "removedAgents", "remainingDeclaration", "results",
         ])
       #expect(
-        removed["schemaVersion"] as? Int == 2 && removed["kind"] as? String == "pluginRemove")
+        removed["schemaVersion"] as? Int == 1 && removed["kind"] as? String == "pluginRemove")
       #expect(removed["scope"] as? String == "user" && removed["applied"] as? Bool == true)
       #expect(
         removed["ok"] as? Bool == true && removed["declarationAction"] as? String == "updated")

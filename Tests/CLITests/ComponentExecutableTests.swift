@@ -25,9 +25,10 @@ struct ComponentExecutableTests {
     let authored = try Data(contentsOf: fixture.state("agents.yaml", scope: scope))
     let preview = try fixture.success(["update", "--json"] + args).json()
     let changes = try #require(preview["components"] as? [[String: Any]])
-    #expect(
-      changes.contains { $0["kind"] as? String == "command" && $0["name"] as? String == "review" })
-    #expect(preview["schemaVersion"] as? Int == 2 && preview["changed"] as? Bool == true)
+    let change = try #require(
+      changes.first { $0["kind"] as? String == "command" && $0["name"] as? String == "review" })
+    #expect(change["format"] as? String == "agents/claude-components")
+    #expect(preview["schemaVersion"] as? Int == 1 && preview["changed"] as? Bool == true)
     #expect(try Data(contentsOf: fixture.state("agents.yaml", scope: scope)) == authored)
     try fixture.success(["update", "--apply"] + args)
     let listed = try fixture.success(["component", "list", "--json"] + args).json()
@@ -53,7 +54,7 @@ struct ComponentExecutableTests {
     #expect(broken.status == 1)
     #expect(!FileManager.default.fileExists(atPath: target))
     let restored = try fixture.success(["install", "--json"] + args).json()
-    #expect(restored["schemaVersion"] as? Int == 2)
+    #expect(restored["schemaVersion"] as? Int == 1)
     #expect((restored["components"] as? [[String: Any]])?.isEmpty == false)
     #expect(FileManager.default.fileExists(atPath: target))
     #expect(try Data(contentsOf: fixture.state("agents.yaml", scope: scope)) == authored)
@@ -119,8 +120,7 @@ struct ComponentExecutableTests {
     #expect(!FileManager.default.fileExists(atPath: fixture.state("").path))
     try fixture.writeManifest("version: 1")
     let pending = fixture.state("transaction.new")
-    try Data("pending".utf8).write(to: pending)
-    let before = try Data(contentsOf: pending)
+    let before = try fixture.writeUnstartedJournal()
     for command in [
       ["component", "list"], ["component", "inventory"], ["mcp", "test", "server"],
     ] {
@@ -174,7 +174,7 @@ struct ComponentExecutableTests {
       "claudeCommandV1",
     ]
     let authored = try Data(contentsOf: fixture.state("agents.yaml"))
-    let preview = try fixture.success(args + ["--json"]).json()
+    let preview = try fixture.success(args + ["--json"]).validatedJSON(schema: "import")
     #expect(preview["kind"] as? String == "import")
     #expect((preview["components"] as? [[String: Any]])?.count == 1)
     #expect(try Data(contentsOf: fixture.state("agents.yaml")) == authored)
@@ -192,6 +192,41 @@ struct ComponentExecutableTests {
       checks.first { $0["kind"] as? String == "components" }?["path"] as? String)
     #expect(
       try String(contentsOfFile: target, encoding: .utf8).contains("Review newly saved changes."))
+  }
+
+  @Test(arguments: [
+    (#""future":"text""#, "advisory"), (#""future":{"mode":"run"}"#, "blocking"),
+  ])
+  func cursorPluginImportReportsSeverityAndAppliesAdvisoryMetadata(
+    _ field: String, _ severity: String
+  ) throws {
+    let fixture = try CLIFixture()
+    try fixture.skill("helper")
+    let document = ".cursor-plugin/plugin.json"
+    let input = fixture.source.appendingPathComponent(document)
+    try FileManager.default.createDirectory(
+      at: input.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data(#"{"name":"producer","displayName":"Producer",\#(field)}"#.utf8).write(to: input)
+    let args = [
+      "component", "import", document, "--root", fixture.source.path, "--format",
+      "cursorPluginV1",
+    ]
+    let preview = try fixture.success(args + ["--json"]).validatedJSON(schema: "import")
+    let diagnostics = try #require(preview["diagnostics"] as? [[String: String]])
+    #expect(diagnostics.map { $0["code"] } == ["unconverted"])
+    #expect(diagnostics.map { $0["severity"] } == [severity])
+
+    if severity == "advisory" {
+      try fixture.success(args + ["--apply"])
+      let installed = try fixture.success(["skill", "list", "--json"]).json()
+      let skills = try #require(installed["skills"] as? [[String: Any]])
+      #expect(skills.map { $0["name"] as? String } == ["helper"])
+    } else {
+      let refused = try fixture.run(args + ["--apply"])
+      #expect(refused.status == 1)
+      #expect(refused.stderr.contains("unresolved conversion diagnostics"))
+      #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.yaml").path))
+    }
   }
 
   @Test func runtimePreviewDoesNotRequestBindingsAndMCPRequiresExplicitMapping() throws {

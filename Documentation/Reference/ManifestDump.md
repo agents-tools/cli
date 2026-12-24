@@ -7,7 +7,7 @@ including its semantic records and evolution rules. The CLI prints
 `ManifestDump.encodedJSON()` bytes unchanged; it does not define another
 semantic representation or wrap the result in a CLI report.
 
-The current object identifies `schemaVersion: 2`, `kind: "manifest"`,
+The current object identifies `schemaVersion: 1`, `kind: "manifest"`,
 `format: "yaml"` and `manifestVersion: 1`. It contains `sourceDigest`,
 `declaration`, `locations` and `diagnostics`. These fields, their normalized
 values, discriminants, ordering and defaults are owned by the linked manifest

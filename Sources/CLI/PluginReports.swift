@@ -2,7 +2,7 @@ import AgentsCore
 import AgentsUpdates
 
 struct HostPluginListReport: Encodable {
-  let schemaVersion = 3
+  let schemaVersion = 1
   let kind = "plugins"
   let scope: String
   let plugins: [HostPluginItem]
@@ -14,7 +14,7 @@ struct HostPluginListReport: Encodable {
 }
 
 struct HostPluginSyncReport: Encodable {
-  let schemaVersion = 3
+  let schemaVersion = 1
   let kind = "pluginSync"
   let scope: String
   let applied: Bool
@@ -154,7 +154,7 @@ struct PluginDeclarationReport: Encodable {
 }
 
 struct HostPluginAddReport: Encodable {
-  let schemaVersion = 2
+  let schemaVersion = 1
   let kind = "pluginAdd"
   let scope: String
   let applied: Bool
@@ -180,7 +180,7 @@ struct HostPluginAddReport: Encodable {
 }
 
 struct HostPluginRemoveReport: Encodable {
-  let schemaVersion = 2
+  let schemaVersion = 1
   let kind = "pluginRemove"
   let scope: String
   let applied: Bool

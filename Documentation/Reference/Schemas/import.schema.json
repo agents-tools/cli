@@ -80,6 +80,9 @@
           "code": {
             "type": "string"
           },
+          "severity": {
+            "enum": ["blocking", "advisory"]
+          },
           "document": {
             "type": "string"
           },
@@ -92,6 +95,7 @@
         },
         "required": [
           "code",
+          "severity",
           "document",
           "pointer",
           "message"

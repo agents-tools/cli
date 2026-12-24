@@ -172,7 +172,7 @@ struct PersonalOverlayExecutableTests {
     let preview = try f.success(args + ["--dry-run"]).validatedJSON(schema: "install")
     #expect((preview["skills"] as? [Any])?.count == 1)
     #expect(!FileManager.default.fileExists(atPath: target.path))
-    try Data("partial journal".utf8).write(to: f.state("transaction.new"))
+    try f.writeUnstartedJournal()
     let recovery = try f.run(args + ["--pure"])
     #expect(recovery.status == 0 && recovery.stderr.contains("Recovered interrupted transaction"))
     _ = try recovery.validatedJSON(schema: "install")

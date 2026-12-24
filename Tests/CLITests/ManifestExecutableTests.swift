@@ -75,7 +75,7 @@ struct ManifestExecutableTests {
         "locations",
         "diagnostics",
       ])
-    #expect(dump["schemaVersion"] as? Int == 2 && dump["kind"] as? String == "manifest")
+    #expect(dump["schemaVersion"] as? Int == 1 && dump["kind"] as? String == "manifest")
     #expect(dump["format"] as? String == "yaml" && dump["manifestVersion"] as? Int == 1)
     let declaration = try #require(dump["declaration"] as? [String: Any])
     #expect(declaration["defaultAgents"] as? [String] == ["opencode", "codex"])
@@ -199,7 +199,7 @@ struct ManifestExecutableTests {
     let fixture = try CLIFixture()
     try fixture.writeManifest("invalid manifest", scope: scope)
     let journal = fixture.state("transaction.new", scope: scope)
-    try Data("partial journal".utf8).write(to: journal)
+    let journalBytes = try fixture.writeUnstartedJournal(scope: scope)
     let lock = fixture.state("agents.resolved", scope: scope)
     try Data("incomplete lock".utf8).write(to: lock)
     for missing in [false, true] {
@@ -220,7 +220,7 @@ struct ManifestExecutableTests {
         #expect(
           !result.stderr.contains("[manifest.")
             && !result.stderr.contains("Missing declaration"))
-        #expect(try Data(contentsOf: journal) == Data("partial journal".utf8))
+        #expect(try Data(contentsOf: journal) == journalBytes)
         #expect(try Data(contentsOf: lock) == Data("incomplete lock".utf8))
         #expect(
           try FileManager.default.subpathsOfDirectory(atPath: fixture.state("", scope: scope).path)

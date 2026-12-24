@@ -257,7 +257,7 @@ struct WatchExecutableTests {
     try fixture.commit()
     try fixture.success(["watch", "add", fixture.source.path])
     let staging = fixture.state("transaction.new")
-    try Data("partial journal".utf8).write(to: staging)
+    try fixture.writeUnstartedJournal()
     let result = try fixture.run(["watch", command, "source"])
     #expect(result.status == 0)
     #expect(

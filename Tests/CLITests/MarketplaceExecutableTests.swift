@@ -217,7 +217,7 @@ struct MarketplaceExecutableTests {
       "--package-version", "1.0.0",
     ]
     let preview = try fixture.success(install + ["--json"], directory: project).json()
-    #expect(preview["schemaVersion"] as? Int == 2)
+    #expect(preview["schemaVersion"] as? Int == 1)
     #expect(preview["marketplaceChanges"] != nil)
     let components = try #require(preview["components"] as? [[String: Any]])
     let relay = try #require(components.first { $0["name"] as? String == "relay" })

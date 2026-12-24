@@ -161,7 +161,7 @@ struct UsageExecutableTests {
     #expect(
       !latest.stdout.contains("private-sentinel") && !latest.stdout.contains("registrationID"))
     let report = try latest.json()
-    #expect(report["schemaVersion"] as? Int == 2 && report["kind"] as? String == "usage")
+    #expect(report["schemaVersion"] as? Int == 1 && report["kind"] as? String == "usage")
     let rows = try #require(report["profiles"] as? [[String: Any]])
     for (name, status, percent) in [
       ("failed", "failed", 55), ("healthy", "succeeded", 25), ("offline", "unavailable", nil),

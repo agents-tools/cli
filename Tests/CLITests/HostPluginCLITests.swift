@@ -6,7 +6,7 @@ struct HostPluginCLITests {
     let fixture = try CLIFixture()
     let report = try fixture.success(["plugin", "list", "--json"]).json()
     #expect(Set(report.keys) == ["schemaVersion", "kind", "scope", "plugins"])
-    #expect(report["schemaVersion"] as? Int == 3)
+    #expect(report["schemaVersion"] as? Int == 1)
     #expect(report["kind"] as? String == "plugins")
     #expect(report["scope"] as? String == "project")
     #expect((report["plugins"] as? [Any])?.isEmpty == true)
@@ -90,7 +90,7 @@ struct HostPluginCLITests {
     let report = try fixture.success(args + ["--json"], environment: environment)
       .validatedJSON(schema: "plugin-sync")
     #expect(Set(report.keys) == ["schemaVersion", "kind", "scope", "applied", "ok", "results"])
-    #expect(report["schemaVersion"] as? Int == 3)
+    #expect(report["schemaVersion"] as? Int == 1)
     #expect(report["kind"] as? String == "pluginSync")
     #expect(report["scope"] as? String == "project")
     #expect(report["applied"] as? Bool == false && report["ok"] as? Bool == true)
@@ -257,29 +257,41 @@ struct HostPluginCLITests {
       components:
         - {kind: plugin, mode: host, name: github, pluginId: github@curated, agents: [codex]}
         - {kind: plugin, mode: host, name: review, pluginId: review@work, agents: [claude-code]}
-        - {kind: plugin, mode: host, name: notes, pluginId: notes, agents: [antigravity]}
-      """)
+        - {kind: plugin, mode: host, name: notes, pluginId: notes, agents: [cursor]}
+      """, scope: "user")
+    try shim("codex", body: "exit 1", fixture: fixture)
     try shim("claude", body: "echo 'Authentication required' >&2\nexit 1", fixture: fixture)
     let environment = ["PATH": fixture.root.path]
-    let args = ["plugin", "sync", "--json"]
+    let args = ["plugin", "sync", "--scope", "user", "--json"]
     let preview = try fixture.success(args, environment: environment).json()
     #expect(preview["ok"] as? Bool == true)
-    #expect(
-      !FileManager.default.fileExists(atPath: fixture.home.appendingPathComponent("calls").path))
+    let calls = fixture.home.appendingPathComponent("calls")
+    #expect(!FileManager.default.fileExists(atPath: calls.path))
     let failure = try fixture.run(args + ["--apply"], environment: environment)
     #expect(failure.status == 1 && failure.stderr.isEmpty)
-    let report = try failure.json()
+    let report = try failure.validatedJSON(schema: "plugin-sync")
     #expect(report["applied"] as? Bool == true && report["ok"] as? Bool == false)
     let results = try #require(report["results"] as? [[String: Any]])
     #expect(
-      results.map { $0["outcome"] as? String } == ["failed", "failed", "unsupported"])
+      results.map { $0["outcome"] as? String } == ["failed", "authRequired", "unsupported"])
     #expect(
       results.last?["diagnostic"] as? String
-        == "Antigravity project plugins require source + path. Use --scope user for pluginId.")
-    #expect(results.allSatisfy { $0["commandsRun"] as? [[String]] == [] })
+        == "Cursor installs marketplace plugins itself; declare a local bundle, or use project scope."
+    )
+    #expect(
+      results.map { $0["commandsRun"] as? [[String]] } == [
+        [["codex", "plugin", "add", "github@curated", "--json"]],
+        [["claude", "plugin", "install", "review@work", "--scope", "user"]],
+        [],
+      ])
+    let invocations = try String(contentsOf: calls, encoding: .utf8).split(separator: "\n")
+    #expect(
+      Set(invocations) == [
+        "codex plugin add github@curated --json", "claude plugin install review@work --scope user",
+      ])
 
     for (agent, outcome) in [
-      ("codex", "cliUnavailable"), ("claude-code", "authRequired"), ("antigravity", "unsupported"),
+      ("codex", "failed"), ("claude-code", "authRequired"), ("cursor", "unsupported"),
     ] {
       let failure = try fixture.run(args + ["--apply", "--agent", agent], environment: environment)
       #expect(failure.status == 1 && failure.stderr.isEmpty)
@@ -366,6 +378,23 @@ struct HostPluginCLITests {
     let failure = try fixture.run(apply, environment: environment)
     #expect(failure.status == 1)
     #expect(failure.stdout.contains("antigravity review [user]: failed (outdated)"))
+  }
+
+  @Test func appliedFilePluginOmitsInternalFormatFromHumanOutput() throws {
+    let fixture = try CLIFixture()
+    try fixture.writeManifest(
+      """
+      version: 1
+      sources: {pack: {path: ../source}}
+      components:
+        - {kind: plugin, mode: host, name: review, source: pack, path: review, agents: [antigravity]}
+      """)
+    try write(
+      #"{"name":"review"}"#, to: fixture.source.appendingPathComponent("review/plugin.json"))
+
+    let result = try fixture.success(["update", "--apply"])
+    #expect(result.stdout.contains("Applied plugin review in .agents/local-plugins/review.\n"))
+    #expect(!result.stdout.contains("(agents/"))
   }
 
   @Test(arguments: ["antigravity", "cursor"])
