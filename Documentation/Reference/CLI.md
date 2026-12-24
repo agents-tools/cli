@@ -330,9 +330,11 @@ Core handles timeout, redaction and owned resources. Results do not establish na
 
 Profiles for agy, claude and codex use 1–64 lowercase ASCII letters, digits or hyphens, starting alphanumeric.
 `auto`, `default`, `all` and `help` are reserved. Status and doctor inspect locally without launching providers or recovering.
-CLI readiness includes leases. App status distinguishes observed and last applied profiles and pending switches.
+App status distinguishes observed and last applied profiles and pending switches.
 Claude Desktop login stays unverified. Linux combined status marks apps unsupported and explicit app queries fail.
-Doctor checks authentication, storage, leases, aliases and macOS app metadata. An uninitialized CLI root is an error.
+Doctor checks authentication, storage, shared configuration, leases, aliases and macOS app metadata.
+The CLI authentication check warns with the session count during shared use or a lock notice during login or removal.
+An uninitialized CLI root is an error.
 
 ### CLI profiles
 
@@ -342,18 +344,58 @@ It holds `profiles/<provider>/<profile>/`, `leases/`, `bin/`, `state.json`, `.cl
 Private directories use 0700 and state files 0600. Both domains keep credentials and quota outside project state.
 
 Interactive login registers after native authentication is written. JSON redirects provider stdout to stderr.
+Login and `remove --yes` require an exclusive profile lease and fail while the profile is in use.
 Login and confirmed CLI removal reconcile aliases. `alias-sync-failed` leaves the profile change committed. Retry alias sync.
-Removal deletes the isolated registration and account only. Both domains require explicit removal confirmation.
+Removal deletes the account before its registration. It unlinks symlinks without traversing targets, preserving shared files
+and saved app logins. Both domains require explicit removal confirmation.
 
-Execution requires a registered profile and free lease. Everything after `--` belongs to the child.
-Codex uses private `CODEX_HOME` and file credentials, Claude uses `CLAUDE_CONFIG_DIR`,
-and Antigravity uses private HOME and `GEMINI_HOME` with file tokens. Other inherited variables can reach children.
+Live execution requires a registered profile and holds a shared lease. Multiple launches and eligible quota refreshes
+can share a profile. An exclusive lease blocks new launches and refreshes.
+Everything after `--` belongs to the child. Other inherited variables can reach children.
 Run only trusted commands. Preview leaves last use unchanged. Live execution passes through child streams including ACP.
 Aliases and human execution announce selection on stderr. JSON suppresses the notice and formats launch errors only.
+
+Human status shows `unavailable` for an unready account, `locked (mutating)` for a ready account with an exclusive lease,
+`active (N)` for shared use and `available` when ready and idle. In JSON, `leaseMode` is `idle`, `shared` or `exclusive`.
+`activeSessionCount` is the number of shared sessions observed at read time. `available` indicates readiness for concurrent execution.
+`activeLease` indicates a lease that blocks login and removal. Both can be true during shared use.
 
 Bash and zsh initialization add the alias directory to PATH once when HOME or the override is nonempty.
 Sync creates `<provider>-<profile>` links, removes stale managed links and preserves foreign entries.
 Resolve previews without launching. Bare provider commands retain native login.
+
+#### Shared global profile configuration
+
+Login and live launches can link eligible entries from the caller's canonical home. Authentication and session data
+stay in the profile. Nested launches from an isolated home validate existing links against the recorded source home
+without reconciling them.
+
+| Provider | Shared entries | Profile-local entries |
+| --- | --- | --- |
+| Codex | `config.toml`, `AGENTS.md`, `skills`, `plugins`, `rules`, `prompts` and `agents` under `~/.codex/` | `auth.json`, `sessions/`, `archived_sessions/`, SQLite databases and logs under `$CODEX_HOME` |
+| Claude Code | Eligible `settings.json` and `settings.local.json`, plus `CLAUDE.md`, `skills`, `plugins`, `agents`, `commands`, `hooks` and `rules` under `~/.claude/` | `.claude.json` (including user-scoped MCP stored there), `.credentials.json` and `projects/` under `$CLAUDE_CONFIG_DIR`, plus the profile's macOS Keychain slot |
+| Antigravity | `~/.gemini/config`, `~/.agents/skills`, `~/.gitconfig`, `~/.gitignore_global` and `~/.ssh` | `.gemini/antigravity-cli/` (including `antigravity-oauth-token`, `conversations/`, `conversation_summaries.db` and `brain/`), `Library/` and `.config/` in the profile home |
+
+Direct `codex` launches set private `CODEX_HOME` and enforce `cli_auth_credentials_store="file"`,
+`sqlite_home="<profile>/.codex"` and `log_dir="<profile>/.codex/log"` over user overrides, including on subcommands.
+A wrapper with a different executable name inherits `CODEX_HOME` without these flags.
+Antigravity sets `HOME=<account>` and `GEMINI_HOME=<account>/.gemini` and puts the skills link in a private `.agents/` directory.
+Sharing `.ssh` exposes the caller's SSH keys, configuration and trust state to the provider.
+
+Claude settings must be readable JSON objects. Settings with `apiKeyHelper` are skipped. The excluded `env` keys are
+`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK`,
+`CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_FOUNDRY_API_KEY`, `AWS_BEARER_TOKEN_BEDROCK`,
+`ANTHROPIC_PROFILE`, `ANTHROPIC_FEDERATION_RULE_ID` and `ANTHROPIC_ORGANIZATION_ID`.
+Launch rechecks settings and removes links that become ineligible before starting. If the profile is in use, launch fails
+until it is idle. Shared edits can reach running sessions. A shared `statusLine` selects its profile using `CLAUDE_CONFIG_DIR`.
+
+The effective user must own each source. Source and resolved target parents must be outside both credential roots and
+the destination profile. Shared directories must also be physically disjoint from those boundaries.
+Group-writable external sources are eligible. World-writable sources are skipped, and `.ssh` and protected profile paths prohibit group writes.
+Reconciliation can replace empty directories with links and preserves local files and nonempty directories.
+Doctor reports `ok` for healthy shared configuration and warns about shadowing and skipped sources.
+Move a shadowing entry aside while idle to share it on the next launch. Unexpected symlinks yield an error and block live admission.
+Doctor and `exec --dry-run` leave files and links untouched.
 
 ### App logins on macOS
 
@@ -371,7 +413,7 @@ Join rows by domain (CLI first), provider and profile in that order. Buckets sor
 Each domain owns `usage-snapshots.json`. Ingest accepts one agy or claude status-line JSON object up to 256 KiB.
 Ambiguous names require a domain or exit 64.
 
-Latest and cached are mutually exclusive. Live refresh covers eligible Antigravity and Codex CLI profiles.
+Latest and cached are mutually exclusive. Live refresh covers eligible Antigravity and Codex CLI profiles and takes a shared lease.
 Explicit app refresh or filters without eligible profiles fail. Unfiltered reads include offline rows even with no eligible profiles.
 Successful refreshes persist independently. Failures can leave older observations visible and exit 1 after reporting all rows.
 New eligible registrations after selection appear as `notAttempted`. Refresh errors use fixed messages.

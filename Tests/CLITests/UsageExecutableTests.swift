@@ -110,6 +110,50 @@ struct UsageExecutableTests {
       #expect(latest.stdout.contains("succeeded") && !latest.stdout.contains("private-sentinel"))
       #expect(latest.stderr.isEmpty)
     }
+    try fixture.writeGlobalConfig(".gemini/config/sentinel", "global Antigravity config")
+    let gitconfig = try fixture.writeGlobalConfig(".gitconfig", "# global Git config")
+    try fixture.writeGlobalConfig(".agents/skills/sentinel", "global skills")
+    var environment = fixture.providerEnvironment
+    environment["AGENTS_CREDENTIALS_DIR"] = fixture.credentials.path
+    let exec = ["credentials", "cli", "exec", "agy", "work", "--json", "--", "/bin/sh", "-ec"]
+    let latest = [
+      try fixture.executable().path, "usage", "agy", "--latest", "--domain", "cli",
+      "--profile", "work", "--json",
+    ]
+    let shared = try fixture.success(
+      exec + [
+        #"""
+        test "$GEMINI_HOME" = "$HOME/.gemini"
+        test -L "$GEMINI_HOME/config"
+        test "$(cat "$GEMINI_HOME/config/sentinel")" = 'global Antigravity config'
+        test -L "$HOME/.gitconfig"
+        test "$(cat "$HOME/.gitconfig")" = '# global Git config'
+        test ! -L "$HOME/.agents"
+        test -L "$HOME/.agents/skills"
+        test "$(cat "$HOME/.agents/skills/sentinel")" = 'global skills'
+        exec "$@"
+        """#, "test",
+      ] + latest, environment: environment)
+    let sharedRows = try #require(try shared.json()["profiles"] as? [[String: Any]])
+    let sharedRefresh = try #require(sharedRows.first?["refresh"] as? [String: Any])
+    #expect(sharedRefresh["status"] as? String == "succeeded")
+
+    let beforeRejectedRefresh = try Data(contentsOf: state)
+    // Introduce the foreign link after outer admission so the nested command must reject it.
+    let rejected = try fixture.run(
+      exec + [
+        #"""
+        ln -s "$1" "$HOME/.gitignore_global"
+        shift
+        exec "$@"
+        """#, "test", gitconfig.path,
+      ] + latest, environment: environment)
+    #expect(rejected.status == 1 && rejected.stderr.isEmpty)
+    let rejectedRows = try #require(try rejected.json()["profiles"] as? [[String: Any]])
+    let rejectedRefresh = try #require(rejectedRows.first?["refresh"] as? [String: String])
+    #expect(rejectedRefresh["status"] == "failed")
+    #expect(try Data(contentsOf: state) == beforeRejectedRefresh)
+
     let refreshed = try fixture.success(show + ["--json"])
     #expect(refreshed.stdout.contains("agyUsage") && !refreshed.stdout.contains("private-sentinel"))
     #expect(try fixture.cli(["remove", "agy", "work", "--yes"]).status == 0)

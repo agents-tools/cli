@@ -17,6 +17,8 @@ struct CredentialReport: Encodable {
     let aliasCommand: String?
     let ready: Bool
     let activeLease: Bool
+    let activeSessionCount: Int
+    let leaseMode: String
     let available: Bool
     let lastLoginAt: String?
     let lastUsedAt: String?
@@ -27,7 +29,9 @@ struct CredentialReport: Encodable {
       aliasCommand = row.aliasCommand
       ready = row.ready
       activeLease = row.activeLease
-      available = ready && !activeLease
+      activeSessionCount = row.activeSessionCount
+      leaseMode = row.leaseMode.rawValue
+      available = row.ready && row.leaseMode != .exclusive
       lastLoginAt = row.lastLoginAt?.ISO8601Format()
       lastUsedAt = row.lastUsedAt?.ISO8601Format()
     }
@@ -77,7 +81,16 @@ struct CredentialReport: Encodable {
     if let cli {
       print("cli")
       for row in cli.profiles {
-        let state = !row.ready ? "unavailable" : row.activeLease ? "busy" : "available"
+        let state: String
+        if !row.ready {
+          state = "unavailable"
+        } else if row.leaseMode == "exclusive" {
+          state = "locked (mutating)"
+        } else if row.activeSessionCount > 0 {
+          state = "active (\(row.activeSessionCount))"
+        } else {
+          state = "available"
+        }
         print("  \(row.provider)  \(row.profile)  \(state)")
       }
       if cli.profiles.isEmpty { print("  No registered profiles.") }

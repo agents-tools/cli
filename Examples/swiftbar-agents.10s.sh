@@ -16,6 +16,12 @@ printf '%s\n' "$status" "$usage" | jq -sr --arg agents "$agents" '
     elif .remainingAmount != null then "\(.remainingAmount) \(.remainingUnit // "")"
     else "—" end;
   def identity: [.domain, .provider, .profile] | join(":");
+  def statusLabel:
+    if .active then "active"
+    elif .leaseMode == "exclusive" then "locked"
+    elif .leaseMode == "shared" then "active (\(.activeSessionCount))"
+    elif .available then "available"
+    else "unavailable" end;
   if length != 2 or any(.[]; .schemaVersion != 1)
     or .[0].kind != "credentialStatus" or .[1].kind != "usage"
   then error("Unsupported schema") else . end
@@ -29,10 +35,10 @@ printf '%s\n' "$status" "$usage" | jq -sr --arg agents "$agents" '
       | ($domain | ascii_upcase),
         (if (.profiles | length) == 0 then "--No profiles" else empty end),
         (.profiles[] | .domain = $domain | $usage[identity] as $row
-          | "--\(.provider) · \(.profile) · \(if .active then "active" elif .activeLease then "busy" elif .available then "available" else "unavailable" end)",
+          | "--\(.provider) · \(.profile) · \(statusLabel)",
             (if ($row.quota | length) == 0 then "----Quota unknown" else
               ($row.quota[] | "----\(.label) · \(remaining) left · \(.freshness)\(if .disabled then " · disabled" else "" end)\(if .resetsAt then " · resets " + .resetsAt else "" end)") end),
-            (if .domain == "cli" and $row.capabilities.officialRefresh and .ready and (.activeLease | not) then
+            (if .domain == "cli" and $row.capabilities.officialRefresh and .available then
               "----Refresh quota" + action(["usage", .provider, "--domain", "cli", "--profile", .profile, "--latest"])
              else empty end),
             (if .domain == "app" and .available and (.active | not) then

@@ -396,6 +396,15 @@ private enum JSONValue: Decodable, Equatable {
         guard self == rule else { throw ValidationError.mismatch(path, keyword) }
       case ("enum", .array(let options)):
         guard options.contains(self) else { throw ValidationError.mismatch(path, keyword) }
+      case ("pattern", .string(let pattern)):
+        guard case .string(let value) = self else { continue }
+        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+          throw ValidationError.invalidSchema(path, keyword)
+        }
+        guard regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) != nil
+        else {
+          throw ValidationError.mismatch(path, keyword)
+        }
       case ("minimum", _), ("maximum", _):
         guard let limit = rule.numericValue else {
           throw ValidationError.invalidSchema(path, keyword)
@@ -440,6 +449,13 @@ private enum JSONValue: Decodable, Equatable {
         for (index, item) in items.enumerated() {
           try item.validate(rule, document: document, path: "\(path)/\(index)")
         }
+      case ("not", _):
+        do {
+          try validate(rule, document: document, path: path)
+        } catch ValidationError.mismatch {
+          continue
+        }
+        throw ValidationError.mismatch(path, keyword)
       case ("if", _):
         do {
           try validate(rule, document: document, path: path)
