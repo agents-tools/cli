@@ -55,7 +55,8 @@ struct AppAccountTests {
     let state = fixture.credentials.appendingPathComponent("state.json")
     let before = try Data(contentsOf: state)
     let app = FakeAppAccounts()
-    let operations = try CredentialOperations(paths: CredentialPaths(root: fixture.credentials))
+    let operations = try CredentialOperations(
+      paths: CredentialPaths(root: fixture.credentials, environment: fixture.environment))
     let backend: @Sendable () throws -> any AppAccountBackend = { app }
     let cli: @Sendable () throws -> CredentialOperations = { operations }
     try AppAccounts.$backend.withValue(backend) {
@@ -88,7 +89,8 @@ struct AppAccountTests {
   @Test func groupedReportsAndReadOnlyDoctor() throws {
     let fixture = try CLIFixture()
     let app = FakeAppAccounts()
-    let operations = try CredentialOperations(paths: CredentialPaths(root: fixture.credentials))
+    let operations = try CredentialOperations(
+      paths: CredentialPaths(root: fixture.credentials, environment: fixture.environment))
     let backend: @Sendable () throws -> any AppAccountBackend = { app }
     let cli: @Sendable () throws -> CredentialOperations = { operations }
     try AppAccounts.$backend.withValue(backend) {
