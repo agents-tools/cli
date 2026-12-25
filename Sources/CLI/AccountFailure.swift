@@ -45,7 +45,8 @@ struct AccountFailure: Encodable, Error {
         self.init("Invalid or unsupported credential metadata.")
       case .nativeFailed: self.init("The provider command failed.")
       case .nativeExecutableUnavailable, .loginProducedNoAuthFiles, .shimConflict,
-        .unsafeFilesystemItem, .overlappingRoots, .authenticationStoreUnavailable:
+        .unsafeFilesystemItem, .overlappingRoots, .authenticationStoreUnavailable,
+        .runtimeDomainConflict, .credentialRevisionConflict:
         self.init(issue.localizedDescription)
       case .invalidDuration, .invalidCooldownReason:
         self.init("Account operation failed.")
