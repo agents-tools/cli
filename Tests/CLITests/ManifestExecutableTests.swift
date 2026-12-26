@@ -137,8 +137,8 @@ struct ManifestExecutableTests {
   }
 
   @Test(arguments: [
-    ["manifest", "dump"], ["manifest", "migrate"], ["manifest", "--scope", "global", "--json"],
-    ["manifest", "--json", "--path", "other"], ["manifest", "dump", "other", "--json"],
+    ["manifest", "unknown"], ["manifest", "--scope", "global", "--json"],
+    ["manifest", "--json", "--path", "other"], ["manifest", "unknown", "other", "--json"],
     ["manifest", "--json", "--apply"], ["manifest", "unknown", "--help"],
   ])
   func usageErrors(_ arguments: [String]) throws {

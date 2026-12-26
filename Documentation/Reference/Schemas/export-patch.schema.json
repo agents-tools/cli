@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Producer patch preview and export, version 1",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "preview": {
+      "type": "object",
+      "properties": {
+        "patches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/patch"
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/skip"
+          }
+        }
+      },
+      "required": ["patches", "skipped"],
+      "additionalProperties": false
+    },
+    "export": {
+      "type": "object",
+      "description": "Publication results. Omitted during a dry run.",
+      "properties": {
+        "directory": {
+          "$ref": "#/$defs/fileURL",
+          "description": "Common output directory. Omitted when there are no patches."
+        },
+        "written": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fileURL"
+          }
+        },
+        "reused": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fileURL"
+          }
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/failure"
+          }
+        }
+      },
+      "required": ["written", "reused", "failures"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["schemaVersion", "preview"],
+  "additionalProperties": false,
+  "$defs": {
+    "fileURL": {
+      "type": "string",
+      "pattern": "^file:"
+    },
+    "patch": {
+      "type": "object",
+      "properties": {
+        "filename": {
+          "type": "string",
+          "pattern": "^[^/]+\\.patch$"
+        },
+        "producer": {
+          "$ref": "#/$defs/producer"
+        },
+        "selectors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "description": "Changed paths relative to the producer repository or release."
+        },
+        "content": {
+          "type": "string",
+          "description": "Exact UTF-8 patch text used for export."
+        }
+      },
+      "required": ["filename", "producer", "selectors", "paths", "content"],
+      "additionalProperties": false
+    },
+    "producer": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "description": "Canonical producer identity."
+        },
+        "package": {
+          "type": "string"
+        },
+        "root": {
+          "type": "string",
+          "description": "Producer-relative package root, or . for the entire repository or release."
+        },
+        "base": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "git": {
+                  "type": "object",
+                  "properties": {
+                    "commit": {
+                      "type": "string",
+                      "pattern": "^([a-f0-9]{40}|[a-f0-9]{64})$"
+                    }
+                  },
+                  "required": ["commit"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["git"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "release": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "contentDigest": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["version", "contentDigest"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["release"],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": ["source", "root", "base"],
+      "additionalProperties": false
+    },
+    "skip": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/fileURL"
+        },
+        "reason": {
+          "enum": [
+            "locallyOwned",
+            "linkedDeployment",
+            "transformed",
+            "missingProducerIdentity",
+            "missingPathAttribution",
+            "ambiguousProducer",
+            "deleted",
+            "nonRegular",
+            "binary",
+            "uncleanSource",
+            "modeChanged",
+            "conflictingEdits"
+          ]
+        }
+      },
+      "required": ["path", "reason"],
+      "additionalProperties": false
+    },
+    "failure": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/fileURL"
+        },
+        "reason": {
+          "enum": ["occupied", "destinationChanged", "publicationFailed", "cancelled"]
+        }
+      },
+      "required": ["file", "reason"],
+      "additionalProperties": false
+    }
+  }
+}

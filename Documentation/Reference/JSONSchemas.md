@@ -17,6 +17,7 @@ Schemas without a common root list each alternative separately. Shared definitio
 | [credentials.schema.json](Schemas/credentials.schema.json) | Provider profiles, version 1 | `1` | `credentialStatus` | `schemaVersion`, `kind` |
 | [doctor.schema.json](Schemas/doctor.schema.json) | Managed component diagnosis, version 1 | `1` | — | `schemaVersion`, `ok`, `roots`, `paths` |
 | [explain.schema.json](Schemas/explain.schema.json) | Effective project declarations, version 1 | `1` | `explain` | `schemaVersion`, `kind`, `checkoutRoot`, `pure`, `repositoryManifestPresent`, `localOverlayPath`, `localOverlayStatus`, `profiles`, `components`, `warnings`, `conflicts` |
+| [export-patch.schema.json](Schemas/export-patch.schema.json) | Producer patch preview and export, version 1 | `1` | — | `schemaVersion`, `preview` |
 | [import.schema.json](Schemas/import.schema.json) | Producer import inspection, version 1 | `1` | `import` | `schemaVersion`, `kind`, `format`, `specificationStatus`, `sources`, `components`, `diagnostics`, `bindings`, `resources` |
 | [install.schema.json](Schemas/install.schema.json) | Component restoration, version 1 | `1` | — | `schemaVersion`, `scope`, `skills`, `instructions` |
 | [installed-list.schema.json](Schemas/installed-list.schema.json) | Managed skill list, version 1 | `1` | `installed` | `schemaVersion`, `kind`, `scope`, `skills` |

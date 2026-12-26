@@ -66,7 +66,7 @@ unset checked_commit checked_version verified_tag &&
   swift build -c release --scratch-path .build/release-validation \
     --disable-dependency-cache --manifest-cache none &&
   env -u CODEX_HOME -u CLAUDE_CONFIG_DIR -u XDG_CONFIG_HOME \
-    -u XDG_STATE_HOME -u XDG_CACHE_HOME swift test \
+    -u XDG_STATE_HOME -u XDG_CACHE_HOME -u XDG_DATA_HOME swift test \
     --scratch-path .build/release-validation \
     --disable-dependency-cache --manifest-cache none &&
   xcrun swift-format lint --strict --configuration .swift-format --recursive Package.swift Sources Tests &&

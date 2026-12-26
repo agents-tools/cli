@@ -271,15 +271,20 @@ struct ResolvedPath: Encodable {
   let path: String
   let source: Source
 
+  init(name: String, url: URL, source: Source = .default) {
+    self.name = name
+    self.path = url.path
+    self.source = source
+  }
+
   init(_ entry: ResolvedPathsReport.Entry) {
-    name = entry.name
-    path = entry.url.path
-    source =
+    let source: Source =
       switch entry.source {
       case .default: .default
       case .xdgEnv: .xdg
       case .explicitOverride: .override
       }
+    self.init(name: entry.name, url: entry.url, source: source)
   }
 }
 
@@ -288,17 +293,19 @@ struct DoctorRoot: Encodable {
   let scope: String
   let ok: Bool
   let checks: [CheckItem]
+  let paths: [ResolvedPath]?
   let skillBudgets: [SkillBudgetItem]?
 
   init(
-    root: String, scope: String, report: DoctorReport, instructions: InstructionDoctorReport,
+    scope: InstallScope, report: DoctorReport, instructions: InstructionDoctorReport,
     environment: RuntimeEnvironment, inventory: ScopeInspection? = nil,
     overlay: ExplainReport? = nil,
     policyChecks: [CheckItem] = [], governance: SkillGovernanceReport? = nil,
     governanceChecks: [CheckItem] = [], ci: Bool = false
   ) {
-    self.root = root
-    self.scope = scope
+    root = scope == .user ? environment.homeDirectory.path : environment.projectDirectory.path
+    self.scope = scope.rawValue
+    paths = scope == .project ? Self.projectPaths(environment: environment, overlay: overlay) : nil
     let domainChecks =
       report.checks.map { CheckItem($0, environment: environment, ci: ci) }
       + instructions.diagnostics.map { CheckItem($0, environment: environment, ci: ci) }
@@ -319,6 +326,33 @@ struct DoctorRoot: Encodable {
     } else {
       skillBudgets = nil
     }
+  }
+
+  private static func projectPaths(
+    environment: RuntimeEnvironment, overlay: ExplainReport?
+  ) -> [ResolvedPath] {
+    let store = StateStore(scope: .project, environment: environment)
+    let localDeclaration: URL
+    if let overlay, overlay.localOverlayStatus != "invalid" {
+      localDeclaration = overlay.localOverlayPath
+    } else {
+      // Recovery can prevent overlay inspection. Resolve ownership without reading declarations.
+      var primary = environment
+      if let checkout = try? GitWorktreeResolver(checkoutRoot: environment.projectDirectory) {
+        primary.projectDirectory = checkout.primaryRoot
+      }
+      localDeclaration = StateStore(scope: .project, environment: primary).localDeclarationURL
+    }
+    let files = [
+      store.declarationURL, store.resolvedURL, localDeclaration,
+      SourcePolicyOperations.policyURL(scope: .project, environment: environment),
+      store.metadataDirectory.appendingPathComponent("marketplaces.yaml"),
+    ]
+    return files.map { ResolvedPath(name: $0.lastPathComponent, url: $0) } + [
+      ResolvedPath(name: "state", url: store.stateDirectory),
+      ResolvedPath(
+        name: "scope.lock", url: store.stateDirectory.appendingPathComponent("scope.lock")),
+    ]
   }
 }
 

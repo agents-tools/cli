@@ -36,7 +36,7 @@ with a macOS GUI.
   CLI profiles and usage reports. Saved app logins are a macOS capability.
 - **Conventions.** Content keeps its ecosystem formats: a skill is a directory
   with `SKILL.md`, and instructions are Markdown with front matter. A
-  repository laid out by those conventions is usable as a source without an
+  repository laid out by those conventions is usable as a source without a
   `facet.yaml`.
 
 ## Consequences

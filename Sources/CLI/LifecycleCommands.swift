@@ -365,8 +365,7 @@ struct Doctor: ParsableCommand {
       }
       reports.append(
         DoctorRoot(
-          root: scope == .user ? environment.homeDirectory.path : runtime.projectDirectory.path,
-          scope: scope.rawValue, report: scopeAudit.skills, instructions: scopeAudit.instructions,
+          scope: scope, report: scopeAudit.skills, instructions: scopeAudit.instructions,
           environment: runtime, inventory: scopeAudit.inspection, overlay: scopeAudit.overlay,
           policyChecks: policyChecks,
           governance: governance, governanceChecks: governanceChecks, ci: ci))
@@ -375,14 +374,18 @@ struct Doctor: ParsableCommand {
     if json {
       try Terminal.json(report)
     } else {
-      Terminal.write("Kagome paths (source)\n")
-      for entry in report.paths {
-        Terminal.write(
-          "  \(entry.name)  \(Terminal.line(entry.path))  (\(entry.source.rawValue))\n")
+      func writePaths(_ entries: [ResolvedPath]) {
+        for entry in entries {
+          Terminal.write(
+            "  \(entry.name)  \(Terminal.line(entry.path))  (\(entry.source.rawValue))\n")
+        }
       }
+      Terminal.write("Kagome paths (source)\n")
+      writePaths(report.paths)
       let paths = HumanPaths(scope: scope)
       for root in reports {
         Terminal.write("\(paths.path(root.root)) (\(root.scope))\n")
+        if let rootPaths = root.paths { writePaths(rootPaths) }
         if root.checks.isEmpty { Terminal.write("  No problems found.\n") }
         for check in root.checks {
           let path = check.path.map { " (\(paths.path($0)))" } ?? ""

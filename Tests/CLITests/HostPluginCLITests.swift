@@ -669,11 +669,13 @@ struct HostPluginCLITests {
 
   @Test func doctorOmitsSkillBudgetsForEmptyRoot() throws {
     let fixture = try CLIFixture()
-    let report = try fixture.success(["doctor", "--json"]).json()
+    let report = try fixture.success(["doctor", "--json"]).validatedJSON(schema: "doctor")
     let root = try doctorRoot(report)
-    #expect(Set(root.keys) == ["root", "scope", "ok", "checks"])
+    #expect(Set(root.keys) == ["root", "scope", "ok", "checks", "paths"])
     #expect((root["checks"] as? [Any])?.isEmpty == true)
-    #expect(try fixture.success(["doctor"]).stdout.hasSuffix(". (project)\n  No problems found.\n"))
+    let human = try fixture.success(["doctor"]).stdout
+    #expect(human.contains("\n. (project)\n"))
+    #expect(human.hasSuffix("\n  No problems found.\n"))
   }
 
   @Test func doctorReportsSharedUserSkillsForScanningHosts() throws {

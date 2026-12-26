@@ -357,11 +357,11 @@ struct CredentialExecutableTests {
       ["credentials", "status", token], ["credentials", "cli", "list", "--" + token],
       ["credentials", "app", "save", "agy", "bad/name", "--hint", token],
       ["credentials", "app", "remove", "agy", token],
-      ["credentials", "cli", "exec", "codex", token, "--auto"],
-      ["credentials", "cli", "exec", "codex", token],
-      ["credentials", "cli", "shim", "sync", token],
+      ["credentials", "cli", "unknown", "codex", token, "--unknown-option"],
+      ["credentials", "cli", "unknown", "codex", token],
+      ["credentials", "cli", "unknown", "one", token],
       ["credentials", "cli", "cooldown", "codex", "one", "--for", token],
-      ["credentials", "cli", "alias", "resolve", token], ["usage", token, "--help"],
+      ["usage", token, "--help"],
       ["usage", "show", "codex", "--domain", token], ["usage", "--profile", token + "/bad"],
       ["usage", "ingest", "claude", "../" + token],
       ["usage", "refresh", "agy", token, "--" + token],
@@ -390,7 +390,7 @@ struct CredentialExecutableTests {
     for path in [
       ["credentials", secret], ["credentials", "cli", secret],
       ["credentials", "app", secret], ["usage", secret],
-      ["credentials", "cli", "alias", secret],
+      ["credentials", "cli", "unknown", secret],
     ] {
       for suffix in [[], ["--json"]] {
         let result = try fixture.run(path + suffix)

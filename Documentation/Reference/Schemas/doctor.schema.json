@@ -63,10 +63,19 @@
                 }
               },
               "required": [
+                "kind",
                 "id",
                 "status",
                 "message"
               ]
+            }
+          },
+          "paths": {
+            "type": "array",
+            "description": "Project declaration, metadata and state paths. The local overlay belongs to the primary Git checkout.",
+            "minItems": 7,
+            "items": {
+              "$ref": "#/$defs/resolvedPath"
             }
           },
           "skillBudgets": {
@@ -105,6 +114,18 @@
             }
           }
         },
+        "if": {
+          "properties": {
+            "scope": {
+              "const": "project"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "paths"
+          ]
+        },
         "required": [
           "root",
           "scope",
@@ -115,29 +136,9 @@
     },
     "paths": {
       "type": "array",
-      "description": "The resolved Kagome paths and their configuration sources.",
+      "description": "The shared user-level Kagome paths and their configuration sources.",
       "items": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "path": {
-            "type": "string"
-          },
-          "source": {
-            "enum": [
-              "default",
-              "xdg",
-              "override"
-            ]
-          }
-        },
-        "required": [
-          "name",
-          "path",
-          "source"
-        ]
+        "$ref": "#/$defs/resolvedPath"
       }
     }
   },
@@ -146,5 +147,30 @@
     "ok",
     "roots",
     "paths"
-  ]
+  ],
+  "$defs": {
+    "resolvedPath": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "default",
+            "xdg",
+            "override"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "path",
+        "source"
+      ]
+    }
+  }
 }

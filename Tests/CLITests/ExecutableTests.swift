@@ -1,5 +1,6 @@
 import Foundation
 import KagomeCore
+import KagomeCredentials
 import Testing
 
 @testable import CLI
@@ -209,13 +210,13 @@ struct ExecutableTests {
     let fixture = try CLIFixture()
     let report = try fixture.success([
       "doctor", "--root", fixture.project.path, fixture.source.path, "--json",
-    ]).json()
+    ]).validatedJSON(schema: "doctor")
     #expect(Set(report.keys) == ["schemaVersion", "ok", "roots", "paths"])
     #expect(report["schemaVersion"] as? Int == 1 && report["ok"] as? Bool == true)
     let roots = try #require(report["roots"] as? [[String: Any]])
     #expect(roots.count == 2)
     for root in roots {
-      #expect(Set(root.keys) == ["root", "scope", "ok", "checks"])
+      #expect(Set(root.keys) == ["root", "scope", "ok", "checks", "paths"])
       #expect(root["scope"] as? String == "project")
       #expect((root["checks"] as? [Any])?.isEmpty == true)
     }
@@ -259,19 +260,52 @@ struct ExecutableTests {
     let xdg = fixture.root.appendingPathComponent("config")
     let override = fixture.root.appendingPathComponent("cache")
     let inputs = ["XDG_CONFIG_HOME": xdg.path, "KAGOME_CACHE_HOME": override.path]
-    let runtime = RuntimeEnvironment(
-      projectDirectory: fixture.project,
-      environment: fixture.environment.merging(inputs) { _, value in value })
-    let expected = try runtime.resolvedPaths().report.entries
-
     let json = try fixture.success(["doctor", "--json"], environment: inputs)
       .validatedJSON(schema: "doctor")
     let paths = try #require(json["paths"] as? [[String: String]])
-    #expect(paths.map { $0["name"] } == expected.map(\.name))
-    #expect(paths.map { $0["path"] } == expected.map { $0.url.path })
-    #expect(paths.first { $0["name"] == "facet.yaml" }?["source"] == "xdg")
-    #expect(paths.first { $0["name"] == "http" }?["source"] == "override")
-    #expect(paths.first { $0["name"] == "authored" }?["source"] == "default")
+    let config = xdg.appendingPathComponent("kagome")
+    let data = fixture.home.appendingPathComponent(".local/share/kagome")
+    let state = fixture.home.appendingPathComponent(".local/state/kagome")
+    let authored = fixture.home.appendingPathComponent(".agents")
+    let credentials = try CredentialPaths(environment: fixture.environment)
+    var expected = [
+      [
+        "name": "credentials", "path": data.appendingPathComponent("credentials/cli").path,
+        "source": "default",
+      ],
+      ["name": "app", "path": credentials.appRoot.path, "source": "default"],
+    ]
+    for (name, base, source, children) in [
+      (
+        "config", config, "xdg",
+        [
+          "facet.yaml", "facet.lock", "policy.yaml", "remotes.yaml", ".remotes.lock",
+          "marketplaces.yaml", "kago.json", ".kago-config.lock",
+        ]
+      ),
+      ("data", data, "default", ["deployed", "packages", "bin"]),
+      (
+        "state", state, "default",
+        [
+          "installed.json", "materializations.json", "cursor-host-plugins.json",
+          "transaction.json", "transaction.new", "scope.lock", "git-refs.pending",
+          "recovery", "lifecycle/receipts.json", "shims.json", ".shims.lock",
+        ]
+      ),
+      ("cache", override, "override", ["git", "http", "bundles"]),
+      ("authored", authored, "default", ["skills", "instructions"]),
+    ] {
+      expected.append(["name": name, "path": base.path, "source": source])
+      expected += children.map {
+        ["name": $0, "path": base.appendingPathComponent($0).path, "source": source]
+      }
+    }
+    #expect(
+      paths.filter { $0["name"] != "runtime" }.sorted { $0["name"]! < $1["name"]! }
+        == expected.sorted { $0["name"]! < $1["name"]! })
+    let runtime = paths.filter { $0["name"] == "runtime" }
+    #expect(runtime.count == 1 && runtime.first?["source"] == "default")
+    #expect(runtime.first?["path"]?.hasPrefix("/") == true)
 
     let human = try fixture.success(["doctor"], environment: inputs)
     for row in paths {
@@ -282,6 +316,56 @@ struct ExecutableTests {
     }
     #expect(!FileManager.default.fileExists(atPath: xdg.path))
     #expect(!FileManager.default.fileExists(atPath: override.path))
+  }
+
+  @Test func doctorReportsCanonicalAppCredentialsWithOverriddenHome() throws {
+    let fixture = try CLIFixture()
+    let report = try fixture.success(["doctor", "--scope", "user", "--json"])
+      .validatedJSON(schema: "doctor")
+    let paths = try #require(report["paths"] as? [[String: String]])
+    let app = try #require(paths.first { $0["name"] == "app" })
+    let credentials = try CredentialPaths(environment: fixture.environment)
+    #expect(app["path"] == credentials.appRoot.path)
+    #expect(
+      app["path"] != fixture.home.appendingPathComponent(".local/share/kagome/credentials/app").path
+    )
+    let roots = try #require(report["roots"] as? [[String: Any]])
+    #expect(roots.count == 1 && roots.first?["root"] as? String == fixture.home.path)
+    #expect(roots.first?["paths"] == nil)
+  }
+
+  @Test func doctorReportsPathsForEachProjectAndResolvesThePrimaryOverlay() throws {
+    let fixture = try CLIFixture()
+    try fixture.skill()
+    try fixture.commit()
+    let a = fixture.project.appendingPathComponent("project-a")
+    let b = fixture.project.appendingPathComponent("project-b")
+    try fixture.git(["worktree", "add", "-b", "secondary", a.path])
+    let fm = FileManager.default
+    try fm.createDirectory(at: b, withIntermediateDirectories: false)
+    let arguments = ["doctor", "--root", "project-a", "project-b"]
+    let report = try fixture.success(arguments + ["--json"]).validatedJSON(schema: "doctor")
+    let roots = try #require(report["roots"] as? [[String: Any]])
+    #expect(roots.map { $0["root"] as? String } == [a.path, b.path])
+    let human = try fixture.success(arguments).stdout
+    for (root, (project, overlayOwner)) in zip(
+      roots, [(a, fixture.source.resolvingSymlinksInPath()), (b, b.resolvingSymlinksInPath())]
+    ) {
+      let expected = [
+        ("facet.yaml", project.appendingPathComponent("facet.yaml").path),
+        ("facet.lock", project.appendingPathComponent("facet.lock").path),
+        ("facet.local.yaml", overlayOwner.appendingPathComponent("facet.local.yaml").path),
+        ("policy.yaml", project.appendingPathComponent(".agents/policy.yaml").path),
+        ("marketplaces.yaml", project.appendingPathComponent(".agents/marketplaces.yaml").path),
+        ("state", project.appendingPathComponent(".agents/.facet").path),
+        ("scope.lock", project.appendingPathComponent(".agents/.facet/scope.lock").path),
+      ]
+      let paths = try #require(root["paths"] as? [[String: String]])
+      #expect(paths == expected.map { ["name": $0.0, "path": $0.1, "source": "default"] })
+      let table = expected.map { "  \($0.0)  \($0.1)  (default)\n" }.joined()
+      #expect(human.contains("\(project.lastPathComponent) (project)\n" + table))
+      #expect(!fm.fileExists(atPath: project.appendingPathComponent(".agents").path))
+    }
   }
 
   @Test(arguments: ["project", "user"])
@@ -363,9 +447,10 @@ struct ExecutableTests {
       "Transaction recovery is pending; run 'facet install --scope user' to finish recovery."
     let human = try fixture.run(["doctor", "--root", fixture.source.path])
     #expect(human.status == 1 && human.stderr.isEmpty)
+    #expect(human.stdout.contains("\(fixture.source.path) (project)\n"))
     #expect(
       human.stdout.hasSuffix(
-        "\(fixture.source.path) (project)\n  instructions error: \(message) (~/.local/state/kagome)\n"
+        "\n  instructions error: \(message) (~/.local/state/kagome)\n"
       ))
     let json = try fixture.run(["doctor", "--root", fixture.source.path, "--json"])
     #expect(json.status == 1 && json.stderr.isEmpty)

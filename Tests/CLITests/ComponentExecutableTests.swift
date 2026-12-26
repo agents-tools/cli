@@ -1,4 +1,5 @@
 import ArgumentParser
+import Crypto
 import Foundation
 import KagomeCore
 import Testing
@@ -14,6 +15,106 @@ struct ComponentExecutableTests {
       prompt: \(body.debugDescription)
       agents: [claude-code]
     """
+  }
+
+  @Test func exportPatchPreviewsWritesAndReusesProducerPatch() throws {
+    let fixture = try CLIFixture()
+    let fm = FileManager.default
+    try fixture.skill(body: "Original content")
+    let relativeFile = "skills/demo/SKILL.md"
+    let original = fixture.source.appendingPathComponent(relativeFile)
+    let originalBytes = try Data(contentsOf: original)
+    try Data("Producer note\n".utf8).write(
+      to: fixture.source.appendingPathComponent("skills/demo/notes.md"))
+    try fixture.commit()
+    let commit = try fixture.git(["rev-parse", "HEAD"]).stdout.trimmingCharacters(in: .newlines)
+    let producer = "producer.invalid/team/tool"
+    let url = "https://" + producer
+    try seedProducerMirror(fixture, url: url, identity: producer)
+    try fixture.writeManifest(
+      """
+      version: 1
+      sources:
+        producer: {url: \(url), requirement: {revision: \(commit)}}
+      components:
+        - {kind: skills, source: producer, select: [demo], mode: copy, agents: [codex]}
+      """)
+    try fixture.success(["update", "--apply"])
+
+    let copy = fixture.project.appendingPathComponent(".agents/skills/demo")
+    let deployed = copy.appendingPathComponent("SKILL.md")
+    let deleted = copy.appendingPathComponent("notes.md")
+    let edited = Data(
+      String(decoding: originalBytes, as: UTF8.self).replacingOccurrences(
+        of: "Original content", with: "Consumer edit"
+      ).utf8)
+    try edited.write(to: deployed)
+    try fm.removeItem(at: deleted)
+    let filesBefore = try fm.subpathsOfDirectory(atPath: fixture.project.path).sorted()
+    let lock = fixture.project.appendingPathComponent("facet.lock")
+    let lockBytes = try Data(contentsOf: lock)
+    let arguments = ["component", "export-patch"]
+    let output = fixture.project.appendingPathComponent("patches")
+
+    let previewResult = try fixture.success(arguments + ["--dry-run", "--json"])
+    let review = try previewResult.validatedJSON(schema: "export-patch")
+    #expect(review["export"] == nil)
+    let preview = try #require(review["preview"] as? [String: Any])
+    let patches = try #require(preview["patches"] as? [[String: Any]])
+    #expect(patches.count == 1)
+    let patch = try #require(patches.first)
+    let filename = try #require(patch["filename"] as? String)
+    let content = try #require(patch["content"] as? String)
+    #expect(patch["paths"] as? [String] == [relativeFile])
+    let origin = try #require(patch["producer"] as? [String: Any])
+    #expect(origin["source"] as? String == producer && origin["root"] as? String == ".")
+    #expect(origin["base"] as? [String: [String: String]] == ["git": ["commit": commit]])
+    let skipped = try #require(preview["skipped"] as? [[String: String]])
+    #expect(skipped == [["path": deleted.absoluteString, "reason": "deleted"]])
+    let human = try fixture.success(arguments + ["--dry-run"]).stdout
+    #expect(human.hasPrefix("\(filename)  \(producer)\n  \(relativeFile)\n"))
+    #expect(try fm.subpathsOfDirectory(atPath: fixture.project.path).sorted() == filesBefore)
+    #expect(!fm.fileExists(atPath: output.path))
+    #expect(try Data(contentsOf: lock) == lockBytes)
+    #expect(try Data(contentsOf: deployed) == edited)
+
+    let file = output.appendingPathComponent(filename)
+    let exported = try fixture.success(arguments + ["--json"]).validatedJSON(schema: "export-patch")
+    let first = try #require(exported["export"] as? [String: Any])
+    #expect((first["directory"] as? String).flatMap(URL.init(string:))?.path == output.path)
+    #expect(first["written"] as? [String] == [file.absoluteString])
+    #expect(first["reused"] as? [String] == [] && first["failures"] as? [[String: String]] == [])
+    #expect(try fm.contentsOfDirectory(atPath: output.path) == [filename])
+    #expect(try Data(contentsOf: file) == Data(content.utf8))
+    #expect(try Data(contentsOf: original) == originalBytes)
+    try fixture.git(["apply", "--", file.path])
+    #expect(try Data(contentsOf: original) == edited)
+
+    let attributes = try fm.attributesOfItem(atPath: file.path)
+    let repeated = try fixture.success(arguments + ["--json"]).validatedJSON(schema: "export-patch")
+    let again = try #require(repeated["export"] as? [String: Any])
+    #expect(
+      again["written"] as? [String] == [] && again["reused"] as? [String] == [file.absoluteString])
+    #expect(again["failures"] as? [[String: String]] == [])
+    #expect(try fm.contentsOfDirectory(atPath: output.path) == [filename])
+    #expect(try Data(contentsOf: file) == Data(content.utf8))
+    let after = try fm.attributesOfItem(atPath: file.path)
+    #expect(after[.systemFileNumber] as? NSNumber == attributes[.systemFileNumber] as? NSNumber)
+    #expect(after[.modificationDate] as? Date == attributes[.modificationDate] as? Date)
+  }
+
+  private func seedProducerMirror(_ fixture: CLIFixture, url: String, identity: String) throws {
+    let digest = SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
+    let key = "producer.invalid-team-tool-" + digest
+    let mirror = fixture.state("cache/git/mirrors/\(key).git")
+    let lock = fixture.state("cache/git/locks/\(key).lock")
+    for file in [mirror, lock] {
+      try FileManager.default.createDirectory(
+        at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    }
+    try fixture.git(["clone", "--mirror", "--no-local", "--", fixture.source.path, mirror.path])
+    try fixture.git(["-C", mirror.path, "config", "remote.origin.url", url])
+    try Data().write(to: lock)
   }
 
   @Test(arguments: ["project", "user"])

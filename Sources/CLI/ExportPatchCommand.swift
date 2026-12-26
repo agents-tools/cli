@@ -51,7 +51,91 @@ struct ExportPatchCommand: ParsableCommand {
 
   private struct Report: Encodable {
     let schemaVersion = 1
-    let preview: ProducerPatchPreview
-    let export: ProducerPatchExport?
+    let preview: Preview
+    let export: Export?
+
+    init(preview: ProducerPatchPreview, export: ProducerPatchExport?) {
+      self.preview = Preview(
+        patches: preview.patches.map(Patch.init),
+        skipped: preview.skipped.map {
+          Skip(path: $0.path.absoluteString, reason: $0.reason.rawValue)
+        })
+      self.export = export.map(Export.init)
+    }
+
+    struct Preview: Encodable {
+      let patches: [Patch]
+      let skipped: [Skip]
+    }
+
+    struct Patch: Encodable {
+      let filename: String
+      let producer: Producer
+      let selectors: [String]
+      let paths: [String]
+      let content: String
+
+      init(_ patch: ProducerPatchFile) {
+        filename = patch.filename
+        producer = Producer(patch.producer)
+        selectors = patch.selectors
+        paths = patch.paths
+        content = patch.content
+      }
+    }
+
+    struct Producer: Encodable {
+      let source: String
+      let package: String?
+      let root: String
+      let base: Base
+
+      init(_ producer: ProducerPatchProducer) {
+        source = producer.source
+        package = producer.package
+        root = producer.root
+        base = Base(producer.base)
+      }
+    }
+
+    enum Base: Encodable {
+      case git(commit: String)
+      case release(version: String, contentDigest: String)
+
+      init(_ base: ProducerPatchBase) {
+        self =
+          switch base {
+          case .git(let commit): .git(commit: commit)
+          case .release(let version, let contentDigest):
+            .release(version: version, contentDigest: contentDigest)
+          }
+      }
+    }
+
+    struct Skip: Encodable {
+      let path: String
+      let reason: String
+    }
+
+    struct Export: Encodable {
+      struct Failure: Encodable {
+        let file: String
+        let reason: String
+      }
+
+      let directory: String?
+      let written: [String]
+      let reused: [String]
+      let failures: [Failure]
+
+      init(_ result: ProducerPatchExport) {
+        directory = result.directory?.absoluteString
+        written = result.written.map(\.absoluteString)
+        reused = result.reused.map(\.absoluteString)
+        failures = result.failures.map {
+          Failure(file: $0.file.absoluteString, reason: $0.reason.rawValue)
+        }
+      }
+    }
   }
 }

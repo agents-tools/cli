@@ -219,8 +219,10 @@ Import inspects only the chosen producer document within its root, using profile
 It reports conversion and claims without granting ownership, deploying or reading binding values.
 Apply rereads inputs, captures scope and merges canonical intent transactionally. Blocking diagnostics,
 unresolved bindings, alias conflicts and stale inputs prevent writes. Advisory metadata findings allow application.
-`facet component export-patch` records the producer, base, paths, exact edits and skip reasons. Identical patches are reusable.
-Conflicting files survive and produce a failing partial export.
+`facet component export-patch --dry-run` previews the producer, base, paths, exact edits and skip reasons.
+Export writes patches to `patches/` by default or to the directory selected with `--out`.
+Identical files are reused. Conflicting files survive and produce a failing partial export.
+The [version 1 JSON report](Schemas/export-patch.schema.json) includes `preview` and adds `export` after publication.
 
 ## Host plugins
 
@@ -395,9 +397,12 @@ New eligible registrations after selection appear as `notAttempted`. Refresh err
 
 ## Doctor and source policies
 
-Workspace doctor prints the complete resolved Kagome path table once, then checks managed components
-for each project root or for user scope. Each path reports `default`, `xdg` or `override` as its source.
-The version 1 JSON report carries the same entries in `paths`, with `name`, `path` and `source`.
+Workspace doctor prints the shared user-level Kagome path table once, then shows the declaration,
+lock, local overlay, policy, marketplace registry, state directory and scope lock for each audited
+project. The local overlay path belongs to the primary Git checkout. Each path reports `default`,
+`xdg` or `override` as its source. The version 1 JSON report lists the shared paths in `paths`
+and the project paths in each project entry under `roots[].paths`. Each row has `name`, `path` and
+`source`. Doctor then reports managed component checks for the selected scope.
 Explicit project roots exclude user scope.
 It never fetches, creates locks, writes caches or replays recovery. Agent filtering limits skill installations and governance.
 Source checks and physical instruction diagnostics remain scope-wide. Checks cover uncommitted sources, duplicate sections across scopes,
