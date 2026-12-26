@@ -1,5 +1,5 @@
 {
-  "originHash" : "10516a0e2716b43fdcb3e932878b0459b4aff52049127f3c3638f4a04ac1d494",
+  "originHash" : "db30e076f98d99355024ed1dc2031cf8bd7e33fdb671264ed5a3538f56629541",
   "pins" : [
     {
       "identity" : "eventsource",
@@ -15,7 +15,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/kagome-sh/kagome-core.git",
       "state" : {
-        "revision" : "dc73065db3863e92de4183c4bd1f9e66d48ec873"
+        "revision" : "d4b49b389b49b7047f4e0851b01c8175a868f963"
       }
     },
     {

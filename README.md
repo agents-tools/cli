@@ -14,7 +14,7 @@
   <a href="https://github.com/kagome-sh/facet/actions/workflows/ci.yml"><img src="https://github.com/kagome-sh/facet/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI"></a>
   <a href="Package.swift"><img src="https://img.shields.io/badge/Swift-6.3%2B-F05138" alt="Swift 6.3+"></a>
   <a href="Package.swift"><img src="https://img.shields.io/badge/platforms-macOS%2015%2B%20%7C%20Linux-lightgrey" alt="Platforms: macOS 15+ and Linux"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-blue" alt="License: AGPL-3.0-only"></a>
 </p>
 
 <p align="center">
@@ -255,4 +255,4 @@ and GitHub Actions.
 
 ## License
 
-Facet is available under the [MIT License](LICENSE).
+Facet is available under [AGPL-3.0-only](LICENSE).
