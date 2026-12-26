@@ -11,8 +11,9 @@ description: Keep the Facet CLI a command layer over core, with its own schemas,
   lifecycle, provider credentials and usage in Kagome Core.
   Use its public APIs.
 - Keep behavioral contracts in `Documentation/Reference/CLI.md`. After command
-  or schema changes, run `swift build` and `python3 Scripts/generate-cli-reference.py`.
-  Verify with `python3 Scripts/generate-cli-reference.py --check`.
+  or schema changes, run `swift build` and regenerate reference tables with
+  `kagome-sh/github-workflows/scripts/generate-cli-reference.py --repo . --product facet`.
+  Verify with `--check`.
   The executable version lives in `Sources/CLI/EntryPoint.swift`.
 
 ## Workflows and Assets
