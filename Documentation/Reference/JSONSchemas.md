@@ -13,11 +13,9 @@ Schemas without a common root list each alternative separately. Shared definitio
 | [cache.schema.json](Schemas/cache.schema.json) | Download cache operations | `1` | — | `schemaVersion`, `root`, `operation`, `reclaimedBytes`, `removed`, `skipped`, `failures` |
 | [components-list.schema.json](Schemas/components-list.schema.json) | Component inspection, version 1 | `1` | `components` | `schemaVersion`, `kind`, `scope`, `components` |
 | [components.schema.json](Schemas/components.schema.json) | Component update definitions | — | — | — |
-| [credential-aliases.schema.json](Schemas/credential-aliases.schema.json) | Profile aliases, version 1 | `1` | `credentialAliases` | `schemaVersion`, `kind`, `expected`, `installed`, `missing`, `stale`, `conflicts` |
 | [credential-doctor.schema.json](Schemas/credential-doctor.schema.json) | Credential diagnostics, version 1 | `1` | `credentialDoctor` | `schemaVersion`, `kind`, `ok`, `app`, `cli` |
-| [credential-launch.schema.json](Schemas/credential-launch.schema.json) | Native launch preview, version 1 | `1` | `credentialLaunch` | `schemaVersion`, `kind`, `provider`, `profile`, `executablePath`, `accountDirectory`, `workdir`, `env`, `unsetEnv` |
 | [credentials.schema.json](Schemas/credentials.schema.json) | Provider profiles, version 1 | `1` | `credentialStatus` | `schemaVersion`, `kind` |
-| [doctor.schema.json](Schemas/doctor.schema.json) | Managed component diagnosis, version 1 | `1` | — | `schemaVersion`, `ok`, `roots` |
+| [doctor.schema.json](Schemas/doctor.schema.json) | Managed component diagnosis, version 1 | `1` | — | `schemaVersion`, `ok`, `roots`, `paths` |
 | [explain.schema.json](Schemas/explain.schema.json) | Effective project declarations, version 1 | `1` | `explain` | `schemaVersion`, `kind`, `checkoutRoot`, `pure`, `repositoryManifestPresent`, `localOverlayPath`, `localOverlayStatus`, `profiles`, `components`, `warnings`, `conflicts` |
 | [import.schema.json](Schemas/import.schema.json) | Producer import inspection, version 1 | `1` | `import` | `schemaVersion`, `kind`, `format`, `specificationStatus`, `sources`, `components`, `diagnostics`, `bindings`, `resources` |
 | [install.schema.json](Schemas/install.schema.json) | Component restoration, version 1 | `1` | — | `schemaVersion`, `scope`, `skills`, `instructions` |
@@ -34,7 +32,6 @@ Schemas without a common root list each alternative separately. Shared definitio
 | [lifecycle.schema.json](Schemas/lifecycle.schema.json) | Lifecycle command reports, version 1 | `1` | `lifecycle-trust` | `schemaVersion`, `kind`, `path`, `rootID`, `digest`, `revision`, `notice`, `declaration`, `applied` |
 | [lifecycle.schema.json](Schemas/lifecycle.schema.json) | Lifecycle command reports, version 1 | `1` | `lifecycle-trusted` | `schemaVersion`, `kind`, `roots` |
 | [lifecycle.schema.json](Schemas/lifecycle.schema.json) | Lifecycle command reports, version 1 | `1` | `lifecycle-untrust` | `schemaVersion`, `kind`, `roots` |
-| [manifest-migrate.schema.json](Schemas/manifest-migrate.schema.json) | Manifest migration, version 1 | `1` | `manifestMigrate` | `schemaVersion`, `kind`, `scope`, `dryRun`, `changed`, `changes`, `path` |
 | [marketplace-pending.schema.json](Schemas/marketplace-pending.schema.json) | Pending marketplace lock preview, version 1 | `1` | — | `schemaVersion`, `resolution`, `pendingDigest`, `changed`, `policyFindings` |
 | [marketplace-preview.schema.json](Schemas/marketplace-preview.schema.json) | Marketplace graph update preview, version 1 | `1` | — | `schemaVersion`, `resolution`, `update`, `affectedRoots`, `pinChanges` |
 | [marketplace-resolution.schema.json](Schemas/marketplace-resolution.schema.json) | Marketplace resolution, version 1 | `1` | — | `schemaVersion`, `scope`, `roots`, `nodes` |
@@ -50,5 +47,3 @@ Schemas without a common root list each alternative separately. Shared definitio
 | [source-list.schema.json](Schemas/source-list.schema.json) | Available skill list, version 1 | `1` | `source` | `schemaVersion`, `kind`, `scope`, `source`, `skills` |
 | [update.schema.json](Schemas/update.schema.json) | Component update preview, version 1 | `1` | — | `schemaVersion`, `scope`, `changed`, `skills` |
 | [usage.schema.json](Schemas/usage.schema.json) | Provider usage, version 1 | `1` | `usage` | `schemaVersion`, `kind`, `profiles` |
-| [watch-diff.schema.json](Schemas/watch-diff.schema.json) | Watch diff, version 1 | `1` | — | `schemaVersion`, `scope`, `source` |
-| [watch-status.schema.json](Schemas/watch-status.schema.json) | Watch status, version 1 | `1` | — | `schemaVersion`, `scope`, `sources` |

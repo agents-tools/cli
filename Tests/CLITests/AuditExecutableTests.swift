@@ -71,8 +71,8 @@ struct AuditExecutableTests {
     #expect(missing.stdout.contains("0 scanned, 0 skipped, 1 incomplete"))
     #expect(missing.stdout.contains("missing.md"))
     #expect(missing.stdout.contains("could not be read"))
-    #expect(!FileManager.default.fileExists(atPath: cli.state("agents.resolved").path))
-    #expect(!FileManager.default.fileExists(atPath: cli.state(".agents.lock").path))
+    #expect(!FileManager.default.fileExists(atPath: cli.state("facet.lock").path))
+    #expect(!FileManager.default.fileExists(atPath: cli.state("scope.lock").path))
   }
 
   @Test func stripOnlyWritesWithExplicitApply() throws {

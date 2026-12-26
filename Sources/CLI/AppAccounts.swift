@@ -1,6 +1,6 @@
-import AgentsCredentials
 import ArgumentParser
 import Foundation
+import KagomeCredentials
 
 protocol AppAccountBackend: Sendable {
   func save(_ provider: ProviderID, profile: String, force: Bool, hint: String?) throws

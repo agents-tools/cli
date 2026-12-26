@@ -10,5 +10,6 @@ image=$(docker build --quiet \
   "$root/.github/ci")
 
 docker run --rm --init --volume "$root:/workspace" \
+  --mount "type=bind,source=$root/../core,target=/core,readonly" \
   --env HOME=/tmp --env GIT_CONFIG_NOSYSTEM=1 --env GIT_CONFIG_GLOBAL=/dev/null \
   "$image" swift test --scratch-path .build/linux --jobs 2

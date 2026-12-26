@@ -1,6 +1,6 @@
-import AgentsCredentials
-import AgentsUsage
 import Foundation
+import KagomeCredentials
+import KagomeUsage
 
 struct AccountFailure: Encodable, Error {
   let schemaVersion = 1
@@ -44,12 +44,12 @@ struct AccountFailure: Encodable, Error {
       case .invalidMetadata, .unsupportedSchema:
         self.init("Invalid or unsupported credential metadata.")
       case .nativeFailed: self.init("The provider command failed.")
-      case .nativeExecutableUnavailable, .loginProducedNoAuthFiles, .shimConflict,
+      case .nativeExecutableUnavailable, .loginProducedNoAuthFiles,
         .unsafeFilesystemItem, .overlappingRoots, .authenticationStoreUnavailable,
         .runtimeDomainConflict, .credentialRevisionConflict:
         self.init(issue.localizedDescription)
       case .invalidDuration, .invalidCooldownReason:
-        self.init("Account operation failed.")
+        self.init(issue.localizedDescription, code: 64)
       }
     default: self.init("Account operation failed.")
     }
@@ -61,8 +61,8 @@ struct AccountFailure: Encodable, Error {
     } else {
       let defaultRemedy =
         code == 64
-        ? "Run 'agents credentials --help' or 'agents usage --help'."
-        : "Check 'agents credentials status' before retrying."
+        ? "Run 'facet credentials --help' or 'facet usage --help'."
+        : "Check 'facet credentials status' before retrying."
       Terminal.error(message, remedy: remedy ?? defaultRemedy)
     }
     return code

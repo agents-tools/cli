@@ -1,20 +1,11 @@
-import AgentsCore
-import AgentsInstructions
-import AgentsSkills
-import AgentsUpdates
 import Foundation
+import KagomeCore
+import KagomeInstructions
+import KagomePaths
+import KagomeSkills
+import KagomeUpdates
 
 // These DTOs own the CLI schema independently of core's Codable representations.
-struct ManifestMigrationReport: Encodable {
-  let schemaVersion = 1
-  let kind = "manifestMigrate"
-  let scope: String
-  let dryRun: Bool
-  let changed: Bool
-  let changes: Int
-  let path: String
-}
-
 struct InstalledListReport: Encodable {
   let schemaVersion = 1
   let kind = "installed"
@@ -229,11 +220,6 @@ struct FileChange: Encodable {
     after = change.after.map(FileEntry.init)
   }
 
-  init(_ change: WatchFileChange) {
-    path = change.path
-    before = change.before.map(FileEntry.init)
-    after = change.after.map(FileEntry.init)
-  }
 }
 
 struct FileEntry: Encodable {
@@ -261,29 +247,39 @@ struct FileEntry: Encodable {
     }
   }
 
-  init(_ entry: WatchFileEntry) {
-    switch entry {
-    case .file(let data, let executable):
-      kind = "file"
-      base64 = data.base64EncodedString()
-      self.executable = executable
-    case .directory:
-      kind = "directory"
-    case .symbolicLink(let target):
-      kind = "symlink"
-      destination = target
-    }
-  }
 }
 
 struct DoctorOutput: Encodable {
   let schemaVersion = 1
   let ok: Bool
   let roots: [DoctorRoot]
+  let paths: [ResolvedPath]
 
-  init(roots: [DoctorRoot]) {
+  init(roots: [DoctorRoot], resolvedPaths: ResolvedPathsReport) {
     self.roots = roots
+    paths = resolvedPaths.entries.map(ResolvedPath.init)
     ok = roots.allSatisfy(\.ok)
+  }
+}
+
+struct ResolvedPath: Encodable {
+  enum Source: String, Encodable {
+    case `default`, xdg, override
+  }
+
+  let name: String
+  let path: String
+  let source: Source
+
+  init(_ entry: ResolvedPathsReport.Entry) {
+    name = entry.name
+    path = entry.url.path
+    source =
+      switch entry.source {
+      case .default: .default
+      case .xdgEnv: .xdg
+      case .explicitOverride: .override
+      }
   }
 }
 
@@ -449,9 +445,10 @@ struct CheckItem: Encodable {
           message: inspection.recovery.requiresOwner
             ? (inspection.recovery.diagnostic ?? "Transaction recovery requires owner action")
             : pendingRecoveryMessage(
-              path: StateStore(scope: inspection.scope, environment: environment).directory.path,
+              path: StateStore(scope: inspection.scope, environment: environment).stateDirectory
+                .path,
               environment: environment),
-          path: StateStore(scope: inspection.scope, environment: environment).directory.path)
+          path: StateStore(scope: inspection.scope, environment: environment).stateDirectory.path)
       ]
     }
     let owners = Set(
@@ -470,7 +467,7 @@ struct CheckItem: Encodable {
           .init(
             kind: "marketplace", id: "pending-deployment", status: "error",
             message: "Package lock " + pending.digest
-              + " awaits deployment. Review it with 'agents package deploy'.",
+              + " awaits deployment. Review it with 'facet package deploy'.",
             path: nil)
         ]
       } ?? []
@@ -504,10 +501,10 @@ struct CheckItem: Encodable {
     let state = path.map { URL(fileURLWithPath: $0).standardizedFileURL.path }
     let action: String
     switch state {
-    case StateStore(scope: .user, environment: environment).directory.path:
-      action = "'agents install --scope user'"
-    case StateStore(scope: .project, environment: environment).directory.path:
-      action = "'agents install' in '\(environment.projectDirectory.path)'"
+    case StateStore(scope: .user, environment: environment).stateDirectory.path:
+      action = "'facet install --scope user'"
+    case StateStore(scope: .project, environment: environment).stateDirectory.path:
+      action = "'facet install' in '\(environment.projectDirectory.path)'"
     default:
       action = "a command that changes the affected state directory"
     }

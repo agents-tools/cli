@@ -404,7 +404,7 @@ struct HostPluginCLITests {
     let scope = cursor ? "user" : "project"
     let bundle =
       cursor
-      ? fixture.home.appendingPathComponent(".agents/bundle")
+      ? fixture.home.appendingPathComponent(".config/kagome/bundle")
       : fixture.source.appendingPathComponent("review")
     let destination =
       cursor
@@ -448,7 +448,7 @@ struct HostPluginCLITests {
           URL(fileURLWithPath: source).resolvingSymlinksInPath().path
             == bundle.resolvingSymlinksInPath().path)
         expected["source"] = source
-        let sourceLabel = cursor ? "~/.agents/bundle" : bundle.standardizedFileURL.path
+        let sourceLabel = cursor ? "~/.config/kagome/bundle" : bundle.standardizedFileURL.path
         #expect(output.contains("  Copy \(sourceLabel) → \(destinationLabel)\n"))
       } else {
         #expect(output.contains("  Remove \(destinationLabel)\n"))
@@ -673,7 +673,7 @@ struct HostPluginCLITests {
     let root = try doctorRoot(report)
     #expect(Set(root.keys) == ["root", "scope", "ok", "checks"])
     #expect((root["checks"] as? [Any])?.isEmpty == true)
-    #expect(try fixture.success(["doctor"]).stdout == ". (project)\n  No problems found.\n")
+    #expect(try fixture.success(["doctor"]).stdout.hasSuffix(". (project)\n  No problems found.\n"))
   }
 
   @Test func doctorReportsSharedUserSkillsForScanningHosts() throws {

@@ -1,7 +1,7 @@
-import AgentsCredentials
-import AgentsUsage
 import ArgumentParser
 import Foundation
+import KagomeCredentials
+import KagomeUsage
 
 struct UsageCommand: ParsableCommand {
   static let configuration = CommandConfiguration(

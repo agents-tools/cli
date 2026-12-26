@@ -1,6 +1,6 @@
-import AgentsCore
-import AgentsUpdates
 import ArgumentParser
+import KagomeCore
+import KagomeUpdates
 
 struct PluginsCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
@@ -96,7 +96,7 @@ struct AddHostPlugin: AsyncParsableCommand {
       "Marketplace plugin ID (for example, github@curated or gmail@antigravity-plugins-official). Omit when using --source and --path."
   )
   var pluginId: String?
-  @Option(help: "Declared source alias in agents.yaml, or '.' for the current scope root.")
+  @Option(help: "Declared source alias in facet.yaml, or '.' for the current scope root.")
   var source: String?
   @Option(help: "Bundle path relative to the source discovery root.") var path: String?
   @Option(
@@ -106,7 +106,7 @@ struct AddHostPlugin: AsyncParsableCommand {
   var agent: [AgentID] = []
   @Option(
     help:
-      "Declaration name in agents.yaml. Defaults to the plugin ID prefix before '@' or the bundle directory name. For Cursor project Git bundles, this name is also the Cursor plugin ID."
+      "Declaration name in facet.yaml. Defaults to the plugin ID prefix before '@' or the bundle directory name. For Cursor project Git bundles, this name is also the Cursor plugin ID."
   )
   var name: String?
   @Option(help: "Marketplace location for Codex or Claude Code marketplace plugins.")
@@ -195,7 +195,7 @@ struct RemoveHostPlugin: AsyncParsableCommand {
 
   @Argument(
     help:
-      "Declared plugin name (in the first column of 'agents plugin list', after the host) or marketplace pluginId."
+      "Declared plugin name (in the first column of 'facet plugin list', after the host) or marketplace pluginId."
   )
   var target: String
   @Option(
@@ -272,10 +272,10 @@ struct HostPluginFormatting {
   let paths: HumanPaths
 
   func printAdd(_ report: HostPluginAddReport) {
-    let manifest = report.editedPath.map(Terminal.line) ?? "agents.yaml"
+    let manifest = report.editedPath.map(Terminal.line) ?? "facet.yaml"
     let name = Terminal.line(report.declaration.name)
     let scopeOption = report.scope == "user" ? " --scope user" : ""
-    let sync = "agents plugin sync --apply\(scopeOption)"
+    let sync = "facet plugin sync --apply\(scopeOption)"
     if !report.applied {
       let action = report.declarationAction == "added" ? "Would declare" : "Already declared"
       Terminal.write("\(action) '\(name)' in \(manifest).\n")
@@ -300,14 +300,14 @@ struct HostPluginFormatting {
 
   private func removeCommand(for name: String, scopeOption: String) -> String {
     if !name.hasPrefix("-"), name.wholeMatch(of: /[a-zA-Z0-9._\/-]+/) != nil {
-      return "'agents plugin remove \(name)\(scopeOption)'"
+      return "'facet plugin remove \(name)\(scopeOption)'"
     }
     let quoted = Terminal.line(name.replacingOccurrences(of: "'", with: "'\\''"))
-    return "agents plugin remove\(scopeOption) -- '\(quoted)'"
+    return "facet plugin remove\(scopeOption) -- '\(quoted)'"
   }
 
   func printRemove(_ report: HostPluginRemoveReport) {
-    let manifest = report.editedPath.map(Terminal.line) ?? "agents.yaml"
+    let manifest = report.editedPath.map(Terminal.line) ?? "facet.yaml"
     let name = Terminal.line(report.declaration.name)
     let agents = report.removedAgents.joined(separator: ", ")
     printResults(report.results, applied: report.applied)
@@ -315,7 +315,7 @@ struct HostPluginFormatting {
     guard report.ok else {
       if report.applied {
         Terminal.write(
-          "\(manifest) was not changed. Rerun the same 'agents plugin remove' command to retry.\n")
+          "\(manifest) was not changed. Rerun the same 'facet plugin remove' command to retry.\n")
       } else {
         Terminal.write("Preview only. Host cleanup cannot proceed.\n")
       }

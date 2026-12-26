@@ -1,6 +1,6 @@
 # Archive
 
-This directory holds retired or superseded material for `agents-tools/cli`
+This directory holds retired or superseded material for `kagome-sh/facet`
 that remains useful for historical reference.
 
 There is no archived material yet.

@@ -1,6 +1,6 @@
-import AgentsUpdates
 import ArgumentParser
 import Foundation
+import KagomeUpdates
 
 struct ExportPatchCommand: ParsableCommand {
   static let configuration = CommandConfiguration(

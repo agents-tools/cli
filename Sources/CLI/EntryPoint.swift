@@ -1,11 +1,9 @@
-import AgentsCore
-import AgentsCredentials
 import ArgumentParser
 import Foundation
+import KagomeCore
 
 #if canImport(Darwin)
   import Darwin
-  import MachO
 #else
   import Glibc
 #endif
@@ -14,25 +12,25 @@ enum BuildInfo {
   static let version = "0.3.9"
 }
 
-struct Agents: ParsableCommand {
+struct Facet: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "agents",
+    commandName: "facet",
     abstract: "Manage agent components from declared sources.",
     discussion: """
       Examples:
-        agents skill add github.com/owner/skills pdf-forms
-        agents skill list
-        agents instruction add <source> canonical-artifacts
-        agents instruction render chatgpt <prompt> | pbcopy
-        agents install
-        agents update               Preview what re-resolving would change
-        agents update --apply       Write the updates and the new lock
+        facet skill add github.com/owner/skills pdf-forms
+        facet skill list
+        facet instruction add <source> canonical-artifacts
+        facet instruction render chatgpt <prompt> | pbcopy
+        facet install
+        facet update               Preview what re-resolving would change
+        facet update --apply       Write the updates and the new lock
       """,
     groupedSubcommands: [
       CommandGroup(
         name: "Workspace",
         subcommands: [
-          Install.self, Update.self, Watch.self, Explain.self, Doctor.self, AuditCommand.self,
+          Install.self, Update.self, Explain.self, Doctor.self, AuditCommand.self,
           Manifest.self, LifecycleCommand.self,
         ]),
       CommandGroup(
@@ -52,7 +50,7 @@ struct Agents: ParsableCommand {
   @Flag(help: "Show the version.") var version = false
 
   func run() throws {
-    if version { throw CleanExit.message("agents \(BuildInfo.version)") }
+    if version { throw CleanExit.message("facet \(BuildInfo.version)") }
     throw CleanExit.helpRequest(self)
   }
 }
@@ -70,26 +68,6 @@ enum EntryPoint {
   static func main() async {
     ProcessLimits.raiseOpenFileLimit()
     let arguments = Array(CommandLine.arguments.dropFirst())
-    let invocationName = CommandLine.arguments[0]
-    if ShimManager.isRetiredAutoInvocationName(invocationName) {
-      Terminal.error(
-        "Automatic <provider>-auto aliases have been removed.",
-        remedy: "Run 'agents credentials cli alias sync' and use an explicit profile alias.")
-      exit(64)
-    }
-    if let alias = ShimManager.parseInvocationName(invocationName) {
-      do {
-        try CredentialLaunch.run(
-          provider: alias.provider, profile: alias.profile,
-          command: [alias.provider.rawValue] + arguments)
-      } catch let code as ExitCode {
-        exit(code.rawValue)
-      } catch {
-        exit(AccountFailure(error).report(json: false))
-      }
-      return
-    }
-
     let options = arguments.prefix { $0 != "--" }
     let path = arguments.drop { $0.hasPrefix("-") || $0 == "help" }
     let commandOptions = path.prefix { $0 != "--" }
@@ -99,18 +77,18 @@ enum EntryPoint {
       return name == "--source" || name == "--host"
     }
     let diagnosticJSON = options.contains("--json") || commandOptions.contains("--json")
-    let sourceRemedy = "Run 'agents doctor --help' for source credential diagnostics."
+    let sourceRemedy = "Run 'facet doctor --help' for source credential diagnostics."
     var command: any ParsableCommand
     do {
       try validateCommandPath(arguments)
       if options.contains("--version"), options.contains(where: { !$0.hasPrefix("-") }) {
-        throw ValidationError("--version is only available on 'agents'")
+        throw ValidationError("--version is only available on 'facet'")
       }
-      command = try Agents.parseAsRoot(arguments)
+      command = try Facet.parseAsRoot(arguments)
     } catch {
-      let code = Agents.exitCode(for: error)
+      let code = Facet.exitCode(for: error)
       if code == .success {
-        print(Agents.fullMessage(for: error))
+        print(Facet.fullMessage(for: error))
         return
       }
       // On a parse failure, a command-like token can be the value of a misplaced option.
@@ -123,7 +101,7 @@ enum EntryPoint {
         exit(AccountFailure.invalidArguments.report(json: diagnosticJSON))
       }
       Terminal.error(
-        Agents.message(for: error), remedy: "Run 'agents --help' for usage.")
+        Facet.message(for: error), remedy: "Run 'facet --help' for usage.")
       exit(64)
     }
     do {
@@ -134,8 +112,8 @@ enum EntryPoint {
       }
     } catch {
       // Help requests from a command group are successful parser exits.
-      if Agents.exitCode(for: error) == .success {
-        print(Agents.fullMessage(for: error))
+      if Facet.exitCode(for: error) == .success {
+        print(Facet.fullMessage(for: error))
         return
       }
       if let code = error as? ExitCode {
@@ -154,23 +132,8 @@ enum EntryPoint {
     }
   }
 
-  static func executablePath() throws -> String {
-    #if os(macOS)
-      var count: UInt32 = 0
-      _ = _NSGetExecutablePath(nil, &count)
-      var bytes = [CChar](repeating: 0, count: Int(count))
-      guard _NSGetExecutablePath(&bytes, &count) == 0 else {
-        throw CredentialError.nativeExecutableUnavailable
-      }
-      let path = bytes.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
-    #else
-      let path = try FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe")
-    #endif
-    return URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
-  }
-
   private static func validateCommandPath(_ arguments: [String]) throws {
-    var parent: any ParsableCommand.Type = Agents.self
+    var parent: any ParsableCommand.Type = Facet.self
     var isHelp = false
     var tokens = arguments.makeIterator()
     while let name = tokens.next() {
@@ -190,7 +153,7 @@ enum EntryPoint {
       }
       guard
         let child = parent.configuration.subcommands.first(where: {
-          $0.configuration.commandName == name
+          $0.configuration.commandName == name || $0.configuration.aliases.contains(name)
         })
       else {
         if !isHelp {

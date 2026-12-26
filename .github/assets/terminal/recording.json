@@ -1,29 +1,25 @@
 {
-  "title": "agents",
+  "title": "facet",
   "steps": [
     {
-      "command": "agents skill add ~/team-rules pdf",
-      "output": "Installed pdf for claude-code, codex (link)."
+      "command": "facet skill add ~/team-rules pdf --mode copy",
+      "output": "Installed pdf for claude-code, codex (copy)."
     },
     {
-      "command": "agents instruction add ~/team-rules code-review commits",
+      "command": "facet instruction add ~/team-rules code-review commits",
       "output": "Added code-review, commits to AGENTS.md (claude-code, codex)."
-    },
-    {
-      "command": "agents watch add ~/team-rules",
-      "output": "Watching local:~/team-rules from 6fd753f."
     },
     {
       "command": "git -C ~/team-rules commit -qam \"docs: review tests\"",
       "output": ""
     },
     {
-      "command": "agents watch",
-      "output": "local:~/team-rules  1 commit since 6fd753f (now da238b5)\n  ~ changed  code-review (instructions)   1 file"
+      "command": "facet update",
+      "output": "~ changed  code-review (instructions)  local:~/team-rules  6fd753f -> da238b5\n= repinned  commits (instructions)  local:~/team-rules  6fd753f -> da238b5\n= repinned  pdf  local:~/team-rules  6fd753f -> da238b5\n  = unchanged  claude-code (copy)  .claude/skills/pdf\n  = unchanged  codex (copy)  .agents/skills/pdf\nAGENTS.md (claude-code, codex)\n--- a/AGENTS.md\n+++ b/AGENTS.md\n@@ -3,7 +3,7 @@\n # Code review\n \n Check correctness.\n-Review code.\n+Review code and tests.\n \n # Commits\n \nPreview only. Run again with --apply to write these changes."
     },
     {
-      "command": "agents update --apply",
-      "output": "~ changed  code-review (instructions)  local:~/team-rules  6fd753f -> da238b5\n= repinned  commits (instructions)  local:~/team-rules  6fd753f -> da238b5\n= repinned  pdf  local:~/team-rules  6fd753f -> da238b5\n  = unchanged  claude-code (link)  .claude/skills/pdf\n  = unchanged  codex (link)  .agents/skills/pdf\nAGENTS.md (claude-code, codex)\n--- a/AGENTS.md\n+++ b/AGENTS.md\n@@ -3,7 +3,7 @@\n # Code review\n \n Check correctness.\n-Review code.\n+Review code and tests.\n \n # Commits\n \nUpdated pdf for claude-code, codex: 6fd753f -> da238b5.\nUpdated AGENTS.md."
+      "command": "facet update --apply",
+      "output": "~ changed  code-review (instructions)  local:~/team-rules  6fd753f -> da238b5\n= repinned  commits (instructions)  local:~/team-rules  6fd753f -> da238b5\n= repinned  pdf  local:~/team-rules  6fd753f -> da238b5\n  = unchanged  claude-code (copy)  .claude/skills/pdf\n  = unchanged  codex (copy)  .agents/skills/pdf\nAGENTS.md (claude-code, codex)\n--- a/AGENTS.md\n+++ b/AGENTS.md\n@@ -3,7 +3,7 @@\n # Code review\n \n Check correctness.\n-Review code.\n+Review code and tests.\n \n # Commits\n \nUpdated pdf for claude-code, codex: 6fd753f -> da238b5.\nUpdated AGENTS.md."
     }
   ]
 }

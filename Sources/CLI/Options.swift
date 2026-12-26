@@ -1,10 +1,10 @@
-import AgentsCore
 import ArgumentParser
 import Foundation
+import KagomeCore
 
 struct ScopeOptions: ParsableArguments {
   static let help: ArgumentHelp =
-    "Where state lives: project (./.agent) or user (~/.agents). Default: project."
+    "Select project or user scope. Default: project."
 
   @Option(help: help, transform: parseScope)
   var scope: InstallScope = .project
@@ -14,7 +14,7 @@ struct ScopeOptions: ParsableArguments {
 
 struct DeclarationOptions: ParsableArguments {
   @OptionGroup var location: ScopeOptions
-  @Flag(help: "Edit .agent/agents.local.yaml in the primary Git checkout.")
+  @Flag(help: "Edit facet.local.yaml in the primary Git checkout.")
   var local = false
 
   var scope: InstallScope { location.scope }

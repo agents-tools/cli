@@ -2,7 +2,5 @@
 .swiftpm/
 .DS_Store
 .claude/
-/.agent/*
-!/.agent/instructions/
-!/.agent/agents.yaml
-!/.agent/agents.resolved
+/.agents/.facet/
+/facet.local.yaml

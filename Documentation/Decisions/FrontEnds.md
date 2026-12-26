@@ -7,24 +7,24 @@ Accepted
 ## Context
 
 Core owns sources, declarations, locks, discovery, installation and recovery.
-The `agents` CLI and the skills-only `skill` CLI already share core and its
+The `facet` CLI and the skills-only `skill` CLI already share core and its
 state. A macOS GUI will manage everything the CLI manages. Comparable desktop
 apps keep their own databases, so their view of intent and the files on disk
 can disagree with each other and with any CLI.
 
 ## Decision
 
-- **Core owns behavior.** The `agents` CLI, the macOS GUI and the `skill` CLI
+- **Core owns behavior.** The `facet` CLI, the macOS GUI and the `skill` CLI
   are front ends over core and one shared state. Every GUI operation has a CLI
   command. The GUI links core directly. Each front end
   has its own version and release schedule. Publish the affected core version
   before its consumers under the
-  [family versioning policy](https://github.com/agents-tools/.github/blob/master/VERSIONING.md).
-- **No GUI-private state.** Business facts live in `agents.yaml`, the lock and
+  [family versioning policy](https://github.com/kagome-sh/.github/blob/master/VERSIONING.md).
+- **No GUI-private state.** Business facts live in `facet.yaml`, the lock and
   core-managed state; the GUI keeps only interface preferences. Presets and
   collections are named groups in the manifest. Moving a setup to another
-  machine means syncing `agents.yaml` and the lock and running
-  `agents install`. Provider logins and usage stay local in separate app and
+  machine means syncing `facet.yaml` and the lock and running
+  `facet install`. Provider logins and usage stay local in separate app and
   CLI stores managed by core.
 - **Configuration application.** The GUI shows the concrete configuration
   changes and targets; one confirmation applies them through core. Explicit
@@ -48,10 +48,10 @@ can disagree with each other and with any CLI.
   features are hidden when the model is unavailable and can be turned off.
 - **The `skill` CLI** remains the skills-only entry point over the same core
   and state.
-- **The GUI** lives in its own repository in the agents-tools organization and
+- **The GUI** lives in its own repository in the Kagome organization and
   ships as a notarized Homebrew cask.
-- **Usage guidance.** A skill published by the agents-tools organization
-  teaches agents and people to use `agents` and write `agents.yaml`.
+- **Usage guidance.** A skill published by the Kagome organization
+  teaches agents and people to use `facet` and write `facet.yaml`.
 
 ## Consequences
 
@@ -82,5 +82,5 @@ can disagree with each other and with any CLI.
 - Accepted by the repository owner (showxu) on 2026-10-28.
 - Product scope: [Product Scope](ProductScope.md)
 - Configuration application clarified by the owner on 2026-11-06:
-  [Configuration Application](https://github.com/agents-tools/agents-core/blob/19be46f3c38efbd32bb95ae33649d1b141b7efe6/Documentation/Decisions/ConfigurationApplication.md)
+  [Configuration Application](https://github.com/kagome-sh/core/blob/19be46f3c38efbd32bb95ae33649d1b141b7efe6/Documentation/Decisions/ConfigurationApplication.md)
 - Current architecture: [Architecture](../Architecture/README.md)

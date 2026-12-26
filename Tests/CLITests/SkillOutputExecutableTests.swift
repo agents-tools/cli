@@ -188,7 +188,8 @@ struct SkillOutputExecutableTests {
     let arguments = command == "update" ? ["update", "--apply"] : ["remove", "pdf"]
     let applied = try fixture.run(["skill"] + arguments)
     #expect(applied.status == 0)
-    #expect(applied.stderr == "Recovered interrupted transaction at .agent; retrying once.\n")
+    #expect(
+      applied.stderr == "Recovered interrupted transaction at .agents/.facet; retrying once.\n")
     let verb = command == "update" ? "Updated" : "Removed"
     let pins = command == "update" ? ": \(before) -> \(after)" : ""
     #expect(applied.stdout.hasSuffix("\(verb) pdf for claude-code, codex\(pins).\n"))

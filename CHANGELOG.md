@@ -1,10 +1,14 @@
 # Changelog
 
 User-visible changes are recorded here in Keep a Changelog style. Versioning
-follows the [family standard](https://github.com/agents-tools/.github/blob/master/VERSIONING.md);
+follows the [family standard](https://github.com/kagome-sh/.github/blob/master/VERSIONING.md);
 publication follows the [release checklist](Documentation/Reference/Release.md).
 
 ## Unreleased
+
+- Introduce the `facet` command, `facet.yaml`, `facet.lock` and the Kagome XDG layout.
+- Show resolved Kagome paths and their configuration sources in workspace doctor.
+- Manage CLI profiles with login, list, cooldown and remove. Launch agents with kago.
 
 ## 0.3.9
 

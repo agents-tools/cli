@@ -1,6 +1,6 @@
 # Decisions
 
-This directory holds durable decision records for `agents-tools/cli`.
+This directory holds durable decision records for `kagome-sh/facet`.
 
 ## Records
 

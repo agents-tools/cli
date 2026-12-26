@@ -1,7 +1,7 @@
-import AgentsCredentials
-import AgentsUsage
 import ArgumentParser
 import Foundation
+import KagomeCredentials
+import KagomeUsage
 import Testing
 
 @testable import CLI
@@ -11,7 +11,7 @@ struct UsageExecutableTests {
     let fixture = try CLIFixture()
     let result = try fixture.run(
       ["usage", "--domain", "app", "--latest", "--json"],
-      environment: ["AGENTS_CREDENTIALS_DIR": "invalid-relative-root"])
+      environment: ["KAGOME_CREDENTIALS_DIR": "invalid-relative-root"])
     #expect(result.status == 1 && result.stdout.isEmpty)
     let error = try #require(
       JSONSerialization.jsonObject(with: Data(result.stderr.utf8)) as? [String: Any])
@@ -110,50 +110,6 @@ struct UsageExecutableTests {
       #expect(latest.stdout.contains("succeeded") && !latest.stdout.contains("private-sentinel"))
       #expect(latest.stderr.isEmpty)
     }
-    try fixture.writeGlobalConfig(".gemini/config/sentinel", "global Antigravity config")
-    let gitconfig = try fixture.writeGlobalConfig(".gitconfig", "# global Git config")
-    try fixture.writeGlobalConfig(".agents/skills/sentinel", "global skills")
-    var environment = fixture.providerEnvironment
-    environment["AGENTS_CREDENTIALS_DIR"] = fixture.credentials.path
-    let exec = ["credentials", "cli", "exec", "agy", "work", "--json", "--", "/bin/sh", "-ec"]
-    let latest = [
-      try fixture.executable().path, "usage", "agy", "--latest", "--domain", "cli",
-      "--profile", "work", "--json",
-    ]
-    let shared = try fixture.success(
-      exec + [
-        #"""
-        test "$GEMINI_HOME" = "$HOME/.gemini"
-        test -L "$GEMINI_HOME/config"
-        test "$(cat "$GEMINI_HOME/config/sentinel")" = 'global Antigravity config'
-        test -L "$HOME/.gitconfig"
-        test "$(cat "$HOME/.gitconfig")" = '# global Git config'
-        test ! -L "$HOME/.agents"
-        test -L "$HOME/.agents/skills"
-        test "$(cat "$HOME/.agents/skills/sentinel")" = 'global skills'
-        exec "$@"
-        """#, "test",
-      ] + latest, environment: environment)
-    let sharedRows = try #require(try shared.json()["profiles"] as? [[String: Any]])
-    let sharedRefresh = try #require(sharedRows.first?["refresh"] as? [String: Any])
-    #expect(sharedRefresh["status"] as? String == "succeeded")
-
-    let beforeRejectedRefresh = try Data(contentsOf: state)
-    // Introduce the foreign link after outer admission so the nested command must reject it.
-    let rejected = try fixture.run(
-      exec + [
-        #"""
-        ln -s "$1" "$HOME/.gitignore_global"
-        shift
-        exec "$@"
-        """#, "test", gitconfig.path,
-      ] + latest, environment: environment)
-    #expect(rejected.status == 1 && rejected.stderr.isEmpty)
-    let rejectedRows = try #require(try rejected.json()["profiles"] as? [[String: Any]])
-    let rejectedRefresh = try #require(rejectedRows.first?["refresh"] as? [String: String])
-    #expect(rejectedRefresh["status"] == "failed")
-    #expect(try Data(contentsOf: state) == beforeRejectedRefresh)
-
     let refreshed = try fixture.success(show + ["--json"])
     #expect(refreshed.stdout.contains("agyUsage") && !refreshed.stdout.contains("private-sentinel"))
     #expect(try fixture.cli(["remove", "agy", "work", "--yes"]).status == 0)
@@ -251,7 +207,7 @@ struct UsageExecutableTests {
     #expect(!json.contains("registrationID"))
     for domain in [nil, "cli", "app"] as [String?] {
       let args = ["usage", "ingest", "agy", "work"] + (domain.map { ["--domain", $0] } ?? [])
-      let command = try #require(try Agents.parseAsRoot(args) as? UsageCommand.Ingest)
+      let command = try #require(try Facet.parseAsRoot(args) as? UsageCommand.Ingest)
       do {
         try command.ingest(from: .nullDevice) { provider, profile, selection, _ in
           #expect(provider == .agy && profile == "work")

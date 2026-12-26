@@ -1,10 +1,10 @@
-import AgentsCore
-import AgentsInstructions
-import AgentsManifest
-import AgentsSkills
-import AgentsUpdates
 import ArgumentParser
 import Foundation
+import KagomeCore
+import KagomeInstructions
+import KagomeManifest
+import KagomeSkills
+import KagomeUpdates
 
 func withRecovery<T>(
   report: (String) -> Void = Terminal.notice,
@@ -85,49 +85,32 @@ enum Terminal {
     }
     let action: String
     switch error {
-    case is ManifestFailure where command is MigrateManifest:
-      action =
-        "correct the reported declaration and retry 'agents manifest migrate --dry-run' in the same scope"
     case is ManifestFailure:
-      action = "fix the reported agents.yaml diagnostics and retry"
+      action = "fix the reported facet.yaml diagnostics and retry"
     case CoreError.recoveryPending(let message)
     where message.hasPrefix("Unresolved transaction conflict"):
       action = "inspect the retained locations and resolve the transaction conflict before retrying"
     case CoreError.recoveryPending:
       action =
-        "run 'agents install' in the same scope (add --scope user for user state) to finish recovery"
+        "run 'facet install' in the same scope (add --scope user for user state) to finish recovery"
     case CoreError.missingDeclaration:
-      action = "restore agents.yaml from version control before retrying"
+      action = "restore facet.yaml from version control before retrying"
     case CoreError.notFound
-    where command is Manifest || command is InspectManifest || command is MigrateManifest:
+    where command is Manifest || command is InspectManifest:
       action =
-        "create agents.yaml in the selected scope before running 'agents manifest'"
+        "create facet.yaml in the selected scope before running 'facet manifest'"
     case CoreError.transactionRecovered:
       action = "retry the command after other writers finish"
-    case CoreError.notFound(let message) where message.hasPrefix("source is not subscribed:"):
-      action = "run 'agents watch' to list subscriptions"
-    case CoreError.invalidSource("expected a local path or repository URL")
-    where command is DiffWatch || command is SeenWatch || command is RemoveWatch:
-      action = "run 'agents watch' to list subscriptions"
-    case CoreError.invalidSource("invalid watch revision"):
-      action = "provide a Git revision that resolves to a commit in the watched source"
-    case CoreError.invalidSource("well-known subscriptions do not accept Git revisions"):
-      action = "omit --revision to mark the current index seen"
-    case let error as GitError:
-      switch error.operation {
-      case .resolveRevision:
-        action = "provide a Git revision that resolves to a commit in the watched source"
-      default:
-        action = "check Git access and the source location"
-      }
+    case is GitError:
+      action = "check Git access and the source location"
     case CoreError.invalidSource, CoreError.notFound:
       action = "check the source, names, and paths"
     case CoreError.unsafePath:
       action = "use a path within the source directory"
     case CoreError.invalidSkill:
-      action = "check SKILL.md and existing installations with 'agents doctor'"
+      action = "check SKILL.md and existing installations with 'facet doctor'"
     case CoreError.invalidState:
-      action = "check the scope's agents.yaml, agents.resolved, and recovery journal"
+      action = "check the scope's facet.yaml, facet.lock, and recovery journal"
     case CoreError.commandFailed:
       action = "check the command arguments and filesystem permissions"
     case InstructionError.unownedTargets:
@@ -139,13 +122,13 @@ enum Terminal {
           "move those files aside and retry, then put what they need into instructions files"
       } else {
         action =
-          "move what those files need into instructions files, then run 'agents instruction update --apply --replace'"
+          "move what those files need into instructions files, then run 'facet instruction update --apply --replace'"
       }
     case InstructionError.invalidLockedBlock:
       action =
-        "run 'agents instruction update --apply' to regenerate the targets, adding --replace to take over files that agents did not generate"
+        "run 'facet instruction update --apply' to regenerate the targets, adding --replace to take over files that Facet did not generate"
     case InstructionError.ownChanged:
-      action = "run 'agents instruction update --apply' to regenerate targets from the edited file"
+      action = "run 'facet instruction update --apply' to regenerate targets from the edited file"
     case InstructionError.invalidLinks:
       action =
         "link only to files in the checkout being written, or name the file in text without a link"
@@ -153,12 +136,12 @@ enum Terminal {
       action = "resolve the reported rule conflicts before retrying"
     case HumanOutputError.undeclaredPrompt:
       action =
-        "declare it under chatgpt in the instructions component of agents.yaml and run 'agents instruction update --apply'"
+        "declare it under chatgpt in the instructions component of facet.yaml and run 'facet instruction update --apply'"
     case InstructionError.emptyPrompt:
       action =
-        "declare the ChatGPT prompt in agents.yaml and run 'agents instruction update --apply'"
+        "declare the ChatGPT prompt in facet.yaml and run 'facet instruction update --apply'"
     case is InstructionError:
-      action = "check the instruction source and target Markdown with 'agents doctor'"
+      action = "check the instruction source and target Markdown with 'facet doctor'"
     case is SourceAccessSettingsError:
       action = "review your source access settings and retry"
     default:
@@ -207,9 +190,9 @@ enum Terminal {
     case .unchanged:
       return failureRemedy(underlyingError, command: command)
     case .committed:
-      return "run 'agents doctor' in the same scope to inspect the committed update before retrying"
+      return "run 'facet doctor' in the same scope to inspect the committed update before retrying"
     case .recoveryRequired:
-      return "run 'agents update --apply' in the same scope to recover and prepare a fresh update"
+      return "run 'facet update --apply' in the same scope to recover and prepare a fresh update"
     }
   }
 
@@ -409,7 +392,7 @@ enum Terminal {
     for target in report.targets where !foreignOnly || target.foreign {
       let path = paths.path(target.url.path)
       if target.foreign && report.conflicts.isEmpty {
-        write("Take over \(path), which agents did not generate\n")
+        write("Take over \(path), which Facet did not generate\n")
       }
       if target.agentsChanged {
         write(
@@ -456,7 +439,7 @@ enum Terminal {
     write("Re-paste changed ChatGPT prompts (removed prompts must be cleared):\n")
     for prompt in prompts {
       write(
-        "  \(line(prompt)) — render with 'agents instruction render chatgpt <prompt>' in the same scope.\n"
+        "  \(line(prompt)) — render with 'facet instruction render chatgpt <prompt>' in the same scope.\n"
       )
     }
   }

@@ -78,7 +78,7 @@ struct PackageLifecycleExecutableTests {
     let fixture = try CLIFixture()
     let scopeOption = ["--scope", scope]
     let initCommand = ["lifecycle", "init"] + scopeOption
-    let manifest = fixture.state("agents.yaml", scope: scope)
+    let manifest = fixture.state("facet.yaml", scope: scope)
     let initial = "version: 1\n# owned formatting"
     try fixture.writeManifest(initial, scope: scope)
     let before = try Data(contentsOf: manifest)
@@ -132,7 +132,7 @@ struct PackageLifecycleExecutableTests {
     try fixture.skill()
     try fixture.commit()
     try fixture.success(["skill", "add", fixture.source.path, "demo"])
-    let manifest = fixture.state("agents.yaml")
+    let manifest = fixture.state("facet.yaml")
     let contents = try String(contentsOf: manifest, encoding: .utf8)
     let events = [
       "pre-install", "post-install", "pre-update", "post-update", "pre-compile",
@@ -230,7 +230,7 @@ struct PackageLifecycleExecutableTests {
       lifecycle:
         pre-update:
           - type: command
-            run: 'printf "pre\\n" >> events; printf "# changed by pre\\n" >> .agent/agents.yaml'
+            run: 'printf "pre\\n" >> events; printf "# changed by pre\\n" >> facet.yaml'
         post-update:
           - type: command
             run: 'printf "post\\n" >> events'
@@ -243,7 +243,7 @@ struct PackageLifecycleExecutableTests {
     #expect(
       try String(contentsOf: fixture.project.appendingPathComponent("events"), encoding: .utf8)
         == "pre\n")
-    #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.resolved").path))
+    #expect(!FileManager.default.fileExists(atPath: fixture.state("facet.lock").path))
   }
 }
 

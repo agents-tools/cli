@@ -120,7 +120,7 @@ def main():
     binary = args.binary
     if binary is None:
         for config in ("debug", "release"):
-            binary = ROOT / ".build" / config / "agents"
+            binary = ROOT / ".build" / config / "facet"
             if binary.is_file():
                 break
         else:

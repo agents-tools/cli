@@ -1,7 +1,7 @@
-import AgentsCore
-import AgentsInstructions
-import AgentsSkills
-import AgentsUpdates
+import KagomeCore
+import KagomeInstructions
+import KagomeSkills
+import KagomeUpdates
 
 struct SectionItem: Encodable {
   let name: String

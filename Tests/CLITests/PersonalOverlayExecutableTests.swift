@@ -27,7 +27,7 @@ struct PersonalOverlayExecutableTests {
             - {kind: plugin, name: mine, pluginId: mine@work, agents: [cursor], enabled: false}
             - {kind: plugin, name: shared, pluginId: shared@work, agents: [cursor]}
         away:
-          when: {hasAll: [missing, .agent/agents.yaml]}
+          when: {hasAll: [missing, facet.yaml]}
           components: []
         paused:
           when: {path: ['**']}
@@ -58,7 +58,7 @@ struct PersonalOverlayExecutableTests {
       "remote **example.com/team/**: matched", "via remote upstream", "not.has skip: unmatched",
       "Profile away: unmatched", "Profile paused: matched, disabled",
       "deferredToRepo", "overriddenByLocal", "profile:work", "Owners: repository",
-      "Owners: personal", "Warning: Git does not ignore .agent/agents.local.yaml",
+      "Owners: personal", "Warning: Git does not ignore facet.local.yaml",
     ] {
       #expect(text.contains(line), "Missing \(line) in \(text)")
     }
@@ -84,7 +84,8 @@ struct PersonalOverlayExecutableTests {
     #expect((pure["profiles"] as? [Any])?.isEmpty == true)
     #expect((pure["components"] as? [[String: Any]])?.first?["provenance"] as? [String] == ["repo"])
     #expect(
-      !FileManager.default.fileExists(atPath: linked.appendingPathComponent(".agent/cache").path))
+      !FileManager.default.fileExists(
+        atPath: linked.appendingPathComponent(".agents/.facet/cache").path))
     #expect(try f.run(["explain", "--root", "missing"]).status == 1)
   }
 
@@ -127,7 +128,7 @@ struct PersonalOverlayExecutableTests {
     #expect(
       checks.contains {
         $0["status"] as? String == "warning"
-          && $0["message"] as? String == "Git does not ignore .agent/agents.local.yaml"
+          && $0["message"] as? String == "Git does not ignore facet.local.yaml"
       })
     let humanAudit = try f.run(["doctor"])
     #expect(humanAudit.status == 1 && humanAudit.stdout.contains("overlay error: " + message))
@@ -136,7 +137,7 @@ struct PersonalOverlayExecutableTests {
     #expect(clean.count == 2 && clean.allSatisfy { ($0["checks"] as? [Any])?.isEmpty == true })
     try f.writeOverlay("disableProfiles: ['*']")
     let warnings = try f.success(["doctor", "--ci"])
-    #expect(warnings.stdout.contains("overlay warning: Git does not ignore .agent/cache/"))
+    #expect(warnings.stdout.contains("overlay warning: Git does not ignore .agents/.facet/"))
   }
 
   @Test func invalidLocalManifestIsReportedAndPureSkipsIt() throws {
@@ -182,7 +183,7 @@ struct PersonalOverlayExecutableTests {
     #expect(try String(contentsOf: target, encoding: .utf8).contains("Original content"))
     try f.success(["install", "--pure"])
     #expect(FileManager.default.fileExists(atPath: target.path))
-    for file in ["agents.yaml", "agents.resolved"] {
+    for file in ["facet.yaml", "facet.lock"] {
       #expect(!FileManager.default.fileExists(atPath: f.state(file).path))
     }
     try f.success(["install", "--scope", "user", "--pure"])
@@ -215,14 +216,14 @@ struct PersonalOverlayExecutableTests {
     let f = try CLIFixture()
     let result = try f.run(args + ["--scope", "user", "--local"])
     #expect(result.status == 64 && result.stderr.contains("--local"))
-    #expect(!FileManager.default.fileExists(atPath: f.state("agents.yaml", scope: "user").path))
+    #expect(!FileManager.default.fileExists(atPath: f.state("facet.yaml", scope: "user").path))
   }
 
   @Test func localSkillEditsPrimaryAndDeploysToLinkedCheckout() throws {
     let f = try CLIFixture()
     let linked = try f.linkedCheckout()
     try f.skill()
-    try f.writeManifest("version: 1\nsources: {pack: {path: ../../source}}", scope: "user")
+    try f.writeManifest("version: 1\nsources: {pack: {path: ../../../source}}", scope: "user")
     let add = try f.success(
       ["skill", "add", "pack", "demo", "--local", "--agent", "codex", "--mode", "copy"],
       directory: linked)
@@ -240,7 +241,7 @@ struct PersonalOverlayExecutableTests {
     #expect(try !String(contentsOf: f.overlay, encoding: .utf8).contains("demo"))
     #expect(
       !FileManager.default.fileExists(
-        atPath: linked.appendingPathComponent(".agent/agents.local.yaml").path))
+        atPath: linked.appendingPathComponent("facet.local.yaml").path))
   }
 
   @Test func localPluginMutationsAndOfflineSynchronization() throws {
@@ -260,7 +261,7 @@ struct PersonalOverlayExecutableTests {
     #expect(try String(contentsOf: f.overlay, encoding: .utf8).contains("demo@work"))
     #expect(
       !FileManager.default.fileExists(
-        atPath: linked.appendingPathComponent(".agent/agents.local.yaml").path))
+        atPath: linked.appendingPathComponent("facet.local.yaml").path))
     let list = ["plugin", "list", "--declared-only", "--json"]
     let plugins = try f.success(list, directory: linked).validatedJSON(schema: "plugin-list")
     let declared = try #require(plugins["plugins"] as? [[String: Any]])
@@ -305,7 +306,7 @@ struct PersonalOverlayExecutableTests {
 
 extension CLIFixture {
   fileprivate var overlay: URL {
-    project.resolvingSymlinksInPath().appendingPathComponent(".agent/agents.local.yaml")
+    project.resolvingSymlinksInPath().appendingPathComponent("facet.local.yaml")
   }
 
   fileprivate func writeOverlay(_ body: String) throws {

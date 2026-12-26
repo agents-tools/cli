@@ -26,8 +26,8 @@ struct HumanExecutableTests {
     try fixture.skill()
     try fixture.commit()
     try fixture.success(["skill", "add", fixture.source.path, "demo"])
-    let declaration = try Data(contentsOf: fixture.state("agents.yaml"))
-    let lock = try Data(contentsOf: fixture.state("agents.resolved"))
+    let declaration = try Data(contentsOf: fixture.state("facet.yaml"))
+    let lock = try Data(contentsOf: fixture.state("facet.lock"))
     let target = fixture.project.appendingPathComponent(".agents/skills/demo/SKILL.md")
     let installed = try Data(contentsOf: target)
     try FileManager.default.removeItem(at: fixture.source.appendingPathComponent(".git"))
@@ -38,8 +38,8 @@ struct HumanExecutableTests {
       failure.stderr.contains("Git could not ") && failure.stderr.contains(fixture.source.path))
     #expect(failure.stderr.contains("fatal:"))
     #expect(failure.stderr.hasSuffix("\n  Check Git access and the source location.\n"))
-    #expect(try Data(contentsOf: fixture.state("agents.yaml")) == declaration)
-    #expect(try Data(contentsOf: fixture.state("agents.resolved")) == lock)
+    #expect(try Data(contentsOf: fixture.state("facet.yaml")) == declaration)
+    #expect(try Data(contentsOf: fixture.state("facet.lock")) == lock)
     #expect(try Data(contentsOf: target) == installed)
     let lines = failure.stderr.split(separator: "\n", omittingEmptySubsequences: false)
     #expect(lines.dropFirst().dropLast().allSatisfy { $0.hasPrefix("  ") })
@@ -170,22 +170,19 @@ struct HumanExecutableTests {
     try Data().write(to: removed)
     try fixture.commit()
     try fixture.success(["skill", "add", fixture.source.path, "pdf"])
-    try fixture.success(["watch", "add", fixture.source.path])
     try fixture.skill("pdf", body: "a\tc\nControl: \u{1b}[32m\0")
     try FileManager.default.removeItem(at: removed)
     try Data().write(to: added)
     try fixture.commit()
-    for arguments in [["skill", "update"], ["watch", "diff", fixture.source.path, "pdf"]] {
-      let output = try fixture.success(arguments).stdout
-      #expect(output.contains("-a\tb\\r\n"))
-      #expect(output.contains("+a\tc\n"))
-      #expect(output.contains("-Control: \\x1b[31m\\x00\n"))
-      #expect(output.contains("+Control: \\x1b[32m\\x00\n"))
-      #expect(output.contains("empty file pdf/new-empty added\n"))
-      #expect(output.contains("empty file pdf/old-empty removed\n"))
-      #expect(!output.contains("+++ b/pdf/new-empty") && !output.contains("--- a/pdf/old-empty"))
-      #expect(!output.contains("\u{1b}") && !output.contains("\r") && !output.contains("\0"))
-    }
+    let output = try fixture.success(["skill", "update"]).stdout
+    #expect(output.contains("-a\tb\\r\n"))
+    #expect(output.contains("+a\tc\n"))
+    #expect(output.contains("-Control: \\x1b[31m\\x00\n"))
+    #expect(output.contains("+Control: \\x1b[32m\\x00\n"))
+    #expect(output.contains("empty file pdf/new-empty added\n"))
+    #expect(output.contains("empty file pdf/old-empty removed\n"))
+    #expect(!output.contains("+++ b/pdf/new-empty") && !output.contains("--- a/pdf/old-empty"))
+    #expect(!output.contains("\u{1b}") && !output.contains("\r") && !output.contains("\0"))
     try fixture.success(["instruction", "add", fixture.source.path])
     try fixture.declarePrompt()
     try Data("Prompt\tcontent\r\n\u{1b}[31m\0\n".utf8).write(
@@ -213,8 +210,8 @@ struct HumanExecutableTests {
     #expect(preview.hasPrefix("~ changed  pdf  "))
     try Data("# Claude Guide\n\nCustom notes.\n".utf8).write(
       to: fixture.project.appendingPathComponent("CLAUDE.md"))
-    let declaration = try Data(contentsOf: fixture.state("agents.yaml"))
-    let lock = try Data(contentsOf: fixture.state("agents.resolved"))
+    let declaration = try Data(contentsOf: fixture.state("facet.yaml"))
+    let lock = try Data(contentsOf: fixture.state("facet.lock"))
     let claude = fixture.project.appendingPathComponent("CLAUDE.md")
     let notes = try Data(contentsOf: claude)
     let skill = fixture.project.appendingPathComponent(".agents/skills/pdf")
@@ -222,8 +219,8 @@ struct HumanExecutableTests {
     let refused = try fixture.run(["instruction", "add", fixture.source.path])
     #expect(refused.status == 1 && refused.stdout.isEmpty)
     #expect(refused.stderr.contains("requiresCombinedUpdate") && refused.stderr.contains("pdf"))
-    #expect(try Data(contentsOf: fixture.state("agents.yaml")) == declaration)
-    #expect(try Data(contentsOf: fixture.state("agents.resolved")) == lock)
+    #expect(try Data(contentsOf: fixture.state("facet.yaml")) == declaration)
+    #expect(try Data(contentsOf: fixture.state("facet.lock")) == lock)
     #expect(try Data(contentsOf: claude) == notes)
     #expect(try FileManager.default.destinationOfSymbolicLink(atPath: skill.path) == destination)
     #expect(
@@ -237,7 +234,7 @@ struct HumanExecutableTests {
     #expect(missing.status == 1 && missing.stdout.isEmpty)
     #expect(
       missing.stderr
-        == "Error: No ChatGPT prompt named 'daily' is declared.\n  Declare it under chatgpt in the instructions component of agents.yaml and run 'agents instruction update --apply'.\n"
+        == "Error: No ChatGPT prompt named 'daily' is declared.\n  Declare it under chatgpt in the instructions component of facet.yaml and run 'facet instruction update --apply'.\n"
     )
     #expect(!FileManager.default.fileExists(atPath: fixture.state("").path))
     try fixture.instruction()
@@ -246,7 +243,7 @@ struct HumanExecutableTests {
     #expect(invalid.status == 64 && invalid.stdout.isEmpty)
     #expect(
       invalid.stderr
-        == "Error: Unknown option '--all'. Did you mean '--path'?\n  Run 'agents --help' for usage.\n"
+        == "Error: Unknown option '--all'. Did you mean '--path'?\n  Run 'facet --help' for usage.\n"
     )
     try fixture.success(["instruction", "add", fixture.source.path])
     try fixture.declarePrompt()
@@ -254,7 +251,7 @@ struct HumanExecutableTests {
     #expect(unlocked.status == 1)
     #expect(
       unlocked.stderr
-        == "Error: A ChatGPT prompt must have at least one locked section.\n  Declare the ChatGPT prompt in agents.yaml and run 'agents instruction update --apply'.\n"
+        == "Error: A ChatGPT prompt must have at least one locked section.\n  Declare the ChatGPT prompt in facet.yaml and run 'facet instruction update --apply'.\n"
     )
     let journal = fixture.state("transaction.new")
     let journalBytes = try fixture.writeUnstartedJournal()

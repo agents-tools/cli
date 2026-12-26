@@ -30,7 +30,10 @@ struct SourceCredentialExecutableTests {
     #expect(source["availability"] as? String == "unconfigured")
     #expect(source["credentialSource"] == nil && source["validation"] == nil)
 
-    try Data("version: 1\nallow: [local]\n".utf8).write(to: fixture.state("source-policy.yaml"))
+    let policy = fixture.state("policy.yaml")
+    try FileManager.default.createDirectory(
+      at: policy.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data("version: 1\nallow: [local]\n".utf8).write(to: policy)
     let denied = try fixture.run(["doctor", "--source", "demo", "--json"])
     #expect(denied.status == 1 && denied.stdout.isEmpty)
     #expect(denied.stderr.contains("Could not inspect source credentials."))

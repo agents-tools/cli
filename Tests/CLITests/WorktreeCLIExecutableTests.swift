@@ -71,9 +71,9 @@ struct WorktreeCLIExecutableTests {
     }
     try git(["add", "."], at: f.source)
     try git(["commit", "-m", "source"], at: f.source)
-    try skill("local", at: f.project.appendingPathComponent(".agent/skills"))
+    try skill("local", at: f.project.appendingPathComponent("skills"))
     try write(
-      ".agent/cache/\n.agents/skills/local\n.agents/skills/linked\n.agents/skills/restore\n.agents/skills/clean-copy\n.agents/skills/edited-copy\n.agents/skills/user-directory\n.agents/skills/user-live\n.agents/skills/user-dangling\n.claude/commands/review.md\n.cursor/commands/rule.md\n.mcp.json\n",
+      ".agents/.facet/\n.agents/skills/local\n.agents/skills/linked\n.agents/skills/restore\n.agents/skills/clean-copy\n.agents/skills/edited-copy\n.agents/skills/user-directory\n.agents/skills/user-live\n.agents/skills/user-dangling\n.claude/commands/review.md\n.cursor/commands/rule.md\n.mcp.json\n",
       f.project.appendingPathComponent(".gitignore"))
     try write(
       "{\"mcpServers\":{\"user\":{\"command\":\"user-tool\"}}}\n",
@@ -81,7 +81,7 @@ struct WorktreeCLIExecutableTests {
     let manifest = """
       version: 1
       sources:
-        local: {path: .agent/skills}
+        local: {path: skills}
         remote: {path: \(f.source.path.debugDescription)}
       components:
         - {kind: skills, source: local, select: [local], mode: edit, agents: [codex]}
@@ -98,7 +98,7 @@ struct WorktreeCLIExecutableTests {
     try git(["commit", "-m", "initial"], at: f.project)
     let worktree = f.root.appendingPathComponent("worktree")
     try git(["worktree", "add", "-b", "other", worktree.path], at: f.project)
-    try fm.removeItem(at: worktree.appendingPathComponent(".agent/skills/local"))
+    try fm.removeItem(at: worktree.appendingPathComponent("skills/local"))
     let remaining = """
       version: 1
       sources:
@@ -106,7 +106,7 @@ struct WorktreeCLIExecutableTests {
       components:
         - {kind: skills, source: remote, select: [restore], mode: link, agents: [codex]}
       """
-    try write(remaining + "\n", worktree.appendingPathComponent(".agent/agents.yaml"))
+    try write(remaining + "\n", worktree.appendingPathComponent("facet.yaml"))
     let worktreeUpdate = try f.run(["update", "--apply"], directory: worktree)
     try #require(worktreeUpdate.status == 0, "linked worktree update: \(worktreeUpdate.stderr)")
     try git(["add", "-A"], at: worktree)
@@ -163,7 +163,7 @@ struct WorktreeCLIExecutableTests {
     _ = try ci.validatedJSON(schema: "doctor")
     #expect(
       fm.fileExists(atPath: f.project.appendingPathComponent(".cursor/commands/rule.md").path))
-    let state = f.state("cache/installed.json")
+    let state = f.state("installed.json")
     let stateBytes = try Data(contentsOf: state)
     let stateInode = try fm.attributesOfItem(atPath: state.path)[.systemFileNumber] as? NSNumber
     for name in ["local", "linked", "clean-copy"] {

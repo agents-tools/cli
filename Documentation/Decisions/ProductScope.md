@@ -6,16 +6,16 @@ Accepted
 
 ## Context
 
-`agents` manages skills and instructions for coding agents. Comparable tools
+Facet manages skills and instructions for coding agents. Comparable tools
 each cover part of the space: Microsoft APM is the most complete package
 manager for agent configuration, rulesync spans the most components and
 targets, npx skills is the most used skills installer, and several desktop
-apps manage skills. The next stage turns `agents` into a full management CLI
+apps manage skills. The next stage turns Facet into a full management CLI
 with a macOS GUI.
 
 ## Decision
 
-- **Independent tool.** `agents` has its own manifest and engine. It neither
+- **Independent tool.** Facet has its own manifest and engine. It neither
   adopts `apm.yml` as its manifest nor delegates to another manager.
   Configurations from APM, rulesync and npx skills are imported one way.
 - **Scope.** Everything APM can do for the supported agents, plus the
@@ -37,7 +37,7 @@ with a macOS GUI.
 - **Conventions.** Content keeps its ecosystem formats: a skill is a directory
   with `SKILL.md`, and instructions are Markdown with front matter. A
   repository laid out by those conventions is usable as a source without an
-  `agents.yaml`.
+  `facet.yaml`.
 
 ## Consequences
 
@@ -60,7 +60,7 @@ with a macOS GUI.
 
 - Accepted by the repository owner (showxu) on 2026-10-28.
 - Front ends over core: [Front Ends](FrontEnds.md)
-- Manifest and components: [core decisions](https://github.com/agents-tools/agents-core/tree/master/Documentation/Decisions)
+- Manifest and components: [core decisions](https://github.com/kagome-sh/core/tree/master/Documentation/Decisions)
 - Configuration application clarified by the owner on 2026-11-06:
-  [Configuration Application](https://github.com/agents-tools/agents-core/blob/19be46f3c38efbd32bb95ae33649d1b141b7efe6/Documentation/Decisions/ConfigurationApplication.md)
+  [Configuration Application](https://github.com/kagome-sh/core/blob/19be46f3c38efbd32bb95ae33649d1b141b7efe6/Documentation/Decisions/ConfigurationApplication.md)
 - Current commands: [CLI reference](../Reference/CLI.md)

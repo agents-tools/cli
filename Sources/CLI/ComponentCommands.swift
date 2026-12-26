@@ -1,7 +1,7 @@
-import AgentsCore
-import AgentsUpdates
 import ArgumentParser
 import Foundation
+import KagomeCore
+import KagomeUpdates
 
 struct ComponentsCommand: ParsableCommand {
   static let configuration = CommandConfiguration(

@@ -36,13 +36,14 @@ struct SourceSelectorTests {
   @Test func sourcesSharingALastComponentGetDistinctAliases() throws {
     let fixture = try CLIFixture()
     try fixture.skill("demo")
+    try fixture.skill("other")
     try fixture.commit()
     let mirror = fixture.root.appendingPathComponent("mirror/source")
     try FileManager.default.createDirectory(
       at: mirror.deletingLastPathComponent(), withIntermediateDirectories: true)
     try fixture.git(["clone", "--quiet", fixture.source.path, mirror.path])
-    try fixture.success(["skill", "add", fixture.source.path, "--agent", "codex"])
-    try fixture.success(["watch", "add", mirror.path])
+    try fixture.success(["skill", "add", fixture.source.path, "demo", "--agent", "codex"])
+    try fixture.success(["skill", "add", mirror.path, "other", "--agent", "codex"])
     let sources = try fixture.declaration().sources
     #expect(Set(sources.keys) == ["source", "mirror-source"])
   }

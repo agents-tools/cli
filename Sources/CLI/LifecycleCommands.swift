@@ -1,8 +1,8 @@
-import AgentsCore
-import AgentsSkills
-import AgentsUpdates
 import ArgumentParser
 import Foundation
+import KagomeCore
+import KagomeSkills
+import KagomeUpdates
 
 struct Install: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
@@ -231,7 +231,7 @@ struct UpdateSkills: AsyncParsableCommand {
 struct Doctor: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "doctor",
-    abstract: "Check workspace state or inspect source credentials.",
+    abstract: "Check workspace state and Kagome paths, or inspect source credentials.",
     discussion: """
       The --agent filter limits workspace skill installation and governance checks.
       Instructions are audited across the scope's physical targets.
@@ -290,6 +290,7 @@ struct Doctor: ParsableCommand {
         source: source, host: host, scope: scope, validate: validateCredential, json: json)
     }
     let environment = RuntimeEnvironment()
+    let resolvedPaths = try environment.resolvedPaths().report
     let directories = root.isEmpty ? [environment.projectDirectory.path] : root
     var reports: [DoctorRoot] = []
     for directory in directories {
@@ -370,10 +371,15 @@ struct Doctor: ParsableCommand {
           policyChecks: policyChecks,
           governance: governance, governanceChecks: governanceChecks, ci: ci))
     }
-    let report = DoctorOutput(roots: reports)
+    let report = DoctorOutput(roots: reports, resolvedPaths: resolvedPaths)
     if json {
       try Terminal.json(report)
     } else {
+      Terminal.write("Kagome paths (source)\n")
+      for entry in report.paths {
+        Terminal.write(
+          "  \(entry.name)  \(Terminal.line(entry.path))  (\(entry.source.rawValue))\n")
+      }
       let paths = HumanPaths(scope: scope)
       for root in reports {
         Terminal.write("\(paths.path(root.root)) (\(root.scope))\n")

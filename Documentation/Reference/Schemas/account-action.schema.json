@@ -42,12 +42,6 @@
     },
     "outcome": {
       "const": "success"
-    },
-    "aliases": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
     }
   },
   "required": [
@@ -64,6 +58,7 @@
         },
         "action": {
           "enum": [
+            "cooldown",
             "login",
             "remove",
             "save",
@@ -92,20 +87,6 @@
       "required": [
         "domain",
         "provider"
-      ]
-    },
-    {
-      "properties": {
-        "kind": {
-          "const": "credentialAction"
-        },
-        "action": {
-          "const": "alias sync"
-        }
-      },
-      "required": [
-        "domain",
-        "aliases"
       ]
     },
     {

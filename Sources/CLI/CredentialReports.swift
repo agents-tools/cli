@@ -1,5 +1,5 @@
-import AgentsCredentials
 import Foundation
+import KagomeCredentials
 
 struct CredentialReport: Encodable {
   let schemaVersion = 1
@@ -14,24 +14,26 @@ struct CredentialReport: Encodable {
   struct CLIProfile: Encodable {
     let provider: String
     let profile: String
-    let aliasCommand: String?
     let ready: Bool
     let activeLease: Bool
     let activeSessionCount: Int
     let leaseMode: String
     let available: Bool
+    let cooldownUntil: String?
+    let remainingCooldownSeconds: Int
     let lastLoginAt: String?
     let lastUsedAt: String?
 
     init(_ row: ProfileSnapshot) {
       provider = row.provider.rawValue
       profile = row.profile
-      aliasCommand = row.aliasCommand
       ready = row.ready
       activeLease = row.activeLease
       activeSessionCount = row.activeSessionCount
       leaseMode = row.leaseMode.rawValue
-      available = row.ready && row.leaseMode != .exclusive
+      available = row.available
+      cooldownUntil = row.cooldownUntil?.ISO8601Format()
+      remainingCooldownSeconds = row.remainingCooldownSeconds
       lastLoginAt = row.lastLoginAt?.ISO8601Format()
       lastUsedAt = row.lastUsedAt?.ISO8601Format()
     }
@@ -86,6 +88,8 @@ struct CredentialReport: Encodable {
           state = "unavailable"
         } else if row.leaseMode == "exclusive" {
           state = "locked (mutating)"
+        } else if row.remainingCooldownSeconds > 0 {
+          state = "cooldown (\(row.remainingCooldownSeconds)s)"
         } else if row.activeSessionCount > 0 {
           state = "active (\(row.activeSessionCount))"
         } else {
@@ -152,7 +156,6 @@ struct AccountAction: Encodable {
   let domain: String?
   let provider: String?
   let profile: String?
-  var aliases: [String]?
 
   init(
     _ action: String, domain: CredentialDomain?, provider: ProviderID? = nil,
@@ -168,41 +171,7 @@ struct AccountAction: Encodable {
   func render(json: Bool) throws {
     if json { return try Terminal.json(self) }
     print(
-      [domain, action, provider, profile, aliases?.joined(separator: " "), outcome]
+      [domain, action, provider, profile, outcome]
         .compactMap { $0 }.joined(separator: "  "))
-  }
-}
-
-struct CredentialLaunchReport: Encodable {
-  let schemaVersion = 1
-  let kind = "credentialLaunch"
-  let provider: String
-  let profile: String
-  let alias: String?
-  let executablePath: String
-  let accountDirectory: String
-  let workdir: String
-  let env: [String: String]
-  let unsetEnv: [String]
-
-  init(_ plan: ExecEnvironmentPlan, alias: String?) {
-    provider = plan.provider.rawValue
-    profile = plan.profile
-    self.alias = alias
-    executablePath = plan.executablePath
-    accountDirectory = plan.accountDirectory
-    workdir = plan.workdir
-    env = plan.env
-    unsetEnv = plan.unsetEnv
-  }
-
-  func render(json: Bool) throws {
-    if json { return try Terminal.json(self) }
-    print("\(provider)  \(profile)  \(Terminal.line(executablePath))")
-    print("workdir  \(Terminal.line(workdir))")
-    for (key, value) in env.sorted(by: { $0.key < $1.key }) {
-      print("\(key)=\(Terminal.line(value))")
-    }
-    print("unset  \(unsetEnv.joined(separator: " "))")
   }
 }

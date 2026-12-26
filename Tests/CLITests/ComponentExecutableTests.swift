@@ -1,6 +1,6 @@
-import AgentsCore
 import ArgumentParser
 import Foundation
+import KagomeCore
 import Testing
 
 @testable import CLI
@@ -22,14 +22,14 @@ struct ComponentExecutableTests {
     let args = ["--scope", scope]
     try fixture.writeManifest(
       "version: 1\n# Preserve this comment\ncomponents:\n" + command(), scope: scope)
-    let authored = try Data(contentsOf: fixture.state("agents.yaml", scope: scope))
+    let authored = try Data(contentsOf: fixture.state("facet.yaml", scope: scope))
     let preview = try fixture.success(["update", "--json"] + args).json()
     let changes = try #require(preview["components"] as? [[String: Any]])
     let change = try #require(
       changes.first { $0["kind"] as? String == "command" && $0["name"] as? String == "review" })
     #expect(change["format"] as? String == "agents/claude-components")
     #expect(preview["schemaVersion"] as? Int == 1 && preview["changed"] as? Bool == true)
-    #expect(try Data(contentsOf: fixture.state("agents.yaml", scope: scope)) == authored)
+    #expect(try Data(contentsOf: fixture.state("facet.yaml", scope: scope)) == authored)
     try fixture.success(["update", "--apply"] + args)
     let listed = try fixture.success(["component", "list", "--json"] + args).json()
     #expect((listed["components"] as? [[String: Any]])?.count == 1)
@@ -57,12 +57,12 @@ struct ComponentExecutableTests {
     #expect(restored["schemaVersion"] as? Int == 1)
     #expect((restored["components"] as? [[String: Any]])?.isEmpty == false)
     #expect(FileManager.default.fileExists(atPath: target))
-    #expect(try Data(contentsOf: fixture.state("agents.yaml", scope: scope)) == authored)
+    #expect(try Data(contentsOf: fixture.state("facet.yaml", scope: scope)) == authored)
     let noOp = try fixture.success(["update", "--json"] + args).json()
     #expect(noOp["changed"] as? Bool == false)
     try fixture.success(["component", "remove", "review"] + args)
     #expect(
-      try String(contentsOf: fixture.state("agents.yaml", scope: scope), encoding: .utf8).contains(
+      try String(contentsOf: fixture.state("facet.yaml", scope: scope), encoding: .utf8).contains(
         "# Preserve this comment"))
   }
 
@@ -95,23 +95,21 @@ struct ComponentExecutableTests {
 
   @Test func discoveryIsReadOnlyAndAddUsesCoreGroupIntent() throws {
     let fixture = try CLIFixture()
-    try FileManager.default.createDirectory(
-      at: fixture.source.appendingPathComponent(".agent"), withIntermediateDirectories: true)
     let producer =
       "version: 1\ngroups:\n  tools:\n    components:\n"
       + command().split(separator: "\n").map { "      " + $0 }.joined(separator: "\n")
       + "\nexports: [tools]\n"
-    try Data(producer.utf8).write(to: fixture.source.appendingPathComponent(".agent/agents.yaml"))
+    try Data(producer.utf8).write(to: fixture.source.appendingPathComponent("facet.yaml"))
     let selection = [fixture.source.path, "--alias", "tools", "--group", "tools"]
     let listed = try fixture.success(["component", "list"] + selection + ["--json"]).json()
     #expect((listed["components"] as? [[String: Any]])?.first?["name"] as? String == "review")
-    #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.yaml").path))
+    #expect(!FileManager.default.fileExists(atPath: fixture.state("facet.yaml").path))
     try fixture.success(["component", "add-group"] + selection)
     #expect(try fixture.declaration().uses.contains { $0.name == "tools" && $0.source == "tools" })
-    let before = try Data(contentsOf: fixture.state("agents.yaml"))
+    let before = try Data(contentsOf: fixture.state("facet.yaml"))
     let refused = try fixture.run(["component", "remove", "review"])
     #expect(refused.status == 1 && refused.stderr.contains("notEditableHere"))
-    #expect(try Data(contentsOf: fixture.state("agents.yaml")) == before)
+    #expect(try Data(contentsOf: fixture.state("facet.yaml")) == before)
   }
 
   @Test func missingAndPendingInspectionDoesNotCreateOrRecoverState() throws {
@@ -148,10 +146,10 @@ struct ComponentExecutableTests {
           agents: [codex]
       """)
     try fixture.success(["update", "--apply"])
-    let before = try Data(contentsOf: fixture.state("agents.yaml"))
+    let before = try Data(contentsOf: fixture.state("facet.yaml"))
     let ambiguous = try fixture.run(["component", "remove", "same"])
     #expect(ambiguous.status == 1 && ambiguous.stderr.contains("ambiguous"))
-    #expect(try Data(contentsOf: fixture.state("agents.yaml")) == before)
+    #expect(try Data(contentsOf: fixture.state("facet.yaml")) == before)
     let report = try fixture.success(["component", "list", "--json"]).json()
     let items = try #require(report["components"] as? [[String: Any]])
     let selected = try #require(items.first { $0["kind"] as? String == "command" })
@@ -173,16 +171,16 @@ struct ComponentExecutableTests {
       "component", "import", "review.md", "--root", fixture.source.path, "--format",
       "claudeCommandV1",
     ]
-    let authored = try Data(contentsOf: fixture.state("agents.yaml"))
+    let authored = try Data(contentsOf: fixture.state("facet.yaml"))
     let preview = try fixture.success(args + ["--json"]).validatedJSON(schema: "import")
     #expect(preview["kind"] as? String == "import")
     #expect((preview["components"] as? [[String: Any]])?.count == 1)
-    #expect(try Data(contentsOf: fixture.state("agents.yaml")) == authored)
+    #expect(try Data(contentsOf: fixture.state("facet.yaml")) == authored)
     try Data("---\ndescription: Review changes\n---\nReview newly saved changes.\n".utf8).write(
       to: input)
     try fixture.success(args + ["--apply"])
     #expect(
-      try String(contentsOf: fixture.state("agents.yaml"), encoding: .utf8).contains(
+      try String(contentsOf: fixture.state("facet.yaml"), encoding: .utf8).contains(
         "# Authored intent"))
     let diagnosis = try fixture.run(["doctor", "--json"])
     #expect(diagnosis.status == 0 && diagnosis.stderr.isEmpty)
@@ -225,7 +223,7 @@ struct ComponentExecutableTests {
       let refused = try fixture.run(args + ["--apply"])
       #expect(refused.status == 1)
       #expect(refused.stderr.contains("unresolved conversion diagnostics"))
-      #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.yaml").path))
+      #expect(!FileManager.default.fileExists(atPath: fixture.state("facet.yaml").path))
     }
   }
 
@@ -251,11 +249,11 @@ struct ComponentExecutableTests {
     #expect(preview.stdout.contains("selected-token"))
     try fixture.writeManifest(authored)
     try fixture.success(["update", "--apply"])
-    let before = try Data(contentsOf: fixture.state("agents.resolved"))
+    let before = try Data(contentsOf: fixture.state("facet.lock"))
     let result = try fixture.run(["mcp", "test", "selected"])
     #expect(result.status == 1)
     #expect(result.stderr.contains("runtime binding unavailable: selected-token"))
-    #expect(try Data(contentsOf: fixture.state("agents.resolved")) == before)
+    #expect(try Data(contentsOf: fixture.state("facet.lock")) == before)
   }
 
   @Test func restoreFailureDoesNotPublishPartialSkillSuccess() throws {
@@ -302,7 +300,7 @@ struct ComponentExecutableTests {
             executable: agents-owned-missing-fixture
       """)
     try fixture.success(["update", "--apply"])
-    let before = try Data(contentsOf: fixture.state("agents.resolved"))
+    let before = try Data(contentsOf: fixture.state("facet.lock"))
     let result = try fixture.run(["mcp", "test", "unavailable", "--json"])
     #expect(result.status == 1 && result.stderr.isEmpty)
     let report = try result.json()
@@ -310,7 +308,7 @@ struct ComponentExecutableTests {
     #expect(report["outcome"] as? String == "failed")
     #expect(report["cleanupComplete"] as? Bool == true)
     #expect((report["tools"] as? [[String: Any]])?.isEmpty == true)
-    #expect(try Data(contentsOf: fixture.state("agents.resolved")) == before)
+    #expect(try Data(contentsOf: fixture.state("facet.lock")) == before)
   }
 
   @Test func bindingMappingIsExplicitLazyAndBounded() throws {

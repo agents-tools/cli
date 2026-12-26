@@ -1,7 +1,7 @@
-import AgentsCore
-import AgentsUpdates
 import ArgumentParser
 import Foundation
+import KagomeCore
+import KagomeUpdates
 
 struct PackageCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
@@ -391,7 +391,7 @@ struct UpgradeMarketPackage: AsyncParsableCommand {
     let selections = try bundle.retainedSelections(for: pin, in: inspection)
     guard !selections.isEmpty else {
       throw ValidationError(
-        "No installed components match this release. Choose its components with agents package install."
+        "No installed components match this release. Choose its components with facet package install."
       )
     }
     if options.apply {
@@ -531,7 +531,7 @@ struct InstallMarketPackage: AsyncParsableCommand {
       ) { resolution in
         guard resolution.rootMembers(named: name)?.map(\.id) == available.map(\.id) else {
           throw ValidationError(
-            "Available package members changed. Run agents package install again")
+            "Available package members changed. Run facet package install again")
         }
       }
     }

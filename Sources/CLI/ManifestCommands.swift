@@ -1,13 +1,13 @@
-import AgentsCore
-import AgentsManifest
 import ArgumentParser
 import Foundation
+import KagomeCore
+import KagomeManifest
 
 struct Manifest: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "manifest", abstract: "Inspect or migrate the local manifest.",
-    discussion: "Run 'agents manifest [--scope project|user] [--json]' to inspect declarations.",
-    subcommands: [InspectManifest.self, MigrateManifest.self],
+    commandName: "manifest", abstract: "Inspect the local manifest.",
+    discussion: "Run 'facet manifest [--scope project|user] [--json]' to inspect declarations.",
+    subcommands: [InspectManifest.self],
     defaultSubcommand: InspectManifest.self)
 }
 
@@ -48,35 +48,5 @@ struct InspectManifest: ParsableCommand {
     }
     Terminal.write("Groups  \(declaration.groups.count)\n")
     Terminal.write("Packages  \(declaration.packages.count)\n")
-  }
-}
-
-struct MigrateManifest: ParsableCommand {
-  static let configuration = CommandConfiguration(
-    commandName: "migrate", abstract: "Migrate plugin declarations in agents.yaml.")
-
-  @OptionGroup var location: ScopeOptions
-  @Flag(help: "Preview the migration without writing files.") var dryRun = false
-  @Flag(help: "Print the versioned JSON report.") var json = false
-
-  func run() throws {
-    let migration = try ManifestMigration.migrate(scope: location.scope, dryRun: dryRun)
-    let path = StateStore(scope: location.scope).declarationURL.path
-    let report = ManifestMigrationReport(
-      scope: location.scope.rawValue, dryRun: dryRun, changed: migration.changes > 0,
-      changes: migration.changes, path: path)
-    if json {
-      try Terminal.json(report)
-      return
-    }
-    if report.changed {
-      let action = dryRun ? "Would migrate" : "Migrated"
-      let noun = report.changes == 1 ? "declaration" : "declarations"
-      Terminal.write(
-        "\(action) \(report.changes) plugin \(noun) in \(Terminal.line(path)).\n")
-    } else {
-      Terminal.write("No plugin declarations need migration in \(Terminal.line(path)).\n")
-    }
-    if dryRun { Terminal.write("Preview only. Remove --dry-run to apply.\n") }
   }
 }

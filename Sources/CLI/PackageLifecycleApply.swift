@@ -1,7 +1,7 @@
-import AgentsCore
-import AgentsUpdates
 import ArgumentParser
 import Dispatch
+import KagomeCore
+import KagomeUpdates
 
 #if canImport(Darwin)
   import Darwin

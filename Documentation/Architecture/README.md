@@ -1,6 +1,6 @@
 # Architecture
 
-This directory holds the current truth for `agents-tools/cli`, a SwiftPM
+This directory holds the current truth for `kagome-sh/facet`, a SwiftPM
 executable package. The executable owns commands and terminal presentation.
 Core owns source resolution, declarations, locks, discovery, installation,
 and recovery.

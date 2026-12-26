@@ -45,7 +45,7 @@ struct MarketplaceExecutableTests {
     let catalog = fixture.root.appendingPathComponent("catalog")
     try FileManager.default.createDirectory(at: catalog, withIntermediateDirectories: false)
 
-    let rule = fixture.root.appendingPathComponent("source-policy.yaml")
+    let rule = fixture.root.appendingPathComponent("policy.yaml")
     try Data("version: 1\nallow: [inline]\n".utf8).write(to: rule)
     try fixture.success(["policy", "source", "set", rule.path, "--scope", "project", "--apply"])
     let publish = ["package", "catalog", "publish", archive.path, "--directory", catalog.path]
@@ -69,9 +69,9 @@ struct MarketplaceExecutableTests {
       "extension", version: "1.0.0", members: ["relay"], dependencies: ["shared@major:1.0.0"])
 
     let project = try market.consumer("consumer")
-    let state = project.appendingPathComponent(".agent")
-    let lock = state.appendingPathComponent("agents.resolved")
-    let manifest = state.appendingPathComponent("agents.yaml")
+    let state = project.appendingPathComponent(".agents/.facet")
+    let lock = project.appendingPathComponent("facet.lock")
+    let manifest = project.appendingPathComponent("facet.yaml")
     let fm = FileManager.default
     let source = ["--catalog", "team"]
     let discovery = try fixture.success(
@@ -138,11 +138,9 @@ struct MarketplaceExecutableTests {
 
     let coldFixture = try CLIFixture()
     let cold = coldFixture.project
-    let coldState = cold.appendingPathComponent(".agent")
-    try fm.createDirectory(at: coldState, withIntermediateDirectories: true)
-    let coldLock = coldState.appendingPathComponent(lock.lastPathComponent)
+    let coldLock = cold.appendingPathComponent(lock.lastPathComponent)
     try fm.copyItem(at: lock, to: coldLock)
-    try fm.copyItem(at: manifest, to: coldState.appendingPathComponent(manifest.lastPathComponent))
+    try fm.copyItem(at: manifest, to: cold.appendingPathComponent(manifest.lastPathComponent))
     let previousLock = try Data(contentsOf: lock)
     let originalSkill = try Data(contentsOf: codex)
 
@@ -251,7 +249,7 @@ struct MarketplaceExecutableTests {
     ]
     let fm = FileManager.default
     let target = project.appendingPathComponent(".agents/skills/scan/SKILL.md")
-    let lock = project.appendingPathComponent(".agent/agents.resolved")
+    let lock = project.appendingPathComponent("facet.lock")
     let preview = try fixture.success(install + ["--json"], directory: project).json()
     let digest = try #require(preview["pendingDigest"] as? String)
     #expect(digest.hasPrefix("sha256:") && digest.dropFirst(7).count == 64)
@@ -327,7 +325,7 @@ struct MarketplaceExecutableTests {
     #expect(stale.status != 0)
     #expect(
       !FileManager.default.fileExists(
-        atPath: project.appendingPathComponent(".agent/agents.resolved").path))
+        atPath: project.appendingPathComponent("facet.lock").path))
     let verified = try fixture.success(
       ["package", "catalog", "verify", "--directory", catalog.path], directory: project)
     #expect(verified.stdout.contains(digest))
@@ -384,8 +382,6 @@ struct MarketplaceExecutableTests {
 
     func consumer(_ name: String) throws -> URL {
       let project = try market.consumer(name)
-      let state = project.appendingPathComponent(".agent")
-      try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
       let entries = [
         "pre-install", "post-install", "pre-update", "post-update", "pre-uninstall",
         "post-uninstall",
@@ -393,7 +389,7 @@ struct MarketplaceExecutableTests {
         #"  \#(event): [{type: command, run: 'printf "%s\n" \#(event) >> events'}]"#
       }.joined(separator: "\n")
       try Data(("version: 1\nlifecycle:\n" + entries + "\n").utf8).write(
-        to: state.appendingPathComponent("agents.yaml"))
+        to: project.appendingPathComponent("facet.yaml"))
       try fixture.grantLifecycleTrust(in: project)
       return project
     }

@@ -1,5 +1,5 @@
-title: agents
-executable: agents
+title: facet
+executable: facet
 files:
   team-rules/skills/pdf/SKILL.md: |
     ---
@@ -27,9 +27,8 @@ steps:
   - run: 'git init --quiet --initial-branch=main && git add . && git commit --quiet -m "docs: add team guidance"'
     cwd: ~/team-rules
     show: false
-  - run: agents skill add ~/team-rules pdf
-  - run: agents instruction add ~/team-rules code-review commits
-  - run: agents watch add ~/team-rules
+  - run: facet skill add ~/team-rules pdf --mode copy
+  - run: facet instruction add ~/team-rules code-review commits
   - write: ~/team-rules/instructions/code-review.md
     content: |
       ---
@@ -40,8 +39,8 @@ steps:
       Check correctness.
       Review code and tests.
   - run: 'git -C ~/team-rules commit -qam "docs: review tests"'
-  - run: agents watch
-  - run: agents update --apply
+  - run: facet update
+  - run: facet update --apply
 expect:
   - file: ~/project/AGENTS.md
     contains: Review code and tests.

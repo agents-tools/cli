@@ -1,8 +1,8 @@
-import AgentsCore
-import AgentsSkills
-import AgentsUpdates
 import ArgumentParser
 import Foundation
+import KagomeCore
+import KagomeSkills
+import KagomeUpdates
 
 struct Add: ParsableCommand {
   static let configuration = CommandConfiguration(
@@ -53,7 +53,7 @@ struct Add: ParsableCommand {
       Terminal.available(outcome.availableSkills)
       let option = location.local ? " --local" : ""
       Terminal.write(
-        "Select names with 'agents skill add\(option) <source> <names...>' or use --all.\n")
+        "Select names with 'facet skill add\(option) <source> <names...>' or use --all.\n")
     } else {
       Terminal.installed(outcome.installed)
     }

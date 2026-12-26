@@ -1,6 +1,6 @@
-import AgentsCredentials
 import ArgumentParser
 import Foundation
+import KagomeCredentials
 
 #if canImport(Darwin)
   import Darwin
@@ -11,22 +11,47 @@ import Foundation
 struct CLIAccounts: ParsableCommand, CredentialScope {
   static let domain: CredentialDomain = .cli
   static let configuration = CommandConfiguration(
-    commandName: "cli", abstract: "Manage isolated native CLI profiles and launch commands.",
-    subcommands: [
-      Login.self, Exec.self, RemoveProfile<CLIAccounts>.self, Alias.self,
-    ])
+    commandName: "cli", abstract: "Manage isolated native CLI profiles.",
+    subcommands: [Login.self, ListProfiles.self, RemoveProfile<CLIAccounts>.self, Cooldown.self])
 
   @TaskLocal static var operations: @Sendable () throws -> CredentialOperations = {
-    try CredentialOperations(paths: CredentialPaths(), executablePath: EntryPoint.executablePath())
+    try CredentialOperations(paths: CredentialPaths())
   }
 
-  static func updateAliases(_ operations: CredentialOperations) throws {
-    do {
-      _ = try operations.syncShims(executablePath: EntryPoint.executablePath())
-    } catch {
-      throw AccountFailure(
-        "Profile updated. Fix the alias directory and run 'agents credentials cli alias sync'.",
-        status: "alias-sync-failed")
+  struct ListProfiles: ParsableCommand {
+    static let configuration = CommandConfiguration(
+      commandName: "list", abstract: "List registered CLI profiles and their availability.")
+    @Argument var provider: ProviderArgument?
+    @OptionGroup var output: AccountOutput
+
+    func run() throws {
+      let profiles = try operations().list(provider: provider?.id)
+      try CredentialReport(
+        app: nil, cli: .init(profiles: profiles.map(CredentialReport.CLIProfile.init))
+      )
+      .render(json: output.json)
+    }
+  }
+
+  struct Cooldown: ParsableCommand {
+    static let configuration = CommandConfiguration(
+      commandName: "cooldown", abstract: "Mark a CLI profile unavailable for a duration.")
+    @OptionGroup var target: ProfileArguments
+    @Option(
+      name: .customLong("for"),
+      help: ArgumentHelp("Cooldown duration, such as 30s or 1h30m.", valueName: "duration"),
+      transform: DurationParser.parse)
+    var duration: Double
+    @Option(help: "Record a short reason tag.") var reason: String?
+    @OptionGroup var output: AccountOutput
+
+    func run() throws {
+      let provider = target.provider.id
+      _ = try operations().cooldown(
+        provider: provider, profile: target.profile, duration: duration,
+        reason: reason)
+      try AccountAction("cooldown", domain: .cli, provider: provider, profile: target.profile)
+        .render(json: output.json)
     }
   }
 
@@ -42,7 +67,6 @@ struct CLIAccounts: ParsableCommand, CredentialScope {
       try withLoginOutput {
         try operations.login(provider: provider, profile: target.profile)
       }
-      try updateAliases(operations)
       try AccountAction("login", domain: .cli, provider: provider, profile: target.profile)
         .render(json: output.json)
     }

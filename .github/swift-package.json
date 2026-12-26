@@ -2,7 +2,7 @@
   "compilers": [
     {"name": "macos-26-xcode-26.6", "runner": "macos-26", "xcode": "26.6"}
   ],
-  "demo": {"product": "agents"},
+  "demo": {"product": "facet"},
   "commands": [
     {
       "name": "linux-swift-6.4.1",

@@ -16,7 +16,7 @@ struct HostPluginMutationCLITests {
     ] {
       #expect(add.contains(option))
     }
-    #expect(words(add).contains("Declared source alias in agents.yaml, or '.'"))
+    #expect(words(add).contains("Declared source alias in facet.yaml, or '.'"))
     #expect(words(add).contains("this name is also the Cursor plugin ID"))
 
     let remove = words(try fixture.success(["plugin", "remove", "--help"]).stdout)
@@ -128,7 +128,7 @@ struct HostPluginMutationCLITests {
       declarationOnly["applied"] as? Bool == false && declarationOnly["synced"] as? Bool == false)
     #expect(try results(declarationOnly).isEmpty)
     let human = try fixture.success(arguments, environment: shims(fixture)).stdout
-    #expect(human.contains("Would declare 'github' in agents.yaml."))
+    #expect(human.contains("Would declare 'github' in facet.yaml."))
     #expect(human.contains("Preview only. Remove --dry-run to apply."))
     #expect(try snapshot(fixture) == before)
   }
@@ -143,7 +143,7 @@ struct HostPluginMutationCLITests {
     let human = try fixture.success(arguments, environment: shims(fixture)).stdout
     #expect(
       human
-        == "Declared 'review' in agents.yaml. Run 'agents plugin sync --apply' to synchronize host state.\n"
+        == "Declared 'review' in facet.yaml. Run 'facet plugin sync --apply' to synchronize host state.\n"
     )
     let before = try snapshot(fixture)
     let report = try fixture.success(arguments + ["--json"], environment: shims(fixture)).json()
@@ -165,14 +165,14 @@ struct HostPluginMutationCLITests {
     let removed = try fixture.success(["plugin", "remove", "review@work"]).stdout
     #expect(
       removed
-        == "Removed declaration 'review' from agents.yaml; host plugin unchanged. Pass --disable or --uninstall when removing to also update host state.\n"
+        == "Removed declaration 'review' from facet.yaml; host plugin unchanged. Pass --disable or --uninstall when removing to also update host state.\n"
     )
   }
 
   @Test(arguments: [false, true])
   func bundleDerivesNameAndSupportsPartialUnmanage(_ json: Bool) throws {
     let fixture = try CLIFixture()
-    let bundle = fixture.home.appendingPathComponent(".agents/bundles/review")
+    let bundle = fixture.home.appendingPathComponent(".config/kagome/bundles/review")
     try write(#"{"name":"review"}"#, to: bundle.appendingPathComponent("plugin.json"))
     try write(
       #"{"name":"review"}"#, to: bundle.appendingPathComponent(".cursor-plugin/plugin.json"))
@@ -221,7 +221,7 @@ struct HostPluginMutationCLITests {
     } else {
       #expect(
         applied.stdout
-          == "Removed antigravity from declaration 'review' in agents.yaml; host plugin unchanged. Pass --disable or --uninstall when removing to also update host state.\n"
+          == "Removed antigravity from declaration 'review' in facet.yaml; host plugin unchanged. Pass --disable or --uninstall when removing to also update host state.\n"
       )
     }
     let final = try fixture.success(["plugin", "remove", "review", "--scope", "user", "--json"])
@@ -265,15 +265,15 @@ struct HostPluginMutationCLITests {
     #expect(human.stdout.contains("claude-code review (review@work) [project]: authRequired"))
     #expect(
       human.stdout.contains(
-        "Declared 'review' in agents.yaml; host synchronization failed. Retry with 'agents plugin sync --apply' or undo with 'agents plugin remove review'."
+        "Declared 'review' in facet.yaml; host synchronization failed. Retry with 'facet plugin sync --apply' or undo with 'facet plugin remove review'."
       ))
 
     let name = "-team's review"
     let user = try fixture.run(
       arguments + ["--scope", "user", "--name=\(name)"], environment: shims(fixture))
     #expect(user.status == 1)
-    #expect(user.stdout.contains("agents plugin sync --apply --scope user"))
-    #expect(user.stdout.contains(#"agents plugin remove --scope user -- '-team'\''s review'"#))
+    #expect(user.stdout.contains("facet plugin sync --apply --scope user"))
+    #expect(user.stdout.contains(#"facet plugin remove --scope user -- '-team'\''s review'"#))
     try fixture.success(["plugin", "remove", "--scope", "user", "--", name])
   }
 
@@ -331,7 +331,7 @@ struct HostPluginMutationCLITests {
     try fixture.writeManifest(
       "version: 1\ncomponents:\n  - {kind: plugin, mode: host, name: review, pluginId: review@work, agents: [claude-code], claudeScope: project}"
     )
-    let manifest = fixture.state("agents.yaml")
+    let manifest = fixture.state("facet.yaml")
     let original = try Data(contentsOf: manifest)
     let config = fixture.project.appendingPathComponent(".claude/settings.json")
     let plugins = fixture.home.appendingPathComponent(".claude/plugins")
@@ -352,7 +352,7 @@ struct HostPluginMutationCLITests {
     try JSONSerialization.data(withJSONObject: rows).write(
       to: plugins.appendingPathComponent("installed_plugins.json"))
     let edit =
-      scenario == "concurrent edit" ? "printf '\\n# Concurrent edit\\n' >> .agent/agents.yaml" : ""
+      scenario == "concurrent edit" ? "printf '\\n# Concurrent edit\\n' >> facet.yaml" : ""
     let cleanup = """
       printf '%s\\n' '{"plugins":{}}' > "$HOME/.claude/plugins/installed_plugins.json"
       printf '%s\\n' '{"unrelated":true}' > .claude/settings.json
@@ -379,7 +379,7 @@ struct HostPluginMutationCLITests {
       #expect(applied.stdout.contains("claude-code review (review@work) [project]: failed"))
       #expect(
         applied.stdout.contains(
-          "agents.yaml was not changed. Rerun the same 'agents plugin remove' command to retry."))
+          "facet.yaml was not changed. Rerun the same 'facet plugin remove' command to retry."))
       #expect(try Data(contentsOf: manifest) == original)
       #expect(try String(contentsOf: config, encoding: .utf8) == originalSettings)
       #expect(try String(contentsOf: data, encoding: .utf8) == "keep")
@@ -390,10 +390,10 @@ struct HostPluginMutationCLITests {
       #expect(
         applied.stdout.contains("claude-code review (review@work) [project]: uninstalled (current)")
       )
-      #expect(applied.stdout.contains("agents.yaml changed concurrently"))
+      #expect(applied.stdout.contains("facet.yaml changed concurrently"))
       #expect(
         applied.stdout.contains(
-          "agents.yaml was not changed. Rerun the same 'agents plugin remove' command to retry."))
+          "facet.yaml was not changed. Rerun the same 'facet plugin remove' command to retry."))
       #expect(try Data(contentsOf: manifest) == original + Data("\n# Concurrent edit\n".utf8))
       try fixture.success(args, environment: shims(fixture))
     } else {
@@ -460,7 +460,7 @@ struct HostPluginMutationCLITests {
 
   @Test func cursorUserDisablesVerifiedCopy() throws {
     let fixture = try CLIFixture()
-    let source = fixture.home.appendingPathComponent(".agents/bundle")
+    let source = fixture.home.appendingPathComponent(".config/kagome/bundle")
     let copy = fixture.home.appendingPathComponent(".cursor/plugins/local/review")
     let receipt = fixture.state("cursor-host-plugins.json", scope: "user")
     try write(
@@ -483,7 +483,7 @@ struct HostPluginMutationCLITests {
   @Test func cursorUserMissingSourceGuidanceOnlyUnmanagesUserDeclaration() throws {
     let fixture = try CLIFixture()
     let name = "review's $(pick)"
-    let source = fixture.home.appendingPathComponent(".agents/bundle")
+    let source = fixture.home.appendingPathComponent(".config/kagome/bundle")
     let copy = fixture.home.appendingPathComponent(".cursor/plugins/local/review")
     let manifest = source.appendingPathComponent(".cursor-plugin/plugin.json")
     try write(#"{"name":"review"}"#, to: manifest)
@@ -494,7 +494,7 @@ struct HostPluginMutationCLITests {
     try fixture.success([
       "plugin", "add", "review@work", "--name", name, "--agent", "cursor", "--no-sync",
     ])
-    let projectManifest = fixture.state("agents.yaml")
+    let projectManifest = fixture.state("facet.yaml")
     let projectBefore = try Data(contentsOf: projectManifest)
     let moved = fixture.root.appendingPathComponent("moved")
     try FileManager.default.moveItem(at: source, to: moved)
@@ -512,7 +512,7 @@ struct HostPluginMutationCLITests {
     #expect(diagnostic.contains("Restore the declared source"))
     #expect(diagnostic.contains("clean up ~/.cursor/plugins/local/review manually"))
     let command = try #require(diagnostic.components(separatedBy: "\n").last)
-    try #require(command == #"agents plugin remove --scope user 'review'\''s $(pick)'"#)
+    try #require(command == #"facet plugin remove --scope user 'review'\''s $(pick)'"#)
     let human = try fixture.run(uninstall)
     #expect(human.status == 1 && human.stdout.contains(command))
     #expect(try snapshot(fixture) == before)
@@ -529,7 +529,8 @@ struct HostPluginMutationCLITests {
   @Test func cursorUserUninstallRefusesUnownedCopyAndOffersQuotedUnmanage() throws {
     let fixture = try CLIFixture()
     let name = "-review's tools"
-    let source = fixture.home.appendingPathComponent(".agents/bundle/.cursor-plugin/plugin.json")
+    let source = fixture.home.appendingPathComponent(
+      ".config/kagome/bundle/.cursor-plugin/plugin.json")
     let file = fixture.home.appendingPathComponent(".cursor/plugins/local/review/unowned")
     try write(#"{"name":"review"}"#, to: source)
     try fixture.success([
@@ -537,7 +538,7 @@ struct HostPluginMutationCLITests {
       "--scope", "user", "--no-sync",
     ])
     try write("untouched", to: file)
-    let manifest = fixture.state("agents.yaml", scope: "user")
+    let manifest = fixture.state("facet.yaml", scope: "user")
     let before = try Data(contentsOf: manifest)
     let uninstall = ["plugin", "remove", "--scope", "user", "--uninstall", "--", name]
     let refused = try fixture.run(
@@ -549,7 +550,7 @@ struct HostPluginMutationCLITests {
     #expect(result["outcome"] as? String == "unsupported")
     let diagnostic = try #require(result["diagnostic"] as? String)
     #expect(diagnostic.contains("A different Cursor plugin"))
-    let command = #"agents plugin remove --scope user -- '-review'\''s tools'"#
+    let command = #"facet plugin remove --scope user -- '-review'\''s tools'"#
     #expect(diagnostic.hasSuffix("\n" + command))
     #expect(!diagnostic.contains(".cursor/plugins/local") && !diagnostic.contains("manually"))
     let human = try fixture.run(uninstall)
@@ -669,7 +670,7 @@ struct HostPluginMutationCLITests {
 extension HostPluginMutationCLITests {
   @Test func geminiUserExtensionUsesHostModeThroughout() throws {
     let fixture = try CLIFixture()
-    let source = fixture.state("tools/gemini-extension.json", scope: "user")
+    let source = fixture.home.appendingPathComponent(".config/kagome/tools/gemini-extension.json")
     let destination = fixture.home.appendingPathComponent(
       ".gemini/extensions/tools/gemini-extension.json")
     try write(#"{"name":"tools","version":"1.0.0"}"#, to: source)
@@ -717,8 +718,8 @@ extension HostPluginMutationCLITests {
       "codex",
       body: """
         test -s .cursor/settings.json
-        test -s .agent/cache/installed.json
-        test ! -e .agent/transaction.json
+        test -s .agents/.facet/installed.json
+        test ! -e .agents/.facet/transaction.json
         echo committed > "$HOME/observed"
         exit 9
         """, fixture: fixture)
@@ -783,7 +784,7 @@ extension HostPluginMutationCLITests {
         - {kind: plugin, name: docs, pluginId: docs@work, agents: [codex]}
       """)
     try shim("codex", body: "exit 9", fixture: fixture)
-    try write("invalid lock", to: fixture.state("agents.resolved"))
+    try write("invalid lock", to: fixture.state("facet.lock"))
     let result = try fixture.run(["install", "--sync-plugins"], environment: shims(fixture))
     #expect(result.status == 1)
     #expect(!result.stdout.contains("Static installation succeeded"))

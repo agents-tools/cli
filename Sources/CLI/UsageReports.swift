@@ -1,5 +1,5 @@
-import AgentsUsage
 import Foundation
+import KagomeUsage
 
 struct UsageReport: Encodable {
   let schemaVersion = 1

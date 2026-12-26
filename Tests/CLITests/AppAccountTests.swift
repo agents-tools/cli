@@ -1,6 +1,6 @@
-import AgentsCredentials
 import ArgumentParser
 import Foundation
+import KagomeCredentials
 import Synchronization
 import Testing
 
@@ -61,7 +61,7 @@ struct AppAccountTests {
     let cli: @Sendable () throws -> CredentialOperations = { operations }
     try AppAccounts.$backend.withValue(backend) {
       try CLIAccounts.$operations.withValue(cli) {
-        var unconfirmed = try Agents.parseAsRoot(["credentials", "app", "remove", "agy", "work"])
+        var unconfirmed = try Facet.parseAsRoot(["credentials", "app", "remove", "agy", "work"])
         #expect(throws: AccountFailure.self) { try unconfirmed.run() }
         #expect(app.calls.withLock { $0.isEmpty })
         #expect(try Data(contentsOf: state) == before)
@@ -71,7 +71,7 @@ struct AppAccountTests {
           ["restore", "agy", "--reload"],
           ["remove", "agy", "work", "--yes"],
         ] {
-          var command = try Agents.parseAsRoot(["credentials", "app"] + args)
+          var command = try Facet.parseAsRoot(["credentials", "app"] + args)
           try command.run()
         }
         #expect(app.calls.withLock { $0 } == ["save", "use", "rollback", "restore", "remove"])
@@ -95,7 +95,7 @@ struct AppAccountTests {
     let cli: @Sendable () throws -> CredentialOperations = { operations }
     try AppAccounts.$backend.withValue(backend) {
       try CLIAccounts.$operations.withValue(cli) {
-        var doctor = try Agents.parseAsRoot(["credentials", "doctor", "agy"])
+        var doctor = try Facet.parseAsRoot(["credentials", "doctor", "agy"])
         #expect(throws: ExitCode.failure) { try doctor.run() }
         #expect(!FileManager.default.fileExists(atPath: fixture.credentials.path))
         try fixture.provider("agy", script: providerAuthenticationScript(.agy))
@@ -106,7 +106,7 @@ struct AppAccountTests {
           let arguments =
             ["credentials", "status", "agy"] + (domain.map { ["--domain", $0] } ?? [])
           let command = try #require(
-            try Agents.parseAsRoot(arguments) as? CredentialsCommand.Status)
+            try Facet.parseAsRoot(arguments) as? CredentialsCommand.Status)
           let report = try command.report()
           #expect(report.app?.profiles.map(\.profile) == (domain == "cli" ? nil : ["work"]))
           #expect(report.cli?.profiles.map(\.profile) == (domain == "app" ? nil : ["work"]))

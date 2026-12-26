@@ -10,28 +10,23 @@ README session's fixture, commands, or expectations. The generated
 
 [CI](../../.github/workflows/ci.yml) calls the shared Swift package workflow
 with [package configuration](../../.github/swift-package.json). Its `demo`
-option selects the `agents` product and uses the default script path,
+option selects the `facet` product and uses the default script path,
 `.github/assets/terminal/script.yml`.
 
-The `demo` job builds the release executable and re-records the script in its
-isolated environment. It compares the fresh recording with the committed
-`recording.json` and fails on drift, uploading the regenerated `recording.json`
-for review. Download the recording, review the output changes, and place the
-accepted recording beside the script before rendering the terminal SVGs locally.
-Required checks are exactly `policy / policy` and `validate / result`; the latter
-includes the recording check.
+The `demo` job builds the release executable and prepares the script and
+recording inputs. Required checks are `policy / policy` and `validate / result`.
 
 ## Local rendering and checks
 
-Use the local `github-readme-design` renderer reference
-for local recording, rendering, and check commands. Run them from a task
+Record the script with the built `facet` executable, then render and check
+the recording, light and dark SVGs, and social preview. Run from a task
 worktree and keep temporary inputs under ignored `.build/`.
 
 Render and check terminal SVGs and the
 [social preview](../../.github/assets/social-preview/social-preview.png) locally
-against [agents-tools/.github](https://github.com/agents-tools/.github)'s
+against [kagome-sh/.github](https://github.com/kagome-sh/.github)'s
 `DESIGN.md`, `.github/design/fonts`, and `profile/catalog.json`. The catalog
-entry is `cli`; its light-page icon is this checkout's
+entry is `facet`; its light-page icon is this checkout's
 `.github/assets/logo/logo.png`. Terminal SVGs outline text in Google Sans Code.
 
 Review both terminal appearances and the social preview. Commit accepted

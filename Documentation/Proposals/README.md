@@ -1,7 +1,7 @@
 # Proposals
 
 This directory holds design-in-progress documents and unresolved alternatives
-for `agents-tools/cli`.
+for `kagome-sh/facet`.
 
 ## Placement
 

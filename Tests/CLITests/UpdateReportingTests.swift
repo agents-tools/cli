@@ -1,6 +1,6 @@
-import AgentsCore
-import AgentsUpdates
 import Foundation
+import KagomeCore
+import KagomeUpdates
 import Testing
 
 @testable import CLI
@@ -123,7 +123,7 @@ struct UpdateReportingTests {
     try fixture.success([
       "skill", "add", fixture.source.path, "pdf", "--mode", "edit", "--agent", "codex",
     ])
-    try FileManager.default.removeItem(at: fixture.state("agents.resolved"))
+    try FileManager.default.removeItem(at: fixture.state("facet.lock"))
     let report = try fixture.success(command + ["--json"]).json()
     let skill = try #require((report["skills"] as? [[String: Any]])?.first)
     #expect(skill["lockMissing"] as? Bool == true)
@@ -140,7 +140,7 @@ struct UpdateReportingTests {
     let failed = try fixture.run(command + ["--apply"])
     #expect(failed.status == 1 && failed.stdout.isEmpty)
     #expect(failed.stderr.contains("unmanaged content"))
-    #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.resolved").path))
+    #expect(!FileManager.default.fileExists(atPath: fixture.state("facet.lock").path))
   }
 
   @Test(arguments: [["skill", "update"], ["update"]], ["link", "copy", "edit"])
@@ -186,7 +186,8 @@ struct UpdateReportingTests {
     #expect(read.status == 1 && read.stdout.isEmpty)
     let applied = try fixture.run(["update", "--apply"])
     #expect(applied.status == 0)
-    #expect(applied.stderr == "Recovered interrupted transaction at .agent; retrying once.\n")
+    #expect(
+      applied.stderr == "Recovered interrupted transaction at .agents/.facet; retrying once.\n")
     #expect(
       applied.stdout == String(preview.dropLast(notice.count))
         + "Updated pdf for claude-code, codex: \(before) -> \(after).\nUpdated AGENTS.md.\n")
@@ -214,7 +215,7 @@ struct UpdateReportingTests {
               append: prompt-custom.md
       """)
     try fixture.success(["update", "--apply"])
-    let locked = try Data(contentsOf: fixture.state("agents.resolved"))
+    let locked = try Data(contentsOf: fixture.state("facet.lock"))
     try Data("Unrelated source content\n".utf8).write(
       to: fixture.source.appendingPathComponent("README.md"))
     try fixture.commit()
@@ -228,7 +229,7 @@ struct UpdateReportingTests {
       try fixture.success(["update"]).stdout
         == "Preview only. Run again with --apply to write these changes.\n")
     try fixture.success(["update", "--apply"])
-    #expect(try Data(contentsOf: fixture.state("agents.resolved")) != locked)
+    #expect(try Data(contentsOf: fixture.state("facet.lock")) != locked)
     #expect(try fixture.success(["update"]).stdout == "No changes.\n")
   }
 
@@ -259,7 +260,7 @@ struct UpdateReportingTests {
     try fixture.commit()
     try fixture.success(["skill", "add", fixture.source.path, "pdf"])
     try fixture.success(["instruction", "add", fixture.source.path])
-    let lock = try Data(contentsOf: fixture.state("agents.resolved"))
+    let lock = try Data(contentsOf: fixture.state("facet.lock"))
     let target = fixture.project.appendingPathComponent("AGENTS.md")
     try fixture.skill("pdf", body: "New skill")
     try fixture.instruction(body: "New instruction")
@@ -284,7 +285,7 @@ struct UpdateReportingTests {
         Terminal.failureRemedy(error, command: Update())
           == Terminal.failureRemedy(error.underlyingError, command: Update()))
     }
-    #expect(try Data(contentsOf: fixture.state("agents.resolved")) == lock)
+    #expect(try Data(contentsOf: fixture.state("facet.lock")) == lock)
     #expect(try String(contentsOf: target, encoding: .utf8) == "Concurrent edit\n")
     #expect(
       try String(
@@ -296,15 +297,15 @@ struct UpdateReportingTests {
   @Test(arguments: [
     (
       UpdateApplyDisposition.unchanged, "Update failed; no update was applied.",
-      "Check the scope's agents.yaml, agents.resolved, and recovery journal."
+      "Check the scope's facet.yaml, facet.lock, and recovery journal."
     ),
     (
       .committed, "Update committed, but a later step failed.",
-      "Run 'agents doctor' in the same scope to inspect the committed update before retrying."
+      "Run 'facet doctor' in the same scope to inspect the committed update before retrying."
     ),
     (
       .recoveryRequired, "Update failed; recovery is required.",
-      "Run 'agents update --apply' in the same scope to recover and prepare a fresh update."
+      "Run 'facet update --apply' in the same scope to recover and prepare a fresh update."
     ),
   ])
   func applyFailureOutput(disposition: UpdateApplyDisposition, outcome: String, remedy: String) {

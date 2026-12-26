@@ -1,6 +1,6 @@
-import AgentsCore
 import ArgumentParser
 import Foundation
+import KagomeCore
 
 struct CacheCommand: ParsableCommand {
   static let configuration = CommandConfiguration(

@@ -1,29 +1,34 @@
 # CLI Reference
 
-See [Commands](Commands.md) or `agents <cmd> --help` for syntax and defaults.
+See [Commands](Commands.md) or `facet <cmd> --help` for syntax and defaults.
 Groups show help unless they have a default subcommand, whose options they accept.
-The root reports `agents X.Y.Z` for `--version`. See [JSON schemas](JSONSchemas.md) for machine output.
+The root reports `facet X.Y.Z` for `--version`. See [JSON schemas](JSONSchemas.md) for machine output.
 
 ## Execution and state
 
 Project scope starts in the current directory without searching ancestors. User scope (`--scope user`) uses HOME.
 `--path` selects a source search directory. Explicit project roots for inspection must exist.
 
-| Scope | Declaration | Lock | Cache |
+| Scope | Declaration and lock | Policy and catalogs | Deployment state |
 | --- | --- | --- | --- |
-| Project | `.agent/agents.yaml` | `.agent/agents.resolved` | `.agent/cache/` |
-| User | `~/.agents/agents.yaml` | `~/.agents/agents.resolved` | `~/.agents/cache/` |
+| Project | `facet.yaml`, `facet.lock` | `.agents/policy.yaml`, `.agents/marketplaces.yaml` | `.agents/.facet/` |
+| User | `~/.config/kagome/facet.yaml`, `~/.config/kagome/facet.lock` | `~/.config/kagome/policy.yaml`, `~/.config/kagome/marketplaces.yaml` | `~/.local/state/kagome/` |
 
-Commit the project declaration and lock. Ignore `.agent/cache/`, `.agent/.agents.lock` and `.agent/agents.local.yaml`.
-Each worktree's `cache/installed.json` tracks applied deployments, shared regions and preserved orphans.
+Commit the project declaration and lock. Ignore `.agents/.facet/` and `facet.local.yaml`.
+Each worktree's `.agents/.facet/installed.json` tracks applied deployments, shared regions and preserved orphans.
 After changing branches, worktrees or locks, preview installation, restore and run doctor.
-Host directory overrides leave user state under HOME. Empty scopes allow inspection.
-A lock or watch state without its declaration is an error.
+Empty scopes allow inspection. A lock without its declaration is an error.
+
+User source credential bindings live in `remotes.yaml` alongside the user declaration.
+Kagome resolves the user config, data, state and cache roots using the corresponding
+`KAGOME_*_HOME` override, the `kagome` subdirectory of the corresponding `XDG_*_HOME`,
+or the defaults under `~/.config`, `~/.local/share`, `~/.local/state` and `~/.cache`.
+The corresponding suffixes are `CONFIG_HOME`, `DATA_HOME`, `STATE_HOME` and `CACHE_HOME`.
 
 - Updates, component imports, plugin sync and package graph changes preview first. A separate `--apply` prepares again.
   Update and component import JSON are preview-only. A preview grants no ownership.
 - `install` restores immediately. Its `--dry-run` shows restorations and cleanup without taking a writer lock or running actions.
-  Plugin edits and manifest migration also write by default and support dry runs.
+  Plugin edits also write by default and support dry runs.
 - Reads and previews preserve journals, declarations, locks and installations. Pending recovery fails install previews.
   Mutations finish recovery first, announce it on stderr and retry the entire operation once with a fresh report.
   A second recovery or another failure stops execution. Run install in the affected scope to recover.
@@ -34,7 +39,7 @@ A lock or watch state without its declaration is an error.
 
 ### Personal declarations
 
-In Git, the effective plan combines repository declarations, matching [user profiles](https://github.com/agents-tools/agents-core/blob/master/Documentation/Reference/Manifest.md#personal-declarations)
+In Git, the effective plan combines repository declarations, matching [user profiles](https://github.com/kagome-sh/core/blob/master/Documentation/Reference/Manifest.md#personal-declarations)
 and the primary checkout's local overlay, even without a repository manifest.
 `explain` shows both roots, manifest presence, overlay status, profile matches, ownership and provenance.
 Any matching clause qualifies a profile. Predicates within a clause must all match and a matching `not` excludes it.
@@ -53,15 +58,12 @@ The declaration survives deployment failure. Repository declaration and lock sta
 `manifest` and `manifest inspect` read existing YAML under a shared lock. They summarize sources and counts
 without fetching, resolving symbolic groups or conditions, accessing secrets, inspecting native files or launching programs.
 The [manifest dump](ManifestDump.md) passes through byte-for-byte. Core accepts the complete
-[format](https://github.com/agents-tools/agents-core/blob/master/Documentation/Reference/Manifest.md) for inspection
+[format](https://github.com/kagome-sh/core/blob/master/Documentation/Reference/Manifest.md) for inspection
 and diagnoses unsupported deployment constructs separately. Missing files, invalid input and pending recovery
 exit 1 with empty stdout. YAML diagnostics give path, line, UTF-8 byte column, severity, stable code and related locations.
 
 Edits preserve unrelated bytes and comments. Semantic no-ops preserve authored formatting and unchanged updates preserve lock bytes.
-Core formats changed locks. Migration validates and atomically marks host registrations and supported user extensions
-as `host` and bundle expansion as `components`, preserving quoting and groups. Preview counts affected declarations.
-A standalone Claude bundle requires a verified `.claude-plugin/marketplace.json` match or explicit component expansion.
-Failure preserves the manifest and ownership. Repeating migration makes no further change.
+Core formats changed locks.
 
 ## Lifecycle actions
 
@@ -98,7 +100,7 @@ Git defaults to the latest version tag, falling back to the default branch. Sele
 Typed suffixes start only at recognized labels, preserving SSH addresses. Use at most one of
 `@branch:`, `@ref:` (branch, tag or commit), `@revision:`, `@exact:`, `@from:` or `@minor:`,
 plus one `@path:` and, for skill add or source listing, one `@skill:`. Encode embedded `@` as `%40`.
-Selectors and explicit options must agree and override hosted tree URL fields. Instruction and watch add also accept requirement and path selectors.
+Selectors and explicit options must agree and override hosted tree URL fields. Instruction add also accept requirement and path selectors.
 
 Skills accept local paths, Git URLs, shorthands, aliases and well-known HTTP sources.
 Source listings ignore recipients. Identify skills by source ID and name because cache paths can change.
@@ -126,12 +128,12 @@ User installs use private `skills-<agent>` lock entries and leave `~/.agents/ski
 
 Git roots, URLs, shorthands and aliases supply committed Markdown recursively under `instructions/` or `.agents/instructions/`
 within the search root. Names are relative to the container without `.md`. Local paths must be Git roots.
-Source `.` reads working-tree `.agent/instructions/` by bare name and locks by hash.
+Source `.` reads working-tree `.agents/instructions/` by bare name and locks by hash.
 Initialization creates a new file there. Front matter requires a description and optionally `paths` globs (`*`, `**`, `?`).
 The first heading may have any level. Subsequent headings must be deeper.
 
 Add appends in argument order, selecting a sole section or listing choices without mutation when names are absent.
-Legacy add sets list recipients. Section `condition.agents` can narrow component recipients, including individual Antigravity assignments.
+Instruction add sets list recipients. Section `condition.agents` can narrow component recipients, including individual Antigravity assignments.
 Update previews replacement recipients and saves on apply. Remove deletes named sections from files and prompts
 and sets recipients for the remaining list. Qualify ambiguous names as `source-alias:name`.
 Reads use recorded recipients. Lists distinguish available headings and descriptions from locked sections, targets and prompts.
@@ -191,29 +193,14 @@ A missing repository lock means prior membership is unknown and cannot authorize
   Both pins disappear for unpinned skills. Membership alone can change an item.
 - Changed skills show all previous and prospective recipients sorted by ID, including unchanged membership,
   physical paths and mode transitions even for shared paths or missing files. Identical diffs collapse.
-  Divergent copies identify recipients. Cache link moves disappear, live links, internal symlinks and mode changes remain visible.
+  Divergent copies identify recipients. Diffs omit managed deployment link moves and show live links, internal symlinks and mode changes.
   Successful completions group added, retained and removed recipients separately per skill and omit unchanged skills.
 - Instruction diffs name the physical target and recipients. Sorted recipient changes appear even with identical bytes.
   Completions distinguish created, updated and removed files. Native changes show symbolic values, binding needs and permission changes.
-- Update and watch use three-context-line unified diffs with `a/` and `b/` paths, `/dev/null` for missing sides and missing-newline markers.
+- Update uses three-context-line unified diffs with `a/` and `b/` paths, `/dev/null` for missing sides and missing-newline markers.
   Empty file additions and removals, binary differences, link targets and directory changes get summaries.
   Skill paths start with the skill name. Modes `644` and `755` indicate absence or presence of any execute bit.
   Mode-only changes count as changes.
-
-## Watch
-
-Subscriptions live in `agents.yaml` and baselines in adjacent `agents.watch`. Adding or re-adding acknowledges current content
-without installation. Aliases, locations and source IDs select subscriptions. Local sources require Git.
-Git follows the declared or default branch regardless of version or revision constraints. Well-known sources follow the index.
-Seen can acknowledge an older Git commit by resolved ID. Index sources reject revisions.
-Removal drops the subscription and baseline and preserves installations, locks and component declarations.
-
-Status and diff may fetch but leave working trees and scope state untouched. Scheduling belongs to callers.
-Git counts commits reachable from head excluding those reachable from the seen revision and ignores uncommitted changes.
-Index counts changed artifacts. Digest changes may have zero file differences. Only changed items show file counts.
-Instruction and artifact suffixes distinguish them from skills. Filter by kind to disambiguate names.
-Empty status prints `No watched sources.` and empty diff prints `up to date`.
-Confirmations use normalized IDs and abbreviate Git revisions to seven characters.
 
 ## Components and import
 
@@ -232,7 +219,7 @@ Import inspects only the chosen producer document within its root, using profile
 It reports conversion and claims without granting ownership, deploying or reading binding values.
 Apply rereads inputs, captures scope and merges canonical intent transactionally. Blocking diagnostics,
 unresolved bindings, alias conflicts and stale inputs prevent writes. Advisory metadata findings allow application.
-Patch export records producer, base, paths, exact edits and skip reasons. Identical patches are reusable.
+`facet component export-patch` records the producer, base, paths, exact edits and skip reasons. Identical patches are reusable.
 Conflicting files survive and produce a failing partial export.
 
 ## Host plugins
@@ -305,7 +292,7 @@ Apply rechecks and commits the graph and deployments together. Install can offer
 Package lock resolves declared roots. Lock-only changes save pending frozen resources without touching deployments.
 Supply bindings at deployment, never at lock-only preparation. Top-level restore skips catalog discovery.
 
-`AGENTS_CACHE_DIR` selects shared downloads. Git, HTTP, deployed and digest-indexed public bundle stores are measured separately.
+`KAGOME_CACHE_HOME` overrides the shared cache root. Git, HTTP, deployed and digest-indexed public bundle stores are measured separately.
 Clean selects disposable downloads. Prune targets aged Git revisions and bundles plus pending disposals. Zero days selects all eligible entries.
 Apply rechecks inventory. Changed or busy entries can survive. Partial failure retains removals and reports actual reclaimed bytes.
 Frozen deployment and recovery content stays with its scope.
@@ -332,43 +319,37 @@ Profiles for agy, claude and codex use 1–64 lowercase ASCII letters, digits or
 `auto`, `default`, `all` and `help` are reserved. Status and doctor inspect locally without launching providers or recovering.
 App status distinguishes observed and last applied profiles and pending switches.
 Claude Desktop login stays unverified. Linux combined status marks apps unsupported and explicit app queries fail.
-Doctor checks authentication, storage, shared configuration, leases, aliases and macOS app metadata.
+Doctor checks authentication, storage, shared configuration, leases and macOS app metadata.
 The CLI authentication check warns with the session count during shared use or a lock notice during login or removal.
 An uninitialized CLI root is an error.
 
 ### CLI profiles
 
-CLI storage defaults to `$HOME/.agents/credentials/cli` (OS home if HOME is empty or absent).
-An absolute `AGENTS_CREDENTIALS_DIR` must stay physically disjoint from app storage.
-It holds `profiles/<provider>/<profile>/`, `leases/`, `bin/`, `state.json`, `.cli.lock` and `usage-snapshots.json`.
+CLI storage defaults to `~/.local/share/kagome/credentials/cli` under the resolved data root.
+An absolute `KAGOME_CREDENTIALS_DIR` selects a separate root.
+It holds `profiles/<provider>/<profile>/`, `leases/`, `state.json`, `.cli.lock` and `usage-snapshots.json`.
 Private directories use 0700 and state files 0600. Both domains keep credentials and quota outside project state.
 
-Interactive login registers after native authentication is written. JSON redirects provider stdout to stderr.
-Login and `remove --yes` require an exclusive profile lease and fail while the profile is in use.
-Login and confirmed CLI removal reconcile aliases. `alias-sync-failed` leaves the profile change committed. Retry alias sync.
-Removal deletes the account before its registration. It unlinks symlinks without traversing targets, preserving shared files
-and saved app logins. Both domains require explicit removal confirmation.
+`facet credentials cli login <provider> <profile>` registers a profile after native authentication is written.
+With `--json`, provider stdout goes to stderr. Login and `remove --yes` (also available as `logout --yes`)
+require an exclusive profile lease. Removal deletes the account before its registration and preserves shared files.
 
-Live execution requires a registered profile and holds a shared lease. Multiple launches and eligible quota refreshes
-can share a profile. An exclusive lease blocks new launches and refreshes.
-Everything after `--` belongs to the child. Other inherited variables can reach children.
-Run only trusted commands. Preview leaves last use unchanged. Live execution passes through child streams including ACP.
-Aliases and human execution announce selection on stderr. JSON suppresses the notice and formats launch errors only.
+`facet credentials cli list [<provider>]` shows registered CLI profiles. Use
+`facet credentials cli cooldown <provider> <profile> --for <duration>` to mark a profile unavailable
+until the cooldown expires. An optional `--reason` records a reason tag.
+Use [kago](https://github.com/kagome-sh/kago) to run agents with registered profiles.
 
-Human status shows `unavailable` for an unready account, `locked (mutating)` for a ready account with an exclusive lease,
-`active (N)` for shared use and `available` when ready and idle. In JSON, `leaseMode` is `idle`, `shared` or `exclusive`.
-`activeSessionCount` is the number of shared sessions observed at read time. `available` indicates readiness for concurrent execution.
-`activeLease` indicates a lease that blocks login and removal. Both can be true during shared use.
-
-Bash and zsh initialization add the alias directory to PATH once when HOME or the override is nonempty.
-Sync creates `<provider>-<profile>` links, removes stale managed links and preserves foreign entries.
-Resolve previews without launching. Bare provider commands retain native login.
+Human status shows `unavailable` for an unready account, `locked (mutating)` for a ready account with
+an exclusive lease, `cooldown (Ns)` for a cooldown, `active (N)` for shared use and `available` when
+ready and idle. In JSON, `leaseMode` is `idle`, `shared` or `exclusive`.
+`activeSessionCount` is the observed number of shared sessions. `available` accounts for
+readiness, exclusive leases and active cooldowns.
+`activeLease` indicates a lease that blocks login and removal.
 
 #### Shared global profile configuration
 
-Login and live launches can link eligible entries from the caller's canonical home. Authentication and session data
-stay in the profile. Nested launches from an isolated home validate existing links against the recorded source home
-without reconciling them.
+Login can link eligible entries from the caller's canonical home. Authentication and session data
+stay in the profile.
 
 | Provider | Shared entries | Profile-local entries |
 | --- | --- | --- |
@@ -376,26 +357,20 @@ without reconciling them.
 | Claude Code | Eligible `settings.json` and `settings.local.json`, plus `CLAUDE.md`, `skills`, `plugins`, `agents`, `commands`, `hooks` and `rules` under `~/.claude/` | `.claude.json` (including user-scoped MCP stored there), `.credentials.json` and `projects/` under `$CLAUDE_CONFIG_DIR`, plus the profile's macOS Keychain slot |
 | Antigravity | `~/.gemini/config`, `~/.agents/skills`, `~/.gitconfig`, `~/.gitignore_global` and `~/.ssh` | `.gemini/antigravity-cli/` (including `antigravity-oauth-token`, `conversations/`, `conversation_summaries.db` and `brain/`), `Library/` and `.config/` in the profile home |
 
-Direct `codex` launches set private `CODEX_HOME` and enforce `cli_auth_credentials_store="file"`,
-`sqlite_home="<profile>/.codex"` and `log_dir="<profile>/.codex/log"` over user overrides, including on subcommands.
-A wrapper with a different executable name inherits `CODEX_HOME` without these flags.
-Antigravity sets `HOME=<account>` and `GEMINI_HOME=<account>/.gemini` and puts the skills link in a private `.agents/` directory.
 Sharing `.ssh` exposes the caller's SSH keys, configuration and trust state to the provider.
 
 Claude settings must be readable JSON objects. Settings with `apiKeyHelper` are skipped. The excluded `env` keys are
 `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK`,
 `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_FOUNDRY_API_KEY`, `AWS_BEARER_TOKEN_BEDROCK`,
 `ANTHROPIC_PROFILE`, `ANTHROPIC_FEDERATION_RULE_ID` and `ANTHROPIC_ORGANIZATION_ID`.
-Launch rechecks settings and removes links that become ineligible before starting. If the profile is in use, launch fails
-until it is idle. Shared edits can reach running sessions. A shared `statusLine` selects its profile using `CLAUDE_CONFIG_DIR`.
+Shared edits can reach running sessions. A shared `statusLine` selects its profile using `CLAUDE_CONFIG_DIR`.
 
 The effective user must own each source. Source and resolved target parents must be outside both credential roots and
 the destination profile. Shared directories must also be physically disjoint from those boundaries.
 Group-writable external sources are eligible. World-writable sources are skipped, and `.ssh` and protected profile paths prohibit group writes.
 Reconciliation can replace empty directories with links and preserves local files and nonempty directories.
 Doctor reports `ok` for healthy shared configuration and warns about shadowing and skipped sources.
-Move a shadowing entry aside while idle to share it on the next launch. Unexpected symlinks yield an error and block live admission.
-Doctor and `exec --dry-run` leave files and links untouched.
+Move a shadowing entry aside while idle to share it on the next login. Doctor leaves files and links untouched.
 
 ### App logins on macOS
 
@@ -404,7 +379,7 @@ Keychain snapshots require force to overwrite. Use only non-secret masked hints.
 A pending switch requires rollback, which can also undo the last switch. Restore returns to the original login.
 Reload can quit and reopen the desktop app. `applied-relaunch-failed` means reopen it after a successful switch.
 Deleting a snapshot preserves active login and CLI profiles. App state, `.app.lock` and usage snapshots live under
-`.agents/credentials/app` in the canonical OS home regardless of HOME, XDG or CLI overrides.
+`~/.local/share/kagome/credentials/app` in the canonical OS home regardless of HOME, XDG or CLI overrides.
 
 ## Usage
 
@@ -420,7 +395,10 @@ New eligible registrations after selection appear as `notAttempted`. Refresh err
 
 ## Doctor and source policies
 
-Workspace doctor checks all managed kinds per project root or HOME for user scope. Explicit roots exclude user scope.
+Workspace doctor prints the complete resolved Kagome path table once, then checks managed components
+for each project root or for user scope. Each path reports `default`, `xdg` or `override` as its source.
+The version 1 JSON report carries the same entries in `paths`, with `name`, `path` and `source`.
+Explicit project roots exclude user scope.
 It never fetches, creates locks, writes caches or replays recovery. Agent filtering limits skill installations and governance.
 Source checks and physical instruction diagnostics remain scope-wide. Checks cover uncommitted sources, duplicate sections across scopes,
 links, Claude forwarding and shadowing, ancestors, Codex overrides and size limits, plugin drift and enabled plugin skill collisions.
@@ -437,9 +415,9 @@ and governance remain advisory. User doctor flags directories and symlinks under
 Listing budgets deduplicate private and shared skill names and descriptions and estimate UTF-8 bytes.
 The threshold is 8,000 bytes. Claude accepts a nonnegative `SLASH_COMMAND_TOOL_CHAR_BUDGET` override.
 
-`AGENTS_USER_ORGANIZATION_POLICY` and `AGENTS_PROJECT_ORGANIZATION_POLICY` select absolute files, HTTPS URLs or `github:OWNER/REPO`.
+`KAGOME_USER_ORGANIZATION_POLICY` and `KAGOME_PROJECT_ORGANIZATION_POLICY` select absolute files, HTTPS URLs or `github:OWNER/REPO`.
 Status identifies documents and digests. Blocking findings fail and advisories remain visible in CI.
-Locked sources must satisfy every applicable layer including `AGENTS_ORGANIZATION_SOURCE_POLICY` and scope-local `source-policy.yaml`.
+Locked sources must satisfy every applicable layer including `KAGOME_ORGANIZATION_SOURCE_POLICY` and scope-local `policy.yaml`.
 Policy set previews before saving. Violations and unreadable policies fail. CI can require an organization policy or source allowlist.
 
 Source credential inspection uses installation selection and trusted runtime registrations, mirrors and bindings.
@@ -466,7 +444,7 @@ Edit native settings and links manually. Keep managed sources in sync.
 ## Output and exit status
 
 Success exits 0, including warnings from doctor. Operation failures and negative doctor or plugin reports exit 1.
-Invalid usage exits 64. Live credential execution and aliases return child status or `128 + signal`. See [audit](#content-audit) for scan codes.
+Invalid usage exits 64. See [audit](#content-audit) for scan codes.
 
 Human output uses project-relative paths within projects, then HOME abbreviation, otherwise absolute paths.
 Diagnostics and recovery notices use stderr. Errors start with `Error: ` and indent continuation lines and the final remedy two spaces.
@@ -488,5 +466,4 @@ Target byte changes, recipient changes and drift relative to the prior lock are 
 
 JSON preserves full revisions, hashes and absolute filesystem paths. Section paths are source-relative and append paths scope-relative.
 Target keys use project-relative paths or HOME abbreviation for user targets under HOME, otherwise absolute paths.
-Watch item paths use the source search root and file paths use the item root. Only diff includes watch snapshots.
 Standard base64 preserves file bytes. Missing sides mean absent entries, distinct from empty files and directories.

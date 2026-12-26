@@ -1,6 +1,6 @@
-import AgentsCredentials
 import ArgumentParser
 import Foundation
+import KagomeCredentials
 
 struct ProviderArgument: ExpressibleByArgument {
   let id: ProviderID
@@ -74,7 +74,7 @@ struct CredentialsCommand: ParsableCommand {
   struct Doctor: ParsableCommand {
     static let configuration = CommandConfiguration(
       commandName: "doctor",
-      abstract: "Check credential storage, provider authentication and aliases read-only.")
+      abstract: "Check credential storage, and provider authentication read-only.")
     @Argument var provider: ProviderArgument?
     @OptionGroup var output: AccountOutput
 
@@ -103,8 +103,9 @@ struct RemoveProfile<Scope: CredentialScope>: ParsableCommand {
     CommandConfiguration(
       commandName: "remove",
       abstract: Scope.domain == .app
-        ? "Delete only the saved app snapshot. CLI profiles are preserved."
-        : "Delete only the CLI profile. Saved app snapshots are preserved.")
+        ? "Delete the saved app snapshot."
+        : "Delete the CLI profile. Also available as logout.",
+      aliases: Scope.domain == .cli ? ["logout"] : [])
   }
   @OptionGroup var target: ProfileArguments
   @Flag(help: "Confirm permanent removal.") var yes = false
@@ -116,9 +117,7 @@ struct RemoveProfile<Scope: CredentialScope>: ParsableCommand {
     if Scope.domain == .app {
       try AppAccounts.backend().remove(id, profile: target.profile)
     } else {
-      let operations = try CLIAccounts.operations()
-      try operations.remove(provider: id, profile: target.profile)
-      try CLIAccounts.updateAliases(operations)
+      try CLIAccounts.operations().remove(provider: id, profile: target.profile)
     }
     try AccountAction("remove", domain: Scope.domain, provider: id, profile: target.profile)
       .render(json: output.json)

@@ -5,35 +5,35 @@
 Brackets mark optional parameters. An ellipsis indicates repetition.
 See [CLI behavior](CLI.md) for scope, side effects and exit status.
 
-## `agents`
+## `facet`
 
 Manage agent components from declared sources.
 
 ```text
 Examples:
-  agents skill add github.com/owner/skills pdf-forms
-  agents skill list
-  agents instruction add <source> canonical-artifacts
-  agents instruction render chatgpt <prompt> | pbcopy
-  agents install
-  agents update               Preview what re-resolving would change
-  agents update --apply       Write the updates and the new lock
+  facet skill add github.com/owner/skills pdf-forms
+  facet skill list
+  facet instruction add <source> canonical-artifacts
+  facet instruction render chatgpt <prompt> | pbcopy
+  facet install
+  facet update               Preview what re-resolving would change
+  facet update --apply       Write the updates and the new lock
 ```
 
-**Subcommands** [`install`](#agents-install), [`update`](#agents-update), [`watch`](#agents-watch), [`explain`](#agents-explain), [`doctor`](#agents-doctor), [`audit`](#agents-audit), [`manifest`](#agents-manifest), [`lifecycle`](#agents-lifecycle), [`skill`](#agents-skill), [`instruction`](#agents-instruction), [`mcp`](#agents-mcp), [`plugin`](#agents-plugin), [`component`](#agents-component), [`package`](#agents-package), [`cache`](#agents-cache), [`policy`](#agents-policy), [`credentials`](#agents-credentials), [`usage`](#agents-usage), [`help`](#agents-help)
+**Subcommands** [`install`](#facet-install), [`update`](#facet-update), [`explain`](#facet-explain), [`doctor`](#facet-doctor), [`audit`](#facet-audit), [`manifest`](#facet-manifest), [`lifecycle`](#facet-lifecycle), [`skill`](#facet-skill), [`instruction`](#facet-instruction), [`mcp`](#facet-mcp), [`plugin`](#facet-plugin), [`component`](#facet-component), [`package`](#facet-package), [`cache`](#facet-cache), [`policy`](#facet-policy), [`credentials`](#facet-credentials), [`usage`](#facet-usage), [`help`](#facet-help)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[--version]` | flag | — | Show the version. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents install`
+## `facet install`
 
 Restore locked components and apply personal project declarations.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--binding <binding> …]` | option | — | Supply a runtime binding from NAME=ENV_VAR. Repeat for several; values are read only when applying or testing. |
 | `[--pure]` | flag | — | Ignore project overlays and conditional profiles. |
 | `[--offline]` | flag | — | Restore from local sources and cached downloads only. |
@@ -42,13 +42,13 @@ Restore locked components and apply personal project declarations.
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents update`
+## `facet update`
 
 Preview or apply updates to all declared components.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--apply]` | flag | — | Show differences, then replace installations and update the lock. |
 | `[--json]` | flag | — | Print the versioned JSON preview; cannot be used with --apply. |
 | `[--binding <binding> …]` | option | — | Supply a runtime binding from NAME=ENV_VAR. Repeat for several; values are read only when applying or testing. |
@@ -56,78 +56,7 @@ Preview or apply updates to all declared components.
 | `[--changing-access]` | flag | — | Allow Core's reported owner-only permission change for private materialization. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents watch`
-
-Subscribe to sources and inspect upstream changes.
-
-**Subcommands** [`add`](#agents-watch-add), [`status` (default)](#agents-watch-status), [`diff`](#agents-watch-diff), [`seen`](#agents-watch-seen), [`remove`](#agents-watch-remove)
-
-| Parameter | Kind | Default | Description |
-| --- | --- | --- | --- |
-| `[-h, --help]` | flag | — | Show help information. |
-
-## `agents watch add`
-
-Subscribe to a source without installing its content.
-
-| Parameter | Kind | Default | Description |
-| --- | --- | --- | --- |
-| `<source>` | positional | — | Declared source alias, source ID, Git URL, local directory, or well-known URL, optionally followed by selectors such as @branch:main. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
-| `[--path <path>]` | option | — | Search this subdirectory of the source. |
-| `[--branch <branch>]` | option | — | Follow a Git branch. |
-| `[--revision <revision>]` | option | — | Pin a Git revision. |
-| `[--exact <exact>]` | option | — | Require an exact semantic version. |
-| `[--from <from>]` | option | — | Require versions from this version up to the next major. |
-| `[--up-to-next-minor-from <up-to-next-minor-from>]` | option | — | Require versions from this version up to the next minor. |
-| `[--to <to>]` | option | — | With --from, set an exclusive upper version bound. |
-| `[-h, --help]` | flag | — | Show help information. |
-
-## `agents watch status`
-
-Show changes since each source was last marked seen.
-
-| Parameter | Kind | Default | Description |
-| --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
-| `[--json]` | flag | — | Print the versioned JSON report. |
-| `[-h, --help]` | flag | — | Show help information. |
-
-## `agents watch diff`
-
-Show before/after content for a watched source or item.
-
-| Parameter | Kind | Default | Description |
-| --- | --- | --- | --- |
-| `<source>` | positional | — | Subscribed source alias, source ID, or location. |
-| `[<name>]` | positional | — | Limit changes to this item name. |
-| `[--kind <kind>]` | option | — | Limit changes to skill, instructions, or artifact. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
-| `[--json]` | flag | — | Print the versioned JSON report. |
-| `[-h, --help]` | flag | — | Show help information. |
-
-## `agents watch seen`
-
-Mark a watched source's current content or Git revision seen.
-
-| Parameter | Kind | Default | Description |
-| --- | --- | --- | --- |
-| `<source>` | positional | — | Subscribed source alias, source ID, or location. |
-| `[--revision <revision>]` | option | — | Mark this Git revision seen instead of the current head. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
-| `[-h, --help]` | flag | — | Show help information. |
-
-## `agents watch remove`
-
-Stop watching a source; keep its installations.
-
-| Parameter | Kind | Default | Description |
-| --- | --- | --- | --- |
-| `<source>` | positional | — | Subscribed source alias, source ID, or location. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
-| `[-h, --help]` | flag | — | Show help information. |
-
-## `agents explain`
+## `facet explain`
 
 Show how project declarations and personal profiles combine.
 
@@ -138,15 +67,15 @@ Show how project declarations and personal profiles combine.
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents doctor`
+## `facet doctor`
 
-Check workspace state or inspect source credentials.
+Check workspace state and Kagome paths, or inspect source credentials.
 
 The --agent filter limits workspace skill installation and governance checks. Instructions are audited across the scope's physical targets.  Use --source or --host for source credentials. Inspection is offline unless --validate is passed with --source.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--source <selector>]` | option | — | Inspect credentials for an install selector. |
 | `[--host <host[:port]>]` | option | — | Inspect host-wide credentials. The default port is 443. |
 | `[--validate]` | flag | — | Validate at the source's authorized endpoint. |
@@ -158,7 +87,7 @@ The --agent filter limits workspace skill installation and governance checks. In
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents audit`
+## `facet audit`
 
 Inspect local agent prompts for content integrity.
 
@@ -166,7 +95,7 @@ Scan the selected scope, or use --file to inspect one file in that scope. Use --
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--file <file>]` | option | — | Inspect this file within the selected scope. |
 | `[--agent <agent> …]` | option | — | Limit scope discovery to this client. Repeat for multiple clients. |
 | `[--ci]` | flag | — | Fail on critical findings. Advisory findings pass. |
@@ -175,76 +104,65 @@ Scan the selected scope, or use --file to inspect one file in that scope. Use --
 | `[--apply]` | flag | — | Write the deletions from this invocation's strip preview. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents manifest`
+## `facet manifest`
 
-Inspect or migrate the local manifest.
+Inspect the local manifest.
 
-Run 'agents manifest [--scope project\|user] [--json]' to inspect declarations.
+Run 'facet manifest [--scope project\|user] [--json]' to inspect declarations.
 
-**Subcommands** [`inspect` (default)](#agents-manifest-inspect), [`migrate`](#agents-manifest-migrate)
+**Subcommands** [`inspect` (default)](#facet-manifest-inspect)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents manifest inspect`
+## `facet manifest inspect`
 
 Inspect the local manifest and its declarations.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--json]` | flag | — | Print the manifest JSON contract. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents manifest migrate`
-
-Migrate plugin declarations in agents.yaml.
-
-| Parameter | Kind | Default | Description |
-| --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
-| `[--dry-run]` | flag | — | Preview the migration without writing files. |
-| `[--json]` | flag | — | Print the versioned JSON report. |
-| `[-h, --help]` | flag | — | Show help information. |
-
-## `agents lifecycle`
+## `facet lifecycle`
 
 Review and manage package lifecycle actions.
 
-**Subcommands** [`list`](#agents-lifecycle-list), [`validate`](#agents-lifecycle-validate), [`init`](#agents-lifecycle-init), [`test`](#agents-lifecycle-test), [`trust`](#agents-lifecycle-trust), [`untrust`](#agents-lifecycle-untrust), [`trusted`](#agents-lifecycle-trusted)
+**Subcommands** [`list`](#facet-lifecycle-list), [`validate`](#facet-lifecycle-validate), [`init`](#facet-lifecycle-init), [`test`](#facet-lifecycle-test), [`trust`](#facet-lifecycle-trust), [`untrust`](#facet-lifecycle-untrust), [`trusted`](#facet-lifecycle-trusted)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents lifecycle list`
+## `facet lifecycle list`
 
 List actions and their eligibility without running them.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents lifecycle validate`
+## `facet lifecycle validate`
 
 Validate lifecycle declarations without running actions.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents lifecycle init`
+## `facet lifecycle init`
 
 Review or add starter events to an existing declaration.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--apply]` | flag | — | Save the reviewed starter declaration. |
 | `[--force]` | flag | — | Replace an existing lifecycle declaration with starter events. |
 | `[--reviewed-digest <reviewed-digest>]` | option | — | Require the proposed document digest from an earlier scaffold preview. |
@@ -252,19 +170,19 @@ Review or add starter events to an existing declaration.
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents lifecycle test`
+## `facet lifecycle test`
 
 Simulate an event or explicitly execute its eligible actions.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[<event>]` | positional | — | Lifecycle event. Default: post-install. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--execute]` | flag | — | Execute the eligible actions shown by the simulation. |
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents lifecycle trust`
+## `facet lifecycle trust`
 
 Review or grant trust to the current project declaration.
 
@@ -277,7 +195,7 @@ Review or grant trust to the current project declaration.
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents lifecycle untrust`
+## `facet lifecycle untrust`
 
 Revoke a stored trust grant by path or physical root ID.
 
@@ -288,7 +206,7 @@ Revoke a stored trust grant by path or physical root ID.
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents lifecycle trusted`
+## `facet lifecycle trusted`
 
 List stored trust grants, including absent project roots.
 
@@ -297,17 +215,17 @@ List stored trust grants, including absent project roots.
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents skill`
+## `facet skill`
 
 Add, inspect, restore, and maintain skills.
 
-**Subcommands** [`add`](#agents-skill-add), [`list`](#agents-skill-list), [`remove`](#agents-skill-remove), [`update`](#agents-skill-update), [`init`](#agents-skill-init)
+**Subcommands** [`add`](#facet-skill-add), [`list`](#facet-skill-list), [`remove`](#facet-skill-remove), [`update`](#facet-skill-update), [`init`](#facet-skill-init)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents skill add`
+## `facet skill add`
 
 Declare and install skills from a source.
 
@@ -315,8 +233,8 @@ Declare and install skills from a source.
 | --- | --- | --- | --- |
 | `<source>` | positional | — | Git URL, local directory, well-known URL, or declared source alias, optionally followed by selectors such as @branch:main or @skill:name. |
 | `[<names> …]` | positional | — | Skills to add. Omit to add the source's only skill, or to list the choices when it has several. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
-| `[--local]` | flag | — | Edit .agent/agents.local.yaml in the primary Git checkout. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
+| `[--local]` | flag | — | Edit facet.local.yaml in the primary Git checkout. |
 | `[--agent <agent> …]` | option | — | Agent to install for: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: the agents already recorded for this skill or source, else the declaration's agents, else codex and claude-code. |
 | `[--path <path>]` | option | — | Search this subdirectory of the source. |
 | `[--full-depth]` | flag | — | Search all source directories recursively. |
@@ -330,45 +248,45 @@ Declare and install skills from a source.
 | `[--all]` | flag | — | Select all skills, including future members on update. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents skill list`
+## `facet skill list`
 
 List managed skills, or discover skills in a source.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[<source>]` | positional | — | Inspect this source instead of managed installations. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--agent <agent> …]` | option | — | Limit to this agent: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: all recipients. |
 | `[--path <path>]` | option | — | Search this subdirectory of the source. |
 | `[--full-depth]` | flag | — | Search all source directories recursively. |
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents skill remove`
+## `facet skill remove`
 
 Remove declared skills and their installations.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `<names> …` | positional | — | Names of managed skills to remove. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
-| `[--local]` | flag | — | Edit .agent/agents.local.yaml in the primary Git checkout. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
+| `[--local]` | flag | — | Edit facet.local.yaml in the primary Git checkout. |
 | `[--agent <agent> …]` | option | — | Limit to this agent: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: all recipients. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents skill update`
+## `facet skill update`
 
 Preview or apply updates to selected or all declared skills.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[<names> …]` | positional | — | Limit the update to these skill names. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--apply]` | flag | — | Show differences, then replace installations and update the lock. |
 | `[--json]` | flag | — | Print the versioned JSON preview; cannot be used with --apply. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents skill init`
+## `facet skill init`
 
 Create SKILL.md in the current directory or a named subdirectory.
 
@@ -377,17 +295,17 @@ Create SKILL.md in the current directory or a named subdirectory.
 | `[<name>]` | positional | — | New skill directory name; omit to use the current directory. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents instruction`
+## `facet instruction`
 
 Add, inspect, render, and maintain instructions.
 
-**Subcommands** [`add`](#agents-instruction-add), [`list`](#agents-instruction-list), [`remove`](#agents-instruction-remove), [`update`](#agents-instruction-update), [`render`](#agents-instruction-render), [`export`](#agents-instruction-export), [`init`](#agents-instruction-init)
+**Subcommands** [`add`](#facet-instruction-add), [`list`](#facet-instruction-list), [`remove`](#facet-instruction-remove), [`update`](#facet-instruction-update), [`render`](#facet-instruction-render), [`export`](#facet-instruction-export), [`init`](#facet-instruction-init)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents instruction add`
+## `facet instruction add`
 
 Declare and install instruction sections from a source.
 
@@ -395,9 +313,9 @@ With --agent antigravity, install the selected sections as rules in the selected
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `<source>` | positional | — | Git URL, local Git directory or declared source alias, optionally followed by selectors such as @branch:main; '.' selects the project's own instructions in .agent/instructions. |
+| `<source>` | positional | — | Git URL, local Git directory or declared source alias, optionally followed by selectors such as @branch:main; '.' selects the project's own instructions in .agents/instructions. |
 | `[<names> …]` | positional | — | Instructions files to add in order, by name. Omit to add the source's only file, or to list the choices when it has several. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--agent <agent> …]` | option | — | Select recipients: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Omit to use the configured default recipients. |
 | `[--path <path>]` | option | — | Search this subdirectory of the source. |
 | `[--branch <branch>]` | option | — | Follow a Git branch. |
@@ -406,22 +324,22 @@ With --agent antigravity, install the selected sections as rules in the selected
 | `[--from <from>]` | option | — | Require versions from this version up to the next major. |
 | `[--up-to-next-minor-from <up-to-next-minor-from>]` | option | — | Require versions from this version up to the next minor. |
 | `[--to <to>]` | option | — | With --from, set an exclusive upper version bound. |
-| `[--replace]` | flag | — | Show differences, then take over target files that agents did not generate. |
+| `[--replace]` | flag | — | Show differences, then take over target files that Facet did not generate. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents instruction list`
+## `facet instruction list`
 
 List managed sections and targets, or the instructions files a source provides.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[<source>]` | positional | — | Inspect this source instead of managed instructions; '.' lists the project's own instructions. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--path <path>]` | option | — | Search this subdirectory of the source. |
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents instruction remove`
+## `facet instruction remove`
 
 Remove declared sections from instruction files and prompts.
 
@@ -430,11 +348,11 @@ Use --agent to set the recipient list for remaining sections in this scope.
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `<names> …` | positional | — | Section names, or source-alias:name when a name is ambiguous. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--agent <agent> …]` | option | — | Select recipients: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Omit to use the configured default recipients. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents instruction update`
+## `facet instruction update`
 
 Preview or apply updates to all declared instructions.
 
@@ -442,34 +360,34 @@ Use --agent to set the recipient list for all sections in this scope.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--apply]` | flag | — | Show differences, then replace installations and update the lock. |
 | `[--json]` | flag | — | Print the versioned JSON preview; cannot be used with --apply. |
 | `[--agent <agent> …]` | option | — | Select recipients: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Omit to use the configured default recipients. |
-| `[--replace]` | flag | — | With --apply, take over target files that agents did not generate. |
+| `[--replace]` | flag | — | With --apply, take over target files that Facet did not generate. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents instruction render`
+## `facet instruction render`
 
 Print a ChatGPT prompt from the locked sections.
 
-**Subcommands** [`chatgpt`](#agents-instruction-render-chatgpt)
+**Subcommands** [`chatgpt`](#facet-instruction-render-chatgpt)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents instruction render chatgpt`
+## `facet instruction render chatgpt`
 
 Print a locked ChatGPT prompt for pasting, without markers.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `<prompt>` | positional | — | Name of a ChatGPT prompt in the scope's declaration and lock. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents instruction export`
+## `facet instruction export`
 
 Print the locked mapping of instruction targets to sections.
 
@@ -481,28 +399,28 @@ Reads the user scope and each project root's lock without writing. Without --roo
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents instruction init`
+## `facet instruction init`
 
-Create an instructions file with front matter in the project's .agent/instructions.
+Create an instructions file with front matter in the project's .agents/instructions.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `<name>` | positional | — | New instructions file name, without the .md extension. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents mcp`
+## `facet mcp`
 
 Discover, configure and test MCP servers.
 
-Use 'agents component list' and 'agents component remove' to manage local servers.
+Use 'facet component list' and 'facet component remove' to manage local servers.
 
-**Subcommands** [`search`](#agents-mcp-search), [`show`](#agents-mcp-show), [`add`](#agents-mcp-add), [`test`](#agents-mcp-test)
+**Subcommands** [`search`](#facet-mcp-search), [`show`](#facet-mcp-show), [`add`](#facet-mcp-add), [`test`](#facet-mcp-test)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents mcp search`
+## `facet mcp search`
 
 Search an MCP registry.
 
@@ -511,14 +429,14 @@ Search an MCP registry.
 | `[<query>]` | positional | — | Text to search for. Omit to browse. |
 | `[--registry <registry>]` | option | — | MCP Registry v0.1 base URL. Uses MCP_REGISTRY_URL or the public registry when omitted. |
 | `[--token-env <token-env>]` | option | — | Environment variable containing a bearer token for this registry request. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--limit <limit>]` | option | `20` | Number of results per page (1–100). |
 | `[--cursor <cursor>]` | option | — | Continue from a previous page. |
 | `[--all-versions]` | flag | — | Include older versions. |
 | `[--json]` | flag | — | Print the JSON result. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents mcp show`
+## `facet mcp show`
 
 Inspect a registry server and its installation choices.
 
@@ -528,11 +446,11 @@ Inspect a registry server and its installation choices.
 | `[--server-version <server-version>]` | option | `latest` | Published server version, or latest. |
 | `[--registry <registry>]` | option | — | MCP Registry v0.1 base URL. Uses MCP_REGISTRY_URL or the public registry when omitted. |
 | `[--token-env <token-env>]` | option | — | Environment variable containing a bearer token for this registry request. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--json]` | flag | — | Print the JSON result. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents mcp add`
+## `facet mcp add`
 
 Preview a registry MCP installation, or apply it to selected clients.
 
@@ -542,7 +460,7 @@ Preview a registry MCP installation, or apply it to selected clients.
 | `[--server-version <server-version>]` | option | `latest` | Published server version, or latest. |
 | `[--registry <registry>]` | option | — | MCP Registry v0.1 base URL. Uses MCP_REGISTRY_URL or the public registry when omitted. |
 | `[--token-env <token-env>]` | option | — | Environment variable containing a bearer token for this registry request. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--apply]` | flag | — | Show differences, then replace installations and update the lock. |
 | `[--json]` | flag | — | Print the versioned JSON preview; cannot be used with --apply. |
 | `[--binding <binding> …]` | option | — | Supply a runtime binding from NAME=ENV_VAR. Repeat for several; values are read only when applying or testing. |
@@ -555,7 +473,7 @@ Preview a registry MCP installation, or apply it to selected clients.
 | `[--package-command <package-command>]` | option | — | Console command provided by the selected package. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents mcp test`
+## `facet mcp test`
 
 Initialize one exact managed MCP server and discover tools; may start its process or contact its endpoint.
 
@@ -565,56 +483,56 @@ Initialize one exact managed MCP server and discover tools; may start its proces
 | `[--kind <kind>]` | option | — | Limit to a component kind. |
 | `[--identity <identity>]` | option | — | Exact logical identity from component list; disambiguates duplicate names. |
 | `[--occurrence <occurrence>]` | option | — | Exact occurrence ID from component list. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--binding <binding> …]` | option | — | Supply a runtime binding from NAME=ENV_VAR. Repeat for several; values are read only when applying or testing. |
 | `[--json]` | flag | — | Print the versioned JSON result. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents plugin`
+## `facet plugin`
 
 Inspect, declare, remove, and synchronize plugins in host mode.
 
-**Subcommands** [`list`](#agents-plugin-list), [`add`](#agents-plugin-add), [`remove`](#agents-plugin-remove), [`sync`](#agents-plugin-sync)
+**Subcommands** [`list`](#facet-plugin-list), [`add`](#facet-plugin-add), [`remove`](#facet-plugin-remove), [`sync`](#facet-plugin-sync)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents plugin list`
+## `facet plugin list`
 
 Inspect declared and observed host plugins.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--agent <agent> …]` | option | — | Filter by host (codex, claude-code, cursor, gemini-cli, antigravity). Repeat for several. |
 | `[--pure]` | flag | — | Ignore project overlays and conditional profiles. |
 | `[--declared-only]` | flag | — | Show only plugins declared in the selected scope. |
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents plugin add`
+## `facet plugin add`
 
 Declare a host plugin and synchronize it.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[<plugin-id>]` | positional | — | Marketplace plugin ID (for example, github@curated or gmail@antigravity-plugins-official). Omit when using --source and --path. |
-| `[--source <source>]` | option | — | Declared source alias in agents.yaml, or '.' for the current scope root. |
+| `[--source <source>]` | option | — | Declared source alias in facet.yaml, or '.' for the current scope root. |
 | `[--path <path>]` | option | — | Bundle path relative to the source discovery root. |
 | `[--agent <agent> …]` | option | — | Target host: codex, claude-code, cursor, gemini-cli, or antigravity. Repeat for multi-host bundles. |
-| `[--name <name>]` | option | — | Declaration name in agents.yaml. Defaults to the plugin ID prefix before '@' or the bundle directory name. For Cursor project Git bundles, this name is also the Cursor plugin ID. |
+| `[--name <name>]` | option | — | Declaration name in facet.yaml. Defaults to the plugin ID prefix before '@' or the bundle directory name. For Cursor project Git bundles, this name is also the Cursor plugin ID. |
 | `[--marketplace <marketplace>]` | option | — | Marketplace location for Codex or Claude Code marketplace plugins. |
 | `[--claude-scope <claude-scope>]` | option | — | Claude Code plugin scope: user, project, or local. |
 | `[--disabled]` | flag | — | Declare the plugin disabled (enabled: false). |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
-| `[--local]` | flag | — | Edit .agent/agents.local.yaml in the primary Git checkout. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
+| `[--local]` | flag | — | Edit facet.local.yaml in the primary Git checkout. |
 | `[--no-sync]` | flag | — | Write the declaration without running host synchronization. |
 | `[--dry-run]` | flag | — | Preview declaration and host changes without writing files or running host commands. |
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents plugin remove`
+## `facet plugin remove`
 
 Remove a host plugin declaration with optional host cleanup.
 
@@ -622,23 +540,23 @@ By default, remove only unmanages the declaration and leaves host plugins unchan
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `<target>` | positional | — | Declared plugin name (in the first column of 'agents plugin list', after the host) or marketplace pluginId. |
+| `<target>` | positional | — | Declared plugin name (in the first column of 'facet plugin list', after the host) or marketplace pluginId. |
 | `[--agent <agent> …]` | option | — | Limit removal to codex, claude-code, cursor, gemini-cli, or antigravity. Repeat for several. |
 | `[--disable]` | flag | — | Disable the managed plugin in the host before removing its declaration. |
 | `[--uninstall]` | flag | — | Uninstall or clean up the managed plugin in the host before removing its declaration. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
-| `[--local]` | flag | — | Edit .agent/agents.local.yaml in the primary Git checkout. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
+| `[--local]` | flag | — | Edit facet.local.yaml in the primary Git checkout. |
 | `[--dry-run]` | flag | — | Preview declaration and host changes without writing files or running host commands. |
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents plugin sync`
+## `facet plugin sync`
 
 Preview or apply declared host plugin changes.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--agent <agent> …]` | option | — | Filter by host (codex, claude-code, cursor, gemini-cli, antigravity). Repeat for several. |
 | `[--pure]` | flag | — | Ignore project overlays and conditional profiles. |
 | `[--offline]` | flag | — | Use local or cached content and skip remote host commands. |
@@ -646,17 +564,17 @@ Preview or apply declared host plugin changes.
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents component`
+## `facet component`
 
 Inspect, add and remove managed components.
 
-**Subcommands** [`list`](#agents-component-list), [`add-group`](#agents-component-add-group), [`remove`](#agents-component-remove), [`inventory`](#agents-component-inventory), [`import`](#agents-component-import), [`export-patch`](#agents-component-export-patch)
+**Subcommands** [`list`](#facet-component-list), [`add-group`](#facet-component-add-group), [`remove`](#facet-component-remove), [`inventory`](#facet-component-inventory), [`import`](#facet-component-import), [`export-patch`](#facet-component-export-patch)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents component list`
+## `facet component list`
 
 Inspect managed components, or discover an exported source group without installing.
 
@@ -672,11 +590,11 @@ Inspect managed components, or discover an exported source group without install
 | `[--up-to-next-minor-from <up-to-next-minor-from>]` | option | — | Require versions from this version up to the next minor. |
 | `[--to <to>]` | option | — | With --from, set an exclusive upper version bound. |
 | `[--path <path>]` | option | — | Search this subdirectory of the source. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--json]` | flag | — | Print the versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents component add-group`
+## `facet component add-group`
 
 Declare and apply an exported source group.
 
@@ -692,13 +610,13 @@ Declare and apply an exported source group.
 | `[--up-to-next-minor-from <up-to-next-minor-from>]` | option | — | Require versions from this version up to the next minor. |
 | `[--to <to>]` | option | — | With --from, set an exclusive upper version bound. |
 | `[--path <path>]` | option | — | Search this subdirectory of the source. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--binding <binding> …]` | option | — | Supply a runtime binding from NAME=ENV_VAR. Repeat for several; values are read only when applying or testing. |
 | `[--replace]` | flag | — | Replace conflicting content where Core supports explicit takeover. |
 | `[--changing-access]` | flag | — | Allow Core's reported owner-only permission change for private materialization. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents component remove`
+## `facet component remove`
 
 Remove an exact managed component or occurrence.
 
@@ -708,24 +626,24 @@ Remove an exact managed component or occurrence.
 | `[--kind <kind>]` | option | — | Limit to a component kind. |
 | `[--identity <identity>]` | option | — | Exact logical identity from component list; disambiguates duplicate names. |
 | `[--occurrence <occurrence>]` | option | — | Exact occurrence ID from component list. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--agent <agent> …]` | option | — | Limit to this agent: codex, claude-code, cursor, gemini-cli, opencode, or antigravity. Repeat for several. Default: all recipients. |
 | `[--binding <binding> …]` | option | — | Supply a runtime binding from NAME=ENV_VAR. Repeat for several; values are read only when applying or testing. |
 | `[--replace]` | flag | — | Replace conflicting content where Core supports explicit takeover. |
 | `[--changing-access]` | flag | — | Allow Core's reported owner-only permission change for private materialization. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents component inventory`
+## `facet component inventory`
 
 Export the locked component inventory as CycloneDX or SPDX JSON.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--format <format>]` | option | — | Inventory format: cyclonedx or spdx. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents component import`
+## `facet component import`
 
 Preview an explicit producer document; use --apply to merge and deploy canonical intent.
 
@@ -738,34 +656,34 @@ Preview an explicit producer document; use --apply to merge and deploy canonical
 | `[--binding <binding> …]` | option | — | Supply a runtime binding from NAME=ENV_VAR. Repeat for several; values are read only when applying or testing. |
 | `[--replace]` | flag | — | Replace conflicting content where Core supports explicit takeover. |
 | `[--changing-access]` | flag | — | Allow Core's reported owner-only permission change for private materialization. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--apply]` | flag | — | Show differences, then replace installations and update the lock. |
 | `[--json]` | flag | — | Print the versioned JSON preview; cannot be used with --apply. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents component export-patch`
+## `facet component export-patch`
 
 Export local edits as patches for their producers.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--dry-run]` | flag | — | Preview patches and skipped files. |
 | `[-o, --out <out>]` | option | — | Output directory. Defaults to patches in the project. |
 | `[--json]` | flag | — | Print the review and export result as JSON. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package`
+## `facet package`
 
 Manage package dependencies, catalogs and bundles.
 
-**Subcommands** [`install`](#agents-package-install), [`upgrade`](#agents-package-upgrade), [`remove`](#agents-package-remove), [`list`](#agents-package-list), [`outdated`](#agents-package-outdated), [`resolve`](#agents-package-resolve), [`deps`](#agents-package-deps), [`why`](#agents-package-why), [`lock`](#agents-package-lock), [`deploy`](#agents-package-deploy), [`catalog`](#agents-package-catalog), [`bundle`](#agents-package-bundle)
+**Subcommands** [`install`](#facet-package-install), [`upgrade`](#facet-package-upgrade), [`remove`](#facet-package-remove), [`list`](#facet-package-list), [`outdated`](#facet-package-outdated), [`resolve`](#facet-package-resolve), [`deps`](#facet-package-deps), [`why`](#facet-package-why), [`lock`](#facet-package-lock), [`deploy`](#facet-package-deploy), [`catalog`](#facet-package-catalog), [`bundle`](#facet-package-bundle)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package install`
+## `facet package install`
 
 Preview or apply a marketplace release to this scope.
 
@@ -789,13 +707,13 @@ Preview or apply a marketplace release to this scope.
 | `[--metadata-only]` | flag | — | Record a root with no selected native components. |
 | `[--replace]` | flag | — | Replace conflicting instruction content shown by the preview. |
 | `[--lock-only]` | flag | — | Save the resolution and selected recipients for later deployment. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--apply]` | flag | — | Show differences, then replace installations and update the lock. |
 | `[--json]` | flag | — | Print the versioned JSON preview; cannot be used with --apply. |
 | `[--binding <binding> …]` | option | — | Supply a runtime binding from NAME=ENV_VAR. Repeat for several; values are read only when applying or testing. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package upgrade`
+## `facet package upgrade`
 
 Review a newer release using this project's installed selections.
 
@@ -809,13 +727,13 @@ Review a newer release using this project's installed selections.
 | `[--agent <agent> …]` | option | — | Destination client for each selected member. Repeat for multiple clients. |
 | `[--member <member> …]` | option | — | Select [CATALOG:]PACKAGE/KIND/NAME. Repeat for multiple members. |
 | `[--lock-only]` | flag | — | Save the resolution and selected recipients for later deployment. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--apply]` | flag | — | Show differences, then replace installations and update the lock. |
 | `[--json]` | flag | — | Print the versioned JSON preview; cannot be used with --apply. |
 | `[--binding <binding> …]` | option | — | Supply a runtime binding from NAME=ENV_VAR. Repeat for several; values are read only when applying or testing. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package remove`
+## `facet package remove`
 
 Preview or remove a package installed in this scope.
 
@@ -825,22 +743,22 @@ Preview or remove a package installed in this scope.
 | `[--lock-only]` | flag | — | Save the resolution and selected recipients for later deployment. |
 | `[--token-env <token-env> …]` | option | — | Bind a user-registered catalog to a bearer-token environment variable as NAME=VARIABLE. Repeat for multiple catalogs. |
 | `[--download-origin <download-origin> …]` | option | — | Trusted HTTPS download origin for archive redirects. Repeat for multiple origins. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--apply]` | flag | — | Show differences, then replace installations and update the lock. |
 | `[--json]` | flag | — | Print the versioned JSON preview; cannot be used with --apply. |
 | `[--binding <binding> …]` | option | — | Supply a runtime binding from NAME=ENV_VAR. Repeat for several; values are read only when applying or testing. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package list`
+## `facet package list`
 
 List this scope's locked marketplace packages.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package outdated`
+## `facet package outdated`
 
 Check installed packages for newer releases.
 
@@ -848,11 +766,11 @@ Check installed packages for newer releases.
 | --- | --- | --- | --- |
 | `[--token-env <token-env> …]` | option | — | Bind a user-registered catalog to a bearer-token environment variable as NAME=VARIABLE. Repeat for multiple catalogs. |
 | `[--download-origin <download-origin> …]` | option | — | Trusted HTTPS download origin for archive redirects. Repeat for multiple origins. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[<name>]` | positional | — | Installed dependency name. Omit to check all packages. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package resolve`
+## `facet package resolve`
 
 Resolve package versions and members without applying.
 
@@ -870,30 +788,30 @@ Resolve package versions and members without applying.
 | `[--subpath <subpath>]` | option | — | Marketplace directory within the Git repository. |
 | `[--package-version <package-version>]` | option | — | Exact package release. |
 | `[--requirement <requirement>]` | option | — | Accepts VERSION, major:VERSION, minor:VERSION, or LOWER..&lt;UPPER. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--json]` | flag | — | Print the versioned JSON resolution. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package deps`
+## `facet package deps`
 
 Show roots and edges from the committed dependency graph.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package why`
+## `facet package why`
 
 Show which roots and packages require a locked package.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `<package>` | positional | — | Package name as shown by package deps. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package lock`
+## `facet package lock`
 
 Resolve the package declaration for a later offline deployment.
 
@@ -901,35 +819,35 @@ Resolve the package declaration for a later offline deployment.
 | --- | --- | --- | --- |
 | `[--token-env <token-env> …]` | option | — | Bind a user-registered catalog to a bearer-token environment variable as NAME=VARIABLE. Repeat for multiple catalogs. |
 | `[--download-origin <download-origin> …]` | option | — | Trusted HTTPS download origin for archive redirects. Repeat for multiple origins. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--apply]` | flag | — | Show differences, then replace installations and update the lock. |
 | `[--json]` | flag | — | Print the versioned JSON preview; cannot be used with --apply. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package deploy`
+## `facet package deploy`
 
 Deploy the selected recipients from the pending lock.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--apply]` | flag | — | Show differences, then replace installations and update the lock. |
 | `[--json]` | flag | — | Print the versioned JSON preview; cannot be used with --apply. |
 | `[--binding <binding> …]` | option | — | Supply a runtime binding from NAME=ENV_VAR. Repeat for several; values are read only when applying or testing. |
 | `[--replace]` | flag | — | Replace conflicting instruction content shown by the preview. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package catalog`
+## `facet package catalog`
 
 Manage package release catalogs.
 
-**Subcommands** [`add`](#agents-package-catalog-add), [`list`](#agents-package-catalog-list), [`remove`](#agents-package-catalog-remove), [`search`](#agents-package-catalog-search), [`verify`](#agents-package-catalog-verify), [`publish`](#agents-package-catalog-publish), [`stage`](#agents-package-catalog-stage)
+**Subcommands** [`add`](#facet-package-catalog-add), [`list`](#facet-package-catalog-list), [`remove`](#facet-package-catalog-remove), [`search`](#facet-package-catalog-search), [`verify`](#facet-package-catalog-verify), [`publish`](#facet-package-catalog-publish), [`stage`](#facet-package-catalog-stage)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package catalog add`
+## `facet package catalog add`
 
 Save a named marketplace in this scope.
 
@@ -941,29 +859,29 @@ Save a named marketplace in this scope.
 | `[--git <git>]` | option | — | Git marketplace repository. |
 | `[--ref <ref>]` | option | — | Git ref to browse. |
 | `[--subpath <subpath>]` | option | — | Marketplace directory within the Git repository. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package catalog list`
+## `facet package catalog list`
 
 List the marketplaces visible in this scope.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package catalog remove`
+## `facet package catalog remove`
 
 Remove a marketplace name from this scope.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `<name>` | positional | — | — |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package catalog search`
+## `facet package catalog search`
 
 List package releases by name or summary.
 
@@ -971,7 +889,7 @@ List package releases by name or summary.
 | --- | --- | --- | --- |
 | `[--token-env <token-env> …]` | option | — | Bind a user-registered catalog to a bearer-token environment variable as NAME=VARIABLE. Repeat for multiple catalogs. |
 | `[--download-origin <download-origin> …]` | option | — | Trusted HTTPS download origin for archive redirects. Repeat for multiple origins. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[<query>]` | positional | — | Optional package name or summary text. |
 | `[--catalog <catalog>]` | option | — | Registered catalog name. |
 | `[--directory <directory>]` | option | — | Existing team marketplace directory. |
@@ -981,7 +899,7 @@ List package releases by name or summary.
 | `[--subpath <subpath>]` | option | — | Marketplace directory within the Git repository. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package catalog verify`
+## `facet package catalog verify`
 
 Verify the metadata and bundle of every marketplace release.
 
@@ -989,7 +907,7 @@ Verify the metadata and bundle of every marketplace release.
 | --- | --- | --- | --- |
 | `[--token-env <token-env> …]` | option | — | Bind a user-registered catalog to a bearer-token environment variable as NAME=VARIABLE. Repeat for multiple catalogs. |
 | `[--download-origin <download-origin> …]` | option | — | Trusted HTTPS download origin for archive redirects. Repeat for multiple origins. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--catalog <catalog>]` | option | — | Registered catalog name. |
 | `[--directory <directory>]` | option | — | Existing team marketplace directory. |
 | `[--index <index>]` | option | — | Hosted marketplace HTTPS index URL. |
@@ -998,7 +916,7 @@ Verify the metadata and bundle of every marketplace release.
 | `[--subpath <subpath>]` | option | — | Marketplace directory within the Git repository. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package catalog publish`
+## `facet package catalog publish`
 
 Publish a bundle to a team marketplace directory.
 
@@ -1007,11 +925,11 @@ Publish a bundle to a team marketplace directory.
 | `<archive>` | positional | — | Verified portable bundle to publish. |
 | `[--directory <directory>]` | option | — | Local catalog directory. |
 | `[--catalog <catalog>]` | option | — | Registered local catalog name. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--summary <summary>]` | option | — | Short description for the catalog. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package catalog stage`
+## `facet package catalog stage`
 
 Add a verified bundle to a local HTTPS marketplace export.
 
@@ -1022,17 +940,17 @@ Add a verified bundle to a local HTTPS marketplace export.
 | `[--summary <summary>]` | option | — | Short description for the catalog. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package bundle`
+## `facet package bundle`
 
 Share selected instructions, skills and MCP servers.
 
-**Subcommands** [`init`](#agents-package-bundle-init), [`pack`](#agents-package-bundle-pack), [`inspect`](#agents-package-bundle-inspect), [`import`](#agents-package-bundle-import), [`export`](#agents-package-bundle-export), [`export-plugin`](#agents-package-bundle-export-plugin)
+**Subcommands** [`init`](#facet-package-bundle-init), [`pack`](#facet-package-bundle-pack), [`inspect`](#facet-package-bundle-inspect), [`import`](#facet-package-bundle-import), [`export`](#facet-package-bundle-export), [`export-plugin`](#facet-package-bundle-export-plugin)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package bundle init`
+## `facet package bundle init`
 
 Create an author project with a starter skill.
 
@@ -1043,7 +961,7 @@ Create an author project with a starter skill.
 | `--package-version <package-version>` | option | — | Release version. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package bundle pack`
+## `facet package bundle pack`
 
 Review and package the current author project.
 
@@ -1054,7 +972,7 @@ Review and package the current author project.
 | `[--reviewed-digest <reviewed-digest>]` | option | — | Require the SHA-256 digest from an earlier review. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package bundle inspect`
+## `facet package bundle inspect`
 
 Verify a package and list its selectable components.
 
@@ -1063,7 +981,7 @@ Verify a package and list its selectable components.
 | `<file>` | positional | — | Portable archive path. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package bundle import`
+## `facet package bundle import`
 
 Preview or apply selected archive entries to clients.
 
@@ -1072,14 +990,14 @@ Preview or apply selected archive entries to clients.
 | `<file>` | positional | — | Portable archive path. |
 | `[--component <component> …]` | option | — | Entry ID from package bundle inspect. Omit to include the whole package. |
 | `--agent <agent> …` | option | — | Destination client. Repeat for multiple clients. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--apply]` | flag | — | Show differences, then replace installations and update the lock. |
 | `[--json]` | flag | — | Print the versioned JSON preview; cannot be used with --apply. |
 | `[--binding <binding> …]` | option | — | Supply a runtime binding from NAME=ENV_VAR. Repeat for several; values are read only when applying or testing. |
 | `[--replace]` | flag | — | Replace conflicting instruction content as shown by the preview. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package bundle export`
+## `facet package bundle export`
 
 Write a portable archive of selected locked components.
 
@@ -1090,10 +1008,10 @@ Write a portable archive of selected locked components.
 | `--package-version <package-version>` | option | — | Package version. |
 | `--component <component> …` | option | — | Component identity from component list --json. Repeat to combine components. |
 | `[--dependency <dependency> …]` | option | — | Require [CATALOG:]PACKAGE@REQUIREMENT. Repeat for multiple packages. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents package bundle export-plugin`
+## `facet package bundle export-plugin`
 
 Preview or export a native plugin from the author project.
 
@@ -1106,17 +1024,17 @@ Preview or export a native plugin from the author project.
 | `[--reviewed-digest <reviewed-digest>]` | option | — | Require the native tree digest from an earlier review. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents cache`
+## `facet cache`
 
 Inspect and maintain downloaded package data.
 
-**Subcommands** [`info`](#agents-cache-info), [`clean`](#agents-cache-clean), [`prune`](#agents-cache-prune)
+**Subcommands** [`info`](#facet-cache-info), [`clean`](#facet-cache-clean), [`prune`](#facet-cache-prune)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents cache info`
+## `facet cache info`
 
 List cache stores and disk usage.
 
@@ -1125,7 +1043,7 @@ List cache stores and disk usage.
 | `[--json]` | flag | — | Print machine-readable inventory. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents cache clean`
+## `facet cache clean`
 
 Review or remove disposable cached data.
 
@@ -1135,7 +1053,7 @@ Review or remove disposable cached data.
 | `[--json]` | flag | — | Print the preview or removal result as JSON. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents cache prune`
+## `facet cache prune`
 
 Review or remove unused Git revisions and cached bundles.
 
@@ -1146,68 +1064,68 @@ Review or remove unused Git revisions and cached bundles.
 | `[--json]` | flag | — | Print the preview or removal result as JSON. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents policy`
+## `facet policy`
 
 Inspect organization policy and configure allowed sources.
 
-**Subcommands** [`source`](#agents-policy-source), [`status`](#agents-policy-status)
+**Subcommands** [`source`](#facet-policy-source), [`status`](#facet-policy-status)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents policy source`
+## `facet policy source`
 
 Inspect and configure source allowlists.
 
-**Subcommands** [`show`](#agents-policy-source-show), [`set`](#agents-policy-source-set)
+**Subcommands** [`show`](#facet-policy-source-show), [`set`](#facet-policy-source-set)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents policy source show`
+## `facet policy source show`
 
 Show the policy layers that apply to this scope.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--json]` | flag | — | Write the effective policy as JSON. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents policy source set`
+## `facet policy source set`
 
 Preview or apply source policy YAML for one scope.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `<file>` | positional | — | Path to the policy YAML file. |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--apply]` | flag | — | Save this policy. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents policy status`
+## `facet policy status`
 
 Show effective organization policy and its findings.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[--scope <scope>]` | option | — | Where state lives: project (./.agent) or user (~/.agents). Default: project. |
+| `[--scope <scope>]` | option | — | Select project or user scope. Default: project. |
 | `[--json]` | flag | — | Write policy evidence and findings as JSON. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents credentials`
+## `facet credentials`
 
 Manage provider logins and isolated CLI profiles.
 
-**Subcommands** [`status`](#agents-credentials-status), [`doctor`](#agents-credentials-doctor), [`cli`](#agents-credentials-cli), [`app`](#agents-credentials-app)
+**Subcommands** [`status`](#facet-credentials-status), [`doctor`](#facet-credentials-doctor), [`cli`](#facet-credentials-cli), [`app`](#facet-credentials-app)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents credentials status`
+## `facet credentials status`
 
 Inspect provider and profile availability.
 
@@ -1218,9 +1136,9 @@ Inspect provider and profile availability.
 | `[--json]` | flag | — | Print a versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents credentials doctor`
+## `facet credentials doctor`
 
-Check credential storage, provider authentication and aliases read-only.
+Check credential storage, and provider authentication read-only.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
@@ -1228,17 +1146,17 @@ Check credential storage, provider authentication and aliases read-only.
 | `[--json]` | flag | — | Print a versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents credentials cli`
+## `facet credentials cli`
 
-Manage isolated native CLI profiles and launch commands.
+Manage isolated native CLI profiles.
 
-**Subcommands** [`login`](#agents-credentials-cli-login), [`exec`](#agents-credentials-cli-exec), [`remove`](#agents-credentials-cli-remove), [`alias`](#agents-credentials-cli-alias)
+**Subcommands** [`login`](#facet-credentials-cli-login), [`list`](#facet-credentials-cli-list), [`remove`](#facet-credentials-cli-remove), [`cooldown`](#facet-credentials-cli-cooldown)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents credentials cli login`
+## `facet credentials cli login`
 
 Run the provider login and register a CLI profile.
 
@@ -1249,23 +1167,19 @@ Run the provider login and register a CLI profile.
 | `[--json]` | flag | — | Print a versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents credentials cli exec`
+## `facet credentials cli list`
 
-Run a command with an explicit CLI profile.
+List registered CLI profiles and their availability.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `<provider>` | positional | — | `agy`, `claude`, `codex` |
-| `<profile>` | positional | — | — |
-| `[--workdir <workdir>]` | option | — | Child working directory. |
-| `[--dry-run]` | flag | — | Preview the launch without running it. |
-| `[--json]` | flag | — | Use JSON for previews and errors. Live child output passes through unchanged. |
-| `[-- <command> …]` | positional | — | Command and arguments after --. |
+| `[<provider>]` | positional | — | `agy`, `claude`, `codex` |
+| `[--json]` | flag | — | Print a versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents credentials cli remove`
+## `facet credentials cli remove`
 
-Delete only the CLI profile. Saved app snapshots are preserved.
+Delete the CLI profile. Also available as logout.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
@@ -1275,66 +1189,32 @@ Delete only the CLI profile. Saved app snapshots are preserved.
 | `[--json]` | flag | — | Print a versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents credentials cli alias`
+## `facet credentials cli cooldown`
 
-Inspect and manage explicit profile aliases.
-
-**Subcommands** [`list` (default)](#agents-credentials-cli-alias-list), [`init`](#agents-credentials-cli-alias-init), [`sync`](#agents-credentials-cli-alias-sync), [`resolve`](#agents-credentials-cli-alias-resolve)
+Mark a CLI profile unavailable for a duration.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
-| `[-h, --help]` | flag | — | Show help information. |
-
-## `agents credentials cli alias list`
-
-Compare registered aliases with links on disk.
-
-| Parameter | Kind | Default | Description |
-| --- | --- | --- | --- |
+| `<provider>` | positional | — | `agy`, `claude`, `codex` |
+| `<profile>` | positional | — | — |
+| `--for <duration>` | option | — | Cooldown duration, such as 30s or 1h30m. |
+| `[--reason <reason>]` | option | — | Record a short reason tag. |
 | `[--json]` | flag | — | Print a versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents credentials cli alias init`
-
-Print shell initialization code for the alias directory.
-
-| Parameter | Kind | Default | Description |
-| --- | --- | --- | --- |
-| `<shell>` | positional | — | — |
-| `[-h, --help]` | flag | — | Show help information. |
-
-## `agents credentials cli alias sync`
-
-Install expected aliases and remove stale managed links.
-
-| Parameter | Kind | Default | Description |
-| --- | --- | --- | --- |
-| `[--json]` | flag | — | Print a versioned JSON report. |
-| `[-h, --help]` | flag | — | Show help information. |
-
-## `agents credentials cli alias resolve`
-
-Preview a profile alias's launch plan.
-
-| Parameter | Kind | Default | Description |
-| --- | --- | --- | --- |
-| `<alias>` | positional | — | — |
-| `[--json]` | flag | — | Print a versioned JSON report. |
-| `[-h, --help]` | flag | — | Show help information. |
-
-## `agents credentials app`
+## `facet credentials app`
 
 Manage saved app logins on macOS.
 
 Switching the active macOS login also affects the default bare CLI.
 
-**Subcommands** [`save`](#agents-credentials-app-save), [`use`](#agents-credentials-app-use), [`rollback`](#agents-credentials-app-rollback), [`restore`](#agents-credentials-app-restore), [`remove`](#agents-credentials-app-remove)
+**Subcommands** [`save`](#facet-credentials-app-save), [`use`](#facet-credentials-app-use), [`rollback`](#facet-credentials-app-rollback), [`restore`](#facet-credentials-app-restore), [`remove`](#facet-credentials-app-remove)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents credentials app save`
+## `facet credentials app save`
 
 Save the current native login in the local Keychain.
 
@@ -1347,7 +1227,7 @@ Save the current native login in the local Keychain.
 | `[--json]` | flag | — | Print a versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents credentials app use`
+## `facet credentials app use`
 
 Apply a saved login.
 
@@ -1361,7 +1241,7 @@ Switching the active macOS login also affects the default bare CLI.
 | `[--json]` | flag | — | Print a versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents credentials app rollback`
+## `facet credentials app rollback`
 
 Recover an interrupted switch or undo the last switch.
 
@@ -1374,7 +1254,7 @@ Switching the active macOS login also affects the default bare CLI.
 | `[--json]` | flag | — | Print a versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents credentials app restore`
+## `facet credentials app restore`
 
 Restore the login from before the first switch.
 
@@ -1387,9 +1267,9 @@ Switching the active macOS login also affects the default bare CLI.
 | `[--json]` | flag | — | Print a versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents credentials app remove`
+## `facet credentials app remove`
 
-Delete only the saved app snapshot. CLI profiles are preserved.
+Delete the saved app snapshot.
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
@@ -1399,17 +1279,17 @@ Delete only the saved app snapshot. CLI profiles are preserved.
 | `[--json]` | flag | — | Print a versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents usage`
+## `facet usage`
 
 Read offline usage, refresh quota or ingest a status line.
 
-**Subcommands** [`show` (default)](#agents-usage-show), [`ingest`](#agents-usage-ingest)
+**Subcommands** [`show` (default)](#facet-usage-show), [`ingest`](#facet-usage-ingest)
 
 | Parameter | Kind | Default | Description |
 | --- | --- | --- | --- |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents usage show`
+## `facet usage show`
 
 Report usage and quota, optionally refreshing eligible CLI profiles.
 
@@ -1423,7 +1303,7 @@ Report usage and quota, optionally refreshing eligible CLI profiles.
 | `[--json]` | flag | — | Print a versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents usage ingest`
+## `facet usage ingest`
 
 Read up to 256 KiB of agy or claude status line JSON from stdin.
 
@@ -1435,7 +1315,7 @@ Read up to 256 KiB of agy or claude status line JSON from stdin.
 | `[--json]` | flag | — | Print a versioned JSON report. |
 | `[-h, --help]` | flag | — | Show help information. |
 
-## `agents help`
+## `facet help`
 
 Show subcommand help information.
 

@@ -1,6 +1,6 @@
-import AgentsCore
-import AgentsUpdates
 import Foundation
+import KagomeCore
+import KagomeUpdates
 
 struct ComponentChangeItem: Encodable {
   let kind: String

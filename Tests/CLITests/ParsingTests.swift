@@ -1,5 +1,5 @@
-import AgentsCore
 import ArgumentParser
+import KagomeCore
 import Testing
 
 @testable import CLI
@@ -7,7 +7,7 @@ import Testing
 struct ParsingTests {
   @Test func addOptions() throws {
     let command = try #require(
-      try Agents.parseAsRoot([
+      try Facet.parseAsRoot([
         "skill", "add", "owner/repo", "one", "two", "--agent", "codex", "--agent", "claude",
         "--scope", "user", "--path", "collection", "--full-depth", "--mode", "copy", "--branch",
         "main",
@@ -19,7 +19,7 @@ struct ParsingTests {
     #expect(command.discovery.path == "collection" && command.discovery.fullDepth)
     #expect(command.mode == .copy && !command.all)
     #expect(command.requirements.requirement == .branch("main"))
-    let all = try #require(try Agents.parseAsRoot(["skill", "add", ".", "--all"]) as? Add)
+    let all = try #require(try Facet.parseAsRoot(["skill", "add", ".", "--all"]) as? Add)
     #expect(all.all && all.names.isEmpty)
     #expect(all.location.scope == .project && all.mode == .link)
     #expect(all.agents.recipients == nil && all.requirements.requirement == nil)
@@ -35,39 +35,39 @@ struct ParsingTests {
   ])
   func requirements(arguments: [String], expected: SourceRequirement) throws {
     let command = try #require(
-      try Agents.parseAsRoot(["skill", "add", "owner/repo"] + arguments) as? Add)
+      try Facet.parseAsRoot(["skill", "add", "owner/repo"] + arguments) as? Add)
     #expect(command.requirements.requirement == expected)
   }
 
   @Test(arguments: ["link", "copy", "edit"])
   func modes(_ mode: String) throws {
     let command = try #require(
-      try Agents.parseAsRoot(["skill", "add", ".", "--mode", mode]) as? Add)
+      try Facet.parseAsRoot(["skill", "add", ".", "--mode", mode]) as? Add)
     #expect(command.mode.rawValue == mode)
   }
 
   @Test func listOptions() throws {
     let source = try #require(
-      try Agents.parseAsRoot([
+      try Facet.parseAsRoot([
         "skill", "list", "team", "--path", "skills", "--full-depth", "--json", "--scope", "user",
         "--agent", "gemini",
       ]) as? ListSkills)
     #expect(source.source == "team" && source.discovery.path == "skills")
     #expect(source.discovery.fullDepth && source.json && source.location.scope == .user)
     #expect(source.agents.recipients == [.geminiCLI])
-    let installed = try #require(try Agents.parseAsRoot(["skill", "list"]) as? ListSkills)
+    let installed = try #require(try Facet.parseAsRoot(["skill", "list"]) as? ListSkills)
     #expect(installed.source == nil && installed.agents.recipients == nil)
   }
 
   @Test func removeOptions() throws {
     let command = try #require(
-      try Agents.parseAsRoot([
+      try Facet.parseAsRoot([
         "skill", "remove", "one", "two", "--scope", "user", "--agent", "cursor", "--agent",
         "opencode",
       ]) as? Remove)
     #expect(command.names == ["one", "two"] && command.location.scope == .user)
     #expect(command.agents.recipients == [.cursor, .opencode])
-    let all = try #require(try Agents.parseAsRoot(["skill", "remove", "one"]) as? Remove)
+    let all = try #require(try Facet.parseAsRoot(["skill", "remove", "one"]) as? Remove)
     #expect(all.agents.recipients == nil)
   }
 
@@ -76,7 +76,7 @@ struct ParsingTests {
     var arguments = ["update", "--apply"]
     if replace { arguments.append("--replace") }
     if changingAccess { arguments.append("--changing-access") }
-    let command = try #require(try Agents.parseAsRoot(arguments) as? Update)
+    let command = try #require(try Facet.parseAsRoot(arguments) as? Update)
     let options = command.writing.request().options
     #expect(options.replace == replace)
     #expect(options.changingAccess == changingAccess)
@@ -85,41 +85,41 @@ struct ParsingTests {
 
   @Test func lifecycleOptions() throws {
     let install = try #require(
-      try Agents.parseAsRoot([
+      try Facet.parseAsRoot([
         "install", "--scope", "user", "--offline", "--pure", "--sync-plugins",
       ]) as? Install)
     #expect(install.pure && install.offline && install.syncPlugins)
     #expect(install.location.scope == .user)
     let update = try #require(
-      try Agents.parseAsRoot(["update", "--scope", "user", "--apply"]) as? Update)
+      try Facet.parseAsRoot(["update", "--scope", "user", "--apply"]) as? Update)
     #expect(update.options.apply && !update.options.json && update.options.location.scope == .user)
-    let preview = try #require(try Agents.parseAsRoot(["update", "--json"]) as? Update)
+    let preview = try #require(try Facet.parseAsRoot(["update", "--json"]) as? Update)
     #expect(preview.options.json && !preview.options.apply)
     let named = try #require(
-      try Agents.parseAsRoot(["skill", "update", "one", "two", "--json", "--scope", "user"])
+      try Facet.parseAsRoot(["skill", "update", "one", "two", "--json", "--scope", "user"])
         as? UpdateSkills)
     #expect(named.names == ["one", "two"] && named.options.json)
     #expect(named.options.location.scope == .user)
     let apply = try #require(
-      try Agents.parseAsRoot(["skill", "update", "--apply"]) as? UpdateSkills)
+      try Facet.parseAsRoot(["skill", "update", "--apply"]) as? UpdateSkills)
     #expect(apply.options.apply && apply.names.isEmpty)
   }
 
   @Test func doctorOptions() throws {
     let doctor = try #require(
-      try Agents.parseAsRoot([
+      try Facet.parseAsRoot([
         "doctor", "--root", "first", "second", "--root", "third", "--agent", "codex", "--json",
       ]) as? Doctor)
     #expect(doctor.root == ["first", "second", "third"])
     #expect(doctor.json && doctor.agents.recipients == [.codex])
-    let user = try #require(try Agents.parseAsRoot(["doctor", "--scope", "user"]) as? Doctor)
+    let user = try #require(try Facet.parseAsRoot(["doctor", "--scope", "user"]) as? Doctor)
     #expect(user.root.isEmpty && user.scope == .user)
   }
 
   @Test func initializeArguments() throws {
-    let current = try #require(try Agents.parseAsRoot(["skill", "init"]) as? Initialize)
+    let current = try #require(try Facet.parseAsRoot(["skill", "init"]) as? Initialize)
     #expect(current.name == nil)
-    let named = try #require(try Agents.parseAsRoot(["skill", "init", "demo"]) as? Initialize)
+    let named = try #require(try Facet.parseAsRoot(["skill", "init", "demo"]) as? Initialize)
     #expect(named.name == "demo")
   }
 
@@ -128,7 +128,7 @@ struct ParsingTests {
     ["skill", "list", "--agent", "antigravity"], ["doctor", "--agent", "antigravity"],
   ])
   func antigravityRecipient(_ arguments: [String]) throws {
-    _ = try Agents.parseAsRoot(arguments)
+    _ = try Facet.parseAsRoot(arguments)
   }
 
   @Test(arguments: [
@@ -149,6 +149,6 @@ struct ParsingTests {
     ["skill", "add", ".", "--json"], ["skill", "init", "one", "two"],
   ])
   func invalidArguments(_ arguments: [String]) {
-    #expect(throws: (any Error).self) { try Agents.parseAsRoot(arguments) }
+    #expect(throws: (any Error).self) { try Facet.parseAsRoot(arguments) }
   }
 }

@@ -1,9 +1,9 @@
-import AgentsCore
-import AgentsInstructions
-import AgentsManifest
-import AgentsUpdates
 import ArgumentParser
 import Foundation
+import KagomeCore
+import KagomeInstructions
+import KagomeManifest
+import KagomeUpdates
 
 struct InstructionsCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
@@ -38,7 +38,7 @@ struct AddInstructions: ParsableCommand {
 
   @Argument(
     help:
-      "Git URL, local Git directory or declared source alias, optionally followed by selectors such as @branch:main; '.' selects the project's own instructions in .agent/instructions."
+      "Git URL, local Git directory or declared source alias, optionally followed by selectors such as @branch:main; '.' selects the project's own instructions in .agents/instructions."
   )
   var source: String
   @Argument(
@@ -50,7 +50,7 @@ struct AddInstructions: ParsableCommand {
   @OptionGroup var agents: InstructionAgentOptions
   @OptionGroup var discovery: SourcePathOptions
   @OptionGroup var requirements: RequirementOptions
-  @Flag(help: "Show differences, then take over target files that agents did not generate.")
+  @Flag(help: "Show differences, then take over target files that Facet did not generate.")
   var replace = false
 
   func run() throws {
@@ -66,7 +66,7 @@ struct AddInstructions: ParsableCommand {
     }
     guard let result = outcome.result else {
       Terminal.availableInstructions(outcome.available)
-      Terminal.write("Select names with 'agents instruction add <source> <names...>'.\n")
+      Terminal.write("Select names with 'facet instruction add <source> <names...>'.\n")
       return
     }
     let paths = location.paths
@@ -171,7 +171,7 @@ struct UpdateInstructions: AsyncParsableCommand {
 
   @OptionGroup var options: UpdateOptions
   @OptionGroup var agents: InstructionAgentOptions
-  @Flag(help: "With --apply, take over target files that agents did not generate.")
+  @Flag(help: "With --apply, take over target files that Facet did not generate.")
   var replace = false
 
   func validate() throws {
@@ -269,7 +269,8 @@ struct ExportInstructions: ParsableCommand {
 struct InitializeInstructions: ParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "init",
-    abstract: "Create an instructions file with front matter in the project's .agent/instructions.")
+    abstract: "Create an instructions file with front matter in the project's .agents/instructions."
+  )
 
   @Argument(help: "New instructions file name, without the .md extension.") var name: String
 

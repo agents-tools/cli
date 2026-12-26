@@ -1,5 +1,5 @@
-import AgentsCore
-import AgentsUpdates
+import KagomeCore
+import KagomeUpdates
 
 struct MarketplaceResolutionReport: Encodable {
   struct NodeID: Encodable {

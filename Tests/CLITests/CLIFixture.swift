@@ -1,7 +1,7 @@
-import AgentsCore
-import AgentsManifest
 import Crypto
 import Foundation
+import KagomeCore
+import KagomeManifest
 import Testing
 
 struct CLIResult {
@@ -22,7 +22,11 @@ final class CLIFixture {
   let environment: [String: String]
 
   init() throws {
-    root = FileManager.default.temporaryDirectory.appendingPathComponent("agents-cli-\(UUID())")
+    let parent =
+      ProcessInfo.processInfo.environment["TMPDIR"].map {
+        URL(fileURLWithPath: $0, isDirectory: true)
+      } ?? FileManager.default.temporaryDirectory
+    root = parent.standardizedFileURL.appendingPathComponent("facet-cli-\(UUID())")
     home = root.appendingPathComponent("home")
     project = root.appendingPathComponent("project")
     source = root.appendingPathComponent("source")
@@ -61,11 +65,11 @@ final class CLIFixture {
     // The test bundle sits beside the executable in any scratch path, including release validation.
     let bundleProducts = Bundle(for: ProductsLocator.self).bundleURL.deletingLastPathComponent()
     let candidates = [
-      bundleProducts.appendingPathComponent("agents"),
-      testBinary.deletingLastPathComponent().appendingPathComponent("agents"),
+      bundleProducts.appendingPathComponent("facet"),
+      testBinary.deletingLastPathComponent().appendingPathComponent("facet"),
       testBinary.deletingLastPathComponent().deletingLastPathComponent()
-        .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("agents"),
-      package.appendingPathComponent(".build/debug/agents"),
+        .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("facet"),
+      package.appendingPathComponent(".build/debug/facet"),
     ]
     return try #require(
       candidates.first { FileManager.default.isExecutableFile(atPath: $0.path) })
@@ -115,16 +119,31 @@ final class CLIFixture {
   }
 
   func state(_ name: String, scope: String = "project") -> URL {
-    (scope == "user"
-      ? home.appendingPathComponent(".agents") : project.appendingPathComponent(".agent"))
-      .appendingPathComponent(name)
+    let user = scope == "user"
+    switch name {
+    case "facet.yaml", "facet.lock":
+      return (user ? home.appendingPathComponent(".config/kagome") : project)
+        .appendingPathComponent(name)
+    case "policy.yaml":
+      return
+        (user
+        ? home.appendingPathComponent(".config/kagome") : project.appendingPathComponent(".agents"))
+        .appendingPathComponent(name)
+    default:
+      return
+        (user
+        ? home.appendingPathComponent(".local/state/kagome")
+        : project.appendingPathComponent(".agents/.facet"))
+        .appendingPathComponent(name)
+    }
   }
 
   @discardableResult
   func writeUnstartedJournal(scope: String = "project") throws -> Data {
     let journal = state("transaction.new", scope: scope)
-    let directory = (scope == "user" ? home : project).resolvingSymlinksInPath()
-      .appendingPathComponent(journal.deletingLastPathComponent().lastPathComponent)
+    let parent = journal.deletingLastPathComponent()
+    try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+    let directory = parent.resolvingSymlinksInPath()
     let attributes = try FileManager.default.attributesOfItem(atPath: directory.path)
     let device = try #require(attributes[.systemNumber] as? NSNumber)
     let inode = try #require(attributes[.systemFileNumber] as? NSNumber)
@@ -132,7 +151,7 @@ final class CLIFixture {
     let scopeIdentity = SHA256.hash(data: identity).map { String(format: "%02x", $0) }.joined()
     // An unstarted generation owns no staged files or shared reservations.
     let bytes = try JSONSerialization.data(withJSONObject: [
-      "version": 1, "id": UUID().uuidString, "scope": scopeIdentity, "roots": [:],
+      "version": 2, "id": UUID().uuidString, "scope": scopeIdentity, "roots": [:],
       "phase": "preparing", "entries": [], "containers": [], "footprint": [],
       "disposing": false, "reservationsReady": false, "finalized": false,
     ])
@@ -149,7 +168,7 @@ final class CLIFixture {
   }
 
   func writeManifest(_ source: String, scope: String = "project") throws {
-    let url = state("agents.yaml", scope: scope)
+    let url = state("facet.yaml", scope: scope)
     try FileManager.default.createDirectory(
       at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
     try Data((source + "\n").utf8).write(to: url)

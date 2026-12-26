@@ -1,14 +1,14 @@
 #!/bin/sh
-# <xbar.title>Agents accounts</xbar.title>
+# <xbar.title>Facet accounts</xbar.title>
 export PATH="${PATH:+$PATH:}$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
-agents="$(command -v agents)" || { echo 'Agents CLI not found'; exit 0; }
-command -v jq >/dev/null || { echo 'Agents requires jq'; exit 0; }
-status="$("$agents" credentials status --json)" || { echo 'Agents status failed'; exit 0; }
-usage="$("$agents" usage --cached --json)" || { echo 'Agents usage failed'; exit 0; }
+facet="$(command -v facet)" || { echo 'Facet CLI not found'; exit 0; }
+command -v jq >/dev/null || { echo 'Facet requires jq'; exit 0; }
+status="$("$facet" credentials status --json)" || { echo 'Facet status failed'; exit 0; }
+usage="$("$facet" usage --cached --json)" || { echo 'Facet usage failed'; exit 0; }
 
-printf '%s\n' "$status" "$usage" | jq -sr --arg agents "$agents" '
+printf '%s\n' "$status" "$usage" | jq -sr --arg facet "$facet" '
   def action($params):
-    " | bash=\($agents | @json) " +
+    " | bash=\($facet | @json) " +
     ($params | to_entries | map("param\(.key + 1)=\(.value)") | join(" ")) +
     " terminal=false refresh=true";
   def remaining:
@@ -19,6 +19,7 @@ printf '%s\n' "$status" "$usage" | jq -sr --arg agents "$agents" '
   def statusLabel:
     if .active then "active"
     elif .leaseMode == "exclusive" then "locked"
+    elif (.remainingCooldownSeconds // 0) > 0 then "cooldown"
     elif .leaseMode == "shared" then "active (\(.activeSessionCount))"
     elif .available then "available"
     else "unavailable" end;
@@ -28,7 +29,7 @@ printf '%s\n' "$status" "$usage" | jq -sr --arg agents "$agents" '
   | .[0] as $status
   | INDEX(.[1].profiles[]; identity) as $usage
   | $status.cli.profiles as $cli
-  | "Agents · \($cli | map(select(.available)) | length)/\($cli | length) CLI ready",
+  | "Facet · \($cli | map(select(.available)) | length)/\($cli | length) CLI ready",
     "---",
     (["app", "cli"][] as $domain
       | $status[$domain] | select(.supported != false)

@@ -1,7 +1,7 @@
-import AgentsCore
-import AgentsUpdates
 import ArgumentParser
 import Foundation
+import KagomeCore
+import KagomeUpdates
 
 struct CreateAuthorProject: ParsableCommand {
   static let configuration = CommandConfiguration(
@@ -32,7 +32,7 @@ struct PackAuthorProject: ParsableCommand {
     }
     if publishTo != nil && reviewedDigest == nil {
       throw ValidationError(
-        "Run agents package bundle pack, then supply its digest with --reviewed-digest")
+        "Run facet package bundle pack, then supply its digest with --reviewed-digest")
     }
   }
 

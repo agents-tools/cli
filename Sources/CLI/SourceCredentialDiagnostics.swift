@@ -1,8 +1,8 @@
-import AgentsCore
-import AgentsManifest
-import AgentsUpdates
 import ArgumentParser
 import Foundation
+import KagomeCore
+import KagomeManifest
+import KagomeUpdates
 
 enum SourceCredentialDiagnostics {
   static func run(

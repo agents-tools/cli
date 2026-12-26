@@ -112,11 +112,39 @@
           "checks"
         ]
       }
+    },
+    "paths": {
+      "type": "array",
+      "description": "The resolved Kagome paths and their configuration sources.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "default",
+              "xdg",
+              "override"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "source"
+        ]
+      }
     }
   },
   "required": [
     "schemaVersion",
     "ok",
-    "roots"
+    "roots",
+    "paths"
   ]
 }

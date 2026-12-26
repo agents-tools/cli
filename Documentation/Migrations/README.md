@@ -1,6 +1,6 @@
 # Migrations
 
-This directory holds transition and cutover records for `agents-tools/cli`.
+This directory holds transition and cutover records for `kagome-sh/facet`.
 
 There are no migrations yet.
 

@@ -1,5 +1,5 @@
-import AgentsCore
 import Foundation
+import KagomeCore
 import Testing
 
 @testable import CLI
@@ -32,17 +32,17 @@ struct ExecutableTests {
     let displayPath = scope == "user" ? "~/.codex/skills/demo" : ".agents/skills/demo"
     #expect(humanList.contains(displayPath))
     #expect(!humanList.contains(installed.path))
-    let lock = try Data(contentsOf: fixture.state("agents.resolved", scope: scope))
+    let lock = try Data(contentsOf: fixture.state("facet.lock", scope: scope))
     let ledger = try JSONDecoder().decode(ResolvedLedger.self, from: lock)
     #expect(ledger.deployments.map(\.route) == ["agents/skill"])
-    let declaration = try Data(contentsOf: fixture.state("agents.yaml", scope: scope))
+    let declaration = try Data(contentsOf: fixture.state("facet.yaml", scope: scope))
     try FileManager.default.removeItem(at: installed)
     let missing = try fixture.success(["doctor", "--json"] + scopeArguments).json()
     let roots = try #require(missing["roots"] as? [[String: Any]])
     let checks = try #require(roots.first?["checks"] as? [[String: Any]])
     #expect(checks.contains { $0["id"] as? String == "missing" })
     try fixture.success(["install"] + scopeArguments)
-    #expect(try Data(contentsOf: fixture.state("agents.resolved", scope: scope)) == lock)
+    #expect(try Data(contentsOf: fixture.state("facet.lock", scope: scope)) == lock)
     let file = installed.appendingPathComponent("SKILL.md")
     let original = try Data(contentsOf: file)
     try fixture.skill(body: "Updated upstream content")
@@ -74,8 +74,8 @@ struct ExecutableTests {
       Set(before.keys) == ["kind", "base64", "executable"] && before["kind"] as? String == "file")
     #expect(Data(base64Encoded: try #require(before["base64"] as? String)) == original)
     #expect(try Data(contentsOf: file) == original)
-    #expect(try Data(contentsOf: fixture.state("agents.resolved", scope: scope)) == lock)
-    #expect(try Data(contentsOf: fixture.state("agents.yaml", scope: scope)) == declaration)
+    #expect(try Data(contentsOf: fixture.state("facet.lock", scope: scope)) == lock)
+    #expect(try Data(contentsOf: fixture.state("facet.yaml", scope: scope)) == declaration)
     let applied = try fixture.success(["update", "--apply"] + scopeArguments)
     let diffIndex = try #require(applied.stdout.range(of: "+Updated upstream content")?.lowerBound)
     let appliedIndex = try #require(applied.stdout.range(of: "Updated ")?.lowerBound)
@@ -157,7 +157,7 @@ struct ExecutableTests {
     let available = try fixture.success(["skill", "add", fixture.source.path])
     #expect(available.stdout.contains("one") && available.stdout.contains("two"))
     #expect(available.stdout.contains("--all"))
-    #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.yaml").path))
+    #expect(!FileManager.default.fileExists(atPath: fixture.state("facet.yaml").path))
     let list = try fixture.success([
       "skill", "list", fixture.source.path, "--full-depth", "--path", "skills", "--json",
     ]).json()
@@ -210,7 +210,7 @@ struct ExecutableTests {
     let report = try fixture.success([
       "doctor", "--root", fixture.project.path, fixture.source.path, "--json",
     ]).json()
-    #expect(Set(report.keys) == ["schemaVersion", "ok", "roots"])
+    #expect(Set(report.keys) == ["schemaVersion", "ok", "roots", "paths"])
     #expect(report["schemaVersion"] as? Int == 1 && report["ok"] as? Bool == true)
     let roots = try #require(report["roots"] as? [[String: Any]])
     #expect(roots.count == 2)
@@ -219,9 +219,10 @@ struct ExecutableTests {
       #expect(root["scope"] as? String == "project")
       #expect((root["checks"] as? [Any])?.isEmpty == true)
     }
-    #expect(!FileManager.default.fileExists(atPath: fixture.state("agents.yaml").path))
+    #expect(!FileManager.default.fileExists(atPath: fixture.state("facet.yaml").path))
     #expect(
-      !FileManager.default.fileExists(atPath: fixture.project.appendingPathComponent(".agent").path)
+      !FileManager.default.fileExists(
+        atPath: fixture.project.appendingPathComponent(".agents/.facet").path)
     )
     try fixture.skill()
     try fixture.commit()
@@ -253,6 +254,36 @@ struct ExecutableTests {
     #expect(existing.status == 1 && existing.stderr.contains("already exists"))
   }
 
+  @Test func doctorReportsTheCompleteResolvedPathTable() throws {
+    let fixture = try CLIFixture()
+    let xdg = fixture.root.appendingPathComponent("config")
+    let override = fixture.root.appendingPathComponent("cache")
+    let inputs = ["XDG_CONFIG_HOME": xdg.path, "KAGOME_CACHE_HOME": override.path]
+    let runtime = RuntimeEnvironment(
+      projectDirectory: fixture.project,
+      environment: fixture.environment.merging(inputs) { _, value in value })
+    let expected = try runtime.resolvedPaths().report.entries
+
+    let json = try fixture.success(["doctor", "--json"], environment: inputs)
+      .validatedJSON(schema: "doctor")
+    let paths = try #require(json["paths"] as? [[String: String]])
+    #expect(paths.map { $0["name"] } == expected.map(\.name))
+    #expect(paths.map { $0["path"] } == expected.map { $0.url.path })
+    #expect(paths.first { $0["name"] == "facet.yaml" }?["source"] == "xdg")
+    #expect(paths.first { $0["name"] == "http" }?["source"] == "override")
+    #expect(paths.first { $0["name"] == "authored" }?["source"] == "default")
+
+    let human = try fixture.success(["doctor"], environment: inputs)
+    for row in paths {
+      let name = try #require(row["name"])
+      let path = try #require(row["path"])
+      let source = try #require(row["source"])
+      #expect(human.stdout.contains("  \(name)  \(path)  (\(source))\n"))
+    }
+    #expect(!FileManager.default.fileExists(atPath: xdg.path))
+    #expect(!FileManager.default.fileExists(atPath: override.path))
+  }
+
   @Test(arguments: ["project", "user"])
   func doctorLeavesPendingRecoveryUnchanged(_ scope: String) throws {
     let fixture = try CLIFixture()
@@ -260,8 +291,8 @@ struct ExecutableTests {
     let cache = fixture.state("cache/content", scope: scope)
     try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
     let files = [
-      fixture.state("transaction.new", scope: scope), fixture.state("agents.yaml", scope: scope),
-      fixture.state("agents.resolved", scope: scope), cache.appendingPathComponent("snapshot"),
+      fixture.state("transaction.new", scope: scope), fixture.state("facet.yaml", scope: scope),
+      fixture.state("facet.lock", scope: scope), cache.appendingPathComponent("snapshot"),
     ]
     try fixture.writeUnstartedJournal(scope: scope)
     for (file, content) in zip(
@@ -272,20 +303,22 @@ struct ExecutableTests {
         Data([0, 255]),
       ])
     {
+      try FileManager.default.createDirectory(
+        at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
       try content.write(to: file)
     }
     let paths = try FileManager.default.subpathsOfDirectory(atPath: state.path).sorted()
     let before = try files.map { try Data(contentsOf: $0) }
     let remedy =
       scope == "user"
-      ? "run 'agents install --scope user' to finish recovery"
-      : "run 'agents install' in '\(fixture.project.path)' to finish recovery"
+      ? "run 'facet install --scope user' to finish recovery"
+      : "run 'facet install' in '\(fixture.project.path)' to finish recovery"
     for json in [false, true] {
       let result = try fixture.run(["doctor", "--scope", scope] + (json ? ["--json"] : []))
       #expect(result.status == 1 && result.stderr.isEmpty)
       if json {
         let report = try result.json()
-        #expect(Set(report.keys) == ["schemaVersion", "ok", "roots"])
+        #expect(Set(report.keys) == ["schemaVersion", "ok", "roots", "paths"])
         #expect(report["ok"] as? Bool == false)
         let roots = try #require(report["roots"] as? [[String: Any]])
         #expect(roots.count == 1 && roots.first?["ok"] as? Bool == false)
@@ -307,7 +340,8 @@ struct ExecutableTests {
         #expect(result.stdout.contains("skills error: Transaction recovery is pending"))
         #expect(result.stdout.contains("instructions error: Transaction recovery is pending"))
         #expect(result.stdout.contains(remedy))
-        #expect(result.stdout.contains(scope == "user" ? "(~/.agents)" : "(.agent)"))
+        #expect(
+          result.stdout.contains(scope == "user" ? "(~/.local/state/kagome)" : "(.agents/.facet)"))
       }
       #expect(try FileManager.default.subpathsOfDirectory(atPath: state.path).sorted() == paths)
       #expect(try files.map { try Data(contentsOf: $0) } == before)
@@ -326,12 +360,13 @@ struct ExecutableTests {
     try Data("---\nname: demo\ndescription: Discoverable skill\n---\n\nBody\n".utf8)
       .write(to: skill)
     let message =
-      "Transaction recovery is pending; run 'agents install --scope user' to finish recovery."
+      "Transaction recovery is pending; run 'facet install --scope user' to finish recovery."
     let human = try fixture.run(["doctor", "--root", fixture.source.path])
     #expect(human.status == 1 && human.stderr.isEmpty)
     #expect(
-      human.stdout
-        == "\(fixture.source.path) (project)\n  instructions error: \(message) (~/.agents)\n")
+      human.stdout.hasSuffix(
+        "\(fixture.source.path) (project)\n  instructions error: \(message) (~/.local/state/kagome)\n"
+      ))
     let json = try fixture.run(["doctor", "--root", fixture.source.path, "--json"])
     #expect(json.status == 1 && json.stderr.isEmpty)
     let report = try json.json()
@@ -476,13 +511,13 @@ struct ExecutableTests {
       result.stdout.contains(
         """
         Examples:
-          agents skill add github.com/owner/skills pdf-forms
-          agents skill list
-          agents instruction add <source> canonical-artifacts
-          agents instruction render chatgpt <prompt> | pbcopy
-          agents install
-          agents update               Preview what re-resolving would change
-          agents update --apply       Write the updates and the new lock
+          facet skill add github.com/owner/skills pdf-forms
+          facet skill list
+          facet instruction add <source> canonical-artifacts
+          facet instruction render chatgpt <prompt> | pbcopy
+          facet install
+          facet update               Preview what re-resolving would change
+          facet update --apply       Write the updates and the new lock
         """))
   }
 
@@ -492,7 +527,7 @@ struct ExecutableTests {
         ["skill", "add"], ["skill", "list"], ["skill", "remove"], ["skill", "update"],
         ["install"], ["update"], ["doctor"],
       ],
-      "Where state lives: project (./.agent) or user (~/.agents). Default: project."
+      "Select project or user scope. Default: project."
     ),
     (
       [["skill", "add"]],
@@ -527,7 +562,7 @@ struct ExecutableTests {
 
   @Test func version() throws {
     let fixture = try CLIFixture()
-    #expect(try fixture.success(["--version"]).stdout == "agents \(BuildInfo.version)\n")
+    #expect(try fixture.success(["--version"]).stdout == "facet \(BuildInfo.version)\n")
   }
 
   @Test(arguments: [
@@ -563,7 +598,7 @@ struct ExecutableTests {
     #expect(result.status == 64)
     #expect(result.stdout.isEmpty && result.stderr.hasPrefix("Error:"))
     #expect(result.stderr.split(separator: "\n").dropFirst().allSatisfy { $0.hasPrefix("  ") })
-    #expect(result.stderr.hasSuffix("\n  Run 'agents --help' for usage.\n"))
+    #expect(result.stderr.hasSuffix("\n  Run 'facet --help' for usage.\n"))
     if arguments.contains("unknown") {
       #expect(result.stderr.contains("Unknown command 'unknown'"))
     } else if arguments.contains("-") {
@@ -595,7 +630,7 @@ extension ExecutableTests {
     let groups = [
       (
         "WORKSPACE",
-        ["install", "update", "watch", "explain", "doctor", "audit", "manifest", "lifecycle"]
+        ["install", "update", "explain", "doctor", "audit", "manifest", "lifecycle"]
       ),
       ("COMPONENTS", ["skill", "instruction", "mcp", "plugin", "component"]),
       ("PACKAGES", ["package"]),
@@ -625,13 +660,13 @@ extension ExecutableTests {
     (["package", "bundle"], ["init", "pack", "inspect", "import", "export", "export-plugin"]),
     (["policy", "source"], ["show", "set"]),
     (["component"], ["list", "add-group", "remove", "inventory", "import", "export-patch"]),
-    (["credentials", "cli", "alias"], ["list", "init", "sync", "resolve"]),
+    (["credentials", "cli"], ["login", "list", "remove", "cooldown"]),
   ])
   func nestedCommandHelp(path: [String], commands: [String]) throws {
     let fixture = try CLIFixture()
     let help = try fixture.success(path + ["--help"]).stdout
     for command in commands {
-      #expect(help.contains("\n  \(command) "))
+      #expect(help.contains("\n  \(command) ") || help.contains("\n  \(command), "))
     }
   }
 

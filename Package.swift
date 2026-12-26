@@ -3,32 +3,33 @@
 import PackageDescription
 
 let package = Package(
-  name: "cli",
+  name: "facet",
   platforms: [.macOS(.v15)],
-  products: [.executable(name: "agents", targets: ["CLI"])],
+  products: [.executable(name: "facet", targets: ["CLI"])],
   dependencies: [
     .package(url: "https://github.com/apple/swift-argument-parser", from: "1.7.0"),
-    .package(url: "https://github.com/agents-tools/agents-core.git", branch: "master"),
+    .package(path: "../core"),
   ],
   targets: [
     .executableTarget(
       name: "CLI",
       dependencies: [
         .product(name: "ArgumentParser", package: "swift-argument-parser"),
-        .product(name: "AgentsCore", package: "agents-core"),
-        .product(name: "AgentsManifest", package: "agents-core"),
-        .product(name: "AgentsSkills", package: "agents-core"),
-        .product(name: "AgentsInstructions", package: "agents-core"),
-        .product(name: "AgentsUpdates", package: "agents-core"),
-        .product(name: "AgentsCredentials", package: "agents-core"),
-        .product(name: "AgentsUsage", package: "agents-core"),
+        .product(name: "KagomePaths", package: "core"),
+        .product(name: "KagomeCore", package: "core"),
+        .product(name: "KagomeManifest", package: "core"),
+        .product(name: "KagomeSkills", package: "core"),
+        .product(name: "KagomeInstructions", package: "core"),
+        .product(name: "KagomeUpdates", package: "core"),
+        .product(name: "KagomeCredentials", package: "core"),
+        .product(name: "KagomeUsage", package: "core"),
       ]),
     .testTarget(
       name: "CLITests",
       dependencies: [
-        "CLI", .product(name: "AgentsManifest", package: "agents-core"),
-        .product(name: "AgentsCredentials", package: "agents-core"),
-        .product(name: "AgentsUsage", package: "agents-core"),
+        "CLI", .product(name: "KagomeManifest", package: "core"),
+        .product(name: "KagomeCredentials", package: "core"),
+        .product(name: "KagomeUsage", package: "core"),
       ]),
   ],
   swiftLanguageModes: [.v6]
