@@ -3,13 +3,13 @@ set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 mounts=(--volume "$root:/workspace")
-if grep -Eq '^[[:space:]]*\.package\([[:space:]]*path:[[:space:]]*"\.\./core/?"' "$root/Package.swift"; then
-  core="$root/../core"
+if grep -Eq '^[[:space:]]*\.package\([[:space:]]*path:[[:space:]]*"\.\./kagome-core/?"' "$root/Package.swift"; then
+  core="$root/../kagome-core"
   if [[ ! -f "$core/Package.swift" ]]; then
-    printf 'Package.swift requires ../core. Expected a core checkout at %s.\n' "$core" >&2
+    printf 'Package.swift requires ../kagome-core. Expected a Kagome Core checkout at %s.\n' "$core" >&2
     exit 1
   fi
-  mounts+=(--mount "type=bind,source=$core,target=/core,readonly")
+  mounts+=(--mount "type=bind,source=$core,target=/kagome-core,readonly")
 fi
 
 image=$(docker build --quiet \

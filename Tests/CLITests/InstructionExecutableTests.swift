@@ -162,14 +162,14 @@ struct InstructionExecutableTests {
     let rules = (user ? fixture.home : fixture.project).appendingPathComponent(".cursor/rules")
     let targetPrefix = user ? "~/.cursor/rules/" : ".cursor/rules/"
     let preview = try fixture.success(["update"] + args)
-    #expect(preview.stdout.contains(targetPrefix + "agents-"))
+    #expect(preview.stdout.contains(targetPrefix + "facet-"))
     #expect(!FileManager.default.fileExists(atPath: rules.path))
     try fixture.success(["update", "--apply"] + args)
     let files = try FileManager.default.contentsOfDirectory(
       at: rules, includingPropertiesForKeys: nil)
     #expect(files.count == 1)
     let rule = try #require(files.first)
-    #expect(rule.lastPathComponent.hasPrefix("agents-review-") && rule.pathExtension == "mdc")
+    #expect(rule.lastPathComponent.hasPrefix("facet-review-") && rule.pathExtension == "mdc")
     let bytes = try Data(contentsOf: rule)
     let text = String(decoding: bytes, as: UTF8.self)
     #expect(text.contains("Cursor-specific instructions."))

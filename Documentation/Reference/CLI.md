@@ -39,7 +39,7 @@ The corresponding suffixes are `CONFIG_HOME`, `DATA_HOME`, `STATE_HOME` and `CAC
 
 ### Personal declarations
 
-In Git, the effective plan combines repository declarations, matching [user profiles](https://github.com/kagome-sh/core/blob/master/Documentation/Reference/Manifest.md#personal-declarations)
+In Git, the effective plan combines repository declarations, matching [user profiles](https://github.com/kagome-sh/kagome-core/blob/master/Documentation/Reference/Manifest.md#personal-declarations)
 and the primary checkout's local overlay, even without a repository manifest.
 `explain` shows both roots, manifest presence, overlay status, profile matches, ownership and provenance.
 Any matching clause qualifies a profile. Predicates within a clause must all match and a matching `not` excludes it.
@@ -58,7 +58,7 @@ The declaration survives deployment failure. Repository declaration and lock sta
 `manifest` and `manifest inspect` read existing YAML under a shared lock. They summarize sources and counts
 without fetching, resolving symbolic groups or conditions, accessing secrets, inspecting native files or launching programs.
 The [manifest dump](ManifestDump.md) passes through byte-for-byte. Core accepts the complete
-[format](https://github.com/kagome-sh/core/blob/master/Documentation/Reference/Manifest.md) for inspection
+[format](https://github.com/kagome-sh/kagome-core/blob/master/Documentation/Reference/Manifest.md) for inspection
 and diagnoses unsupported deployment constructs separately. Missing files, invalid input and pending recovery
 exit 1 with empty stdout. YAML diagnostics give path, line, UTF-8 byte column, severity, stable code and related locations.
 
@@ -145,12 +145,11 @@ Reads use recorded recipients. Lists distinguish available headings and descript
   Scoped sections identify patterns below the heading and use their existing common project directory.
   Existing Claude files receive managed imports where needed. Local links must resolve inside the project and are forbidden in user targets.
 - Cursor shares project `AGENTS.md` for sections assigned to another host using that file.
-  Other sections get individual `.cursor/rules/agents-*.mdc` files, always on unless scoped with a YAML `globs` list and `alwaysApply: false`.
-  User rules in `~/.cursor/rules/agents-*.mdc` are always on for projects under HOME through ancestor discovery.
+  Other sections get individual `.cursor/rules/facet-*.mdc` files, always on unless scoped with a YAML `globs` list and `alwaysApply: false`.
+  User rules in `~/.cursor/rules/facet-*.mdc` are always on for projects under HOME through ancestor discovery.
 - Antigravity and agy read one `trigger: always_on` Markdown file per section under `.agents/rules/` or `~/.gemini/config/rules/`.
   The 24,000 UTF-8 byte limit includes expanded references and front matter. Errors identify the rule and size.
   Previews advise on the shared 20,000-token global and always-on budget.
-  Memex migration requires identical source path, revision and bytes. Differences or unmanaged destinations conflict.
 
 The first-line notice determines legacy ownership even with a lock. Install and update replace drift beneath it.
 Nonblank foreign targets block mutations. Only add and applied update can take them over with `--replace` after displaying the diff.

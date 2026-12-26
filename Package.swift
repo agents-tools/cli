@@ -8,28 +8,28 @@ let package = Package(
   products: [.executable(name: "facet", targets: ["CLI"])],
   dependencies: [
     .package(url: "https://github.com/apple/swift-argument-parser", from: "1.7.0"),
-    .package(path: "../core"),
+    .package(path: "../kagome-core"),
   ],
   targets: [
     .executableTarget(
       name: "CLI",
       dependencies: [
         .product(name: "ArgumentParser", package: "swift-argument-parser"),
-        .product(name: "KagomePaths", package: "core"),
-        .product(name: "KagomeCore", package: "core"),
-        .product(name: "KagomeManifest", package: "core"),
-        .product(name: "KagomeSkills", package: "core"),
-        .product(name: "KagomeInstructions", package: "core"),
-        .product(name: "KagomeUpdates", package: "core"),
-        .product(name: "KagomeCredentials", package: "core"),
-        .product(name: "KagomeUsage", package: "core"),
+        .product(name: "KagomePaths", package: "kagome-core"),
+        .product(name: "KagomeCore", package: "kagome-core"),
+        .product(name: "KagomeManifest", package: "kagome-core"),
+        .product(name: "KagomeSkills", package: "kagome-core"),
+        .product(name: "KagomeInstructions", package: "kagome-core"),
+        .product(name: "KagomeUpdates", package: "kagome-core"),
+        .product(name: "KagomeCredentials", package: "kagome-core"),
+        .product(name: "KagomeUsage", package: "kagome-core"),
       ]),
     .testTarget(
       name: "CLITests",
       dependencies: [
-        "CLI", .product(name: "KagomeManifest", package: "core"),
-        .product(name: "KagomeCredentials", package: "core"),
-        .product(name: "KagomeUsage", package: "core"),
+        "CLI", .product(name: "KagomeManifest", package: "kagome-core"),
+        .product(name: "KagomeCredentials", package: "kagome-core"),
+        .product(name: "KagomeUsage", package: "kagome-core"),
       ]),
   ],
   swiftLanguageModes: [.v6]

@@ -33,7 +33,7 @@
 Declare skills, instructions, commands, subagents, MCP servers and settings once,
 restore their locked content with `install`, and preview changes before applying
 an update. Facet supports Codex, Claude Code, Cursor, Gemini CLI, OpenCode, and Antigravity through
-[kagome-sh/core](https://github.com/kagome-sh/core).
+[kagome-sh/kagome-core](https://github.com/kagome-sh/kagome-core).
 
 The executable owns commands and terminal presentation. Core owns source
 resolution, declarations, locks, discovery, installation, recovery, provider
@@ -65,7 +65,7 @@ facet --help
 To build from source on macOS or Linux, place the Kagome Core and Facet checkouts side by side:
 
 ```sh
-git clone https://github.com/kagome-sh/core.git
+git clone https://github.com/kagome-sh/kagome-core.git
 git clone https://github.com/kagome-sh/facet.git
 cd facet
 swift build -c release
@@ -124,7 +124,7 @@ On macOS, switching a saved app login also changes the default bare CLI login.
 [SwiftBar example](Examples/swiftbar-facet.10s.sh) uses cached quota for polling and requires `jq`.
 
 Declarations live in `facet.yaml` for project scope or
-`~/.config/kagome/facet.yaml` for user scope. The [manifest format](https://github.com/kagome-sh/core/blob/master/Documentation/Reference/Manifest.md)
+`~/.config/kagome/facet.yaml` for user scope. The [manifest format](https://github.com/kagome-sh/kagome-core/blob/master/Documentation/Reference/Manifest.md)
 uses a versioned YAML mapping. `facet manifest` summarizes local declarations.
 Add `--json` for the manifest object and source locations.
 
@@ -216,7 +216,7 @@ Executable tests create local Git sources and isolated homes in the system
 temporary directory. Every child process uses an explicit environment rather
 than inheriting agent or Git configuration. Fixtures are removed after tests.
 
-SwiftPM resolves Core from the adjacent `../core` checkout. Follow the
+SwiftPM resolves Core from the adjacent `../kagome-core` checkout. Follow the
 [release checklist](Documentation/Reference/Release.md) when preparing a release.
 The CLI version is defined once in `Sources/CLI/EntryPoint.swift`.
 

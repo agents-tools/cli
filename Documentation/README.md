@@ -34,7 +34,7 @@ fonts and catalog.
 
 The package manifest owns target and dependency configuration. Shared lifecycle
 architecture is documented in
-[core](https://github.com/kagome-sh/core/tree/master/Documentation/Architecture).
-Its [command proposal](https://github.com/kagome-sh/core/blob/master/Documentation/Proposals/AgentInstructions.md)
+[core](https://github.com/kagome-sh/kagome-core/tree/master/Documentation/Architecture).
+Its [command proposal](https://github.com/kagome-sh/kagome-core/blob/master/Documentation/Proposals/AgentInstructions.md)
 describes the broader command design; the CLI reference describes the implemented
 surface in this repository.

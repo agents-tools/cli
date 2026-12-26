@@ -1,8 +1,8 @@
 # Releasing Facet
 
-Release in dependency order: **kagome-sh/core → Facet and skill → their
+Release in dependency order: **kagome-sh/kagome-core → Facet and skill → their
 Homebrew taps**. This checklist owns the `facet` executable release. Core owns
-its [release policy](https://github.com/kagome-sh/core/blob/master/Documentation/Reference/Release.md);
+its [release policy](https://github.com/kagome-sh/kagome-core/blob/master/Documentation/Reference/Release.md);
 the [Kagome tap](https://github.com/kagome-sh/homebrew-tap#readme) owns formula
 maintenance and publication. Tagging, releases, and tap publication require
 maintainer authorization.
@@ -21,7 +21,7 @@ changelog entry in the requirement's final delivery candidate.
    minor-bounded range while core is `0.x`, for example:
 
    ```swift
-   .package(url: "https://github.com/kagome-sh/core.git", "0.3.8"..<"0.4.0")
+   .package(url: "https://github.com/kagome-sh/kagome-core.git", "0.3.8"..<"0.4.0")
    ```
 
    Use the actual released version and the next minor version with patch zero.
@@ -80,7 +80,7 @@ check of the built release binary against realistic user host configuration
 and `.build/release-validation/release/facet doctor --scope user --json`) to
 verify real-scale configuration parsing without mutating host state. Set the
 intended version explicitly. `facet`
-uses unprefixed `X.Y.Z` tags, matching kagome-sh/core.
+uses unprefixed `X.Y.Z` tags, matching kagome-sh/kagome-core.
 
 Before using the intended version, run the guard below once with a deliberately
 different proposed version. Immediately confirm that

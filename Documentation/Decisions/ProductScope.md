@@ -60,7 +60,7 @@ with a macOS GUI.
 
 - Accepted by the repository owner (showxu) on 2026-10-28.
 - Front ends over core: [Front Ends](FrontEnds.md)
-- Manifest and components: [core decisions](https://github.com/kagome-sh/core/tree/master/Documentation/Decisions)
+- Manifest and components: [core decisions](https://github.com/kagome-sh/kagome-core/tree/master/Documentation/Decisions)
 - Configuration application clarified by the owner on 2026-11-06:
-  [Configuration Application](https://github.com/kagome-sh/core/blob/19be46f3c38efbd32bb95ae33649d1b141b7efe6/Documentation/Decisions/ConfigurationApplication.md)
+  [Configuration Application](https://github.com/kagome-sh/kagome-core/blob/19be46f3c38efbd32bb95ae33649d1b141b7efe6/Documentation/Decisions/ConfigurationApplication.md)
 - Current commands: [CLI reference](../Reference/CLI.md)

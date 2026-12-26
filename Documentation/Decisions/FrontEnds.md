@@ -82,5 +82,5 @@ can disagree with each other and with any CLI.
 - Accepted by the repository owner (showxu) on 2026-10-28.
 - Product scope: [Product Scope](ProductScope.md)
 - Configuration application clarified by the owner on 2026-11-06:
-  [Configuration Application](https://github.com/kagome-sh/core/blob/19be46f3c38efbd32bb95ae33649d1b141b7efe6/Documentation/Decisions/ConfigurationApplication.md)
+  [Configuration Application](https://github.com/kagome-sh/kagome-core/blob/19be46f3c38efbd32bb95ae33649d1b141b7efe6/Documentation/Decisions/ConfigurationApplication.md)
 - Current architecture: [Architecture](../Architecture/README.md)
