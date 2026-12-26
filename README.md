@@ -62,10 +62,9 @@ brew install kagome-sh/tap/facet
 facet --help
 ```
 
-To build from source on macOS or Linux, place the Kagome Core and Facet checkouts side by side:
+To build from source on macOS or Linux:
 
 ```sh
-git clone https://github.com/kagome-sh/kagome-core.git
 git clone https://github.com/kagome-sh/facet.git
 cd facet
 swift build -c release
@@ -216,7 +215,7 @@ Executable tests create local Git sources and isolated homes in the system
 temporary directory. Every child process uses an explicit environment rather
 than inheriting agent or Git configuration. Fixtures are removed after tests.
 
-SwiftPM resolves Core from the adjacent `../kagome-core` checkout. Follow the
+SwiftPM resolves the Core revision declared in `Package.swift`. Follow the
 [release checklist](Documentation/Reference/Release.md) when preparing a release.
 The CLI version is defined once in `Sources/CLI/EntryPoint.swift`.
 
